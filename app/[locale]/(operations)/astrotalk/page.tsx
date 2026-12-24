@@ -4,7 +4,9 @@ import {previewActive} from "@/actions/astrotalk/demo";
 import {readWork} from "@/actions/astrotalk/desk";
 import {loadConsultations} from "@/actions/astrotalk/consultations";
 import { DepartmentPicker } from "./department-picker";
-import {teamIds,teamId,pickTeam} from "@/lib/astrotalk/desks";
+import { AdminPanel } from "./admin-panel";
+import { manageAccess, previewAssignments } from "@/actions/astrotalk/access";
+import {teamId,pickTeam} from "@/lib/astrotalk/desks";
 import type { Metadata } from "next";
 import { getOperationsStaff, getOperationsQueue, getOperationsMemberships, staffDepartments } from "@/lib/supabase/operations";
 import { OperationsSignIn } from "./sign-in";
@@ -26,7 +28,8 @@ export default async function AstrotalkOperations({ searchParams }: {
   const landing = !filters.view && !filters.department;
   if (preview && (preview === "demo" || teamId(preview))) {
     const overview = preview === "demo";
-    const allowed = overview ? teamIds : [preview];
+    if (overview && filters.view === "admin") return <AdminPanel initial={await manageAccess({op:"list"})} demo/>;
+    const allowed = await previewAssignments();
     const email = (preview === "people" ? "hr" : preview) + "@astrotalk.test";
     if (overview && filters.view === "studio") return <Studio/>;
     const id = pickTeam(allowed, filters.department, overview);
@@ -37,6 +40,7 @@ export default async function AstrotalkOperations({ searchParams }: {
   if (!user) return <OperationsSignIn verificationError={params.authError === "1"} />;
   const allowed = staffDepartments(user);
   const admin = user.role === "admin";
+  if (admin && filters.view === "admin") return <AdminPanel initial={await manageAccess({op:"list"})}/>;
   if (landing || !allowed.length) return <DepartmentPicker email={user.email} allowed={allowed} admin={admin}
     studio={!!process.env.DATABASE_URL && (admin || allowed.includes("astrologers"))}/>;
   const department=pickTeam(allowed,filters.department,admin);
@@ -44,7 +48,7 @@ export default async function AstrotalkOperations({ searchParams }: {
   else delete filters.department;
   if(filters.view==="studio"&&(admin||allowed.includes("astrologers"))&&process.env.DATABASE_URL)
     return <Studio admin={admin} section={admin?0:3} initial={await loadConsultations()}/>;
-  if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access"].includes(filters.view))))
+  if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access","admin"].includes(filters.view))))
     return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={department} id={department} actor={user.id} email={user.email} admin={admin} allowed={allowed} initial={await readWork(department)}/>;
   if (filters.view === "access" && !admin) delete filters.view;
   const [queue, memberships] = await Promise.all([

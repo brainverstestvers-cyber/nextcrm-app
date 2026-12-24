@@ -85,6 +85,7 @@
 .at-picker nav p {grid-column: 1/-1; margin: 5px 0 0; font-size: 13px}
 .at-picker footer {display: flex; gap: 12px; flex-wrap: wrap}
 .at-picker footer a {border-color: #dfe1ea; background: white}
+.at-picker footer a.admin-link {background:#ffcf36;border-color:#ffcf36}
 .at-picker footer a:hover {background: #fff2c4}
 @media(max-width: 650px) {
   .at-picker header {flex-wrap: wrap; gap: 12px; justify-content: space-between}

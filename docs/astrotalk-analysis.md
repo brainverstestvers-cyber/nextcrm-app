@@ -16,7 +16,7 @@ Research date: 23 December 2026. Public evidence does not establish Astrotalk's 
 | Product & design | Support hiring names product; design grouping inferred | Recurring complaint themes, feature intake and experience review | Projects, tasks; new product cases |
 | Engineering & IT | Support hiring names tech; internal IT grouping inferred | Incident triage, bugs and employee access requests | Projects; new engineering cases |
 | Data & analytics | Astrotalk business analyst hiring; high for function | Metric definitions, reporting intake, data quality issues | Reports; new analytics cases |
-| People & recruitment | HR hiring; high | Hiring requests, interview coordination, employee onboarding | Employees page is currently a placeholder; new people cases |
+| People & recruitment | HR hiring; high | Hiring requests, interview coordination, employee onboarding | Vacancies, applicant imports, interview calendar, private CVs and team cases |
 | Leadership & business operations | Founder's office hiring; medium | Cross-team blockers, operating reviews, initiative follow-through | Dashboards, reports; new operations cases |
 
 ## Sources
@@ -48,7 +48,7 @@ Staff can claim a case, set a follow-up in India time, and return a case to the 
 
 ## Supabase setup and migration
 
-The user selected direct Supabase access with eventual removal of Prisma across all existing modules. The new operations workspace now uses Supabase Auth, typed SDK queries, RLS and atomic database functions. See [Supabase migration status](supabase-migration.md) for the connected project, admin activation, current verification and remaining migration scope. The exact company department count remains unverified.
+The application uses Supabase Postgres for existing modules. The new operations workspace now uses Supabase Auth, typed SDK queries, RLS and atomic database functions. See [Supabase migration status](supabase-migration.md) for the connected project, admin activation, configuration and verification steps. The exact company department count remains unverified.
 
 The workspace currently uses English labels. Existing modules and their access rules remain in place; new memberships scope the new operations cases, not records in those modules.
 

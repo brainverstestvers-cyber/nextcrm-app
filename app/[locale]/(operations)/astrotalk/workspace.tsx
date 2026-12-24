@@ -67,7 +67,7 @@ export function Workspace({studio,filters,queue,allowed,admin,memberships,email,
         {admin&&studio&&<Link href="?view=studio"><Clock3/>Consultation desk</Link>}
         {views.map(([key,label,Icon])=><Link key={key} href={url({view:key,department:filters.department||""},true)} aria-current={view===key?"page":undefined}><Icon/>{label}<b>{total(key)}</b></Link>)}
         <Link href={url({view:"report"},true)} aria-current={report?"page":undefined}><ChartNoAxesColumn/>Team workload</Link>
-        {admin&&<Link href={url({view:"access"},true)} aria-current={access?"page":undefined}><UserRoundCheck/>Staff access</Link>}
+        {admin&&<Link href={url({view:"admin"},true)} aria-current={access?"page":undefined}><UserRoundCheck/>Admin panel</Link>}
         {visible.length>1&&<><small>Departments</small>
         {admin&&<Link href="?view=active" aria-current={!team&&!access&&!report?"true":undefined}>All departments</Link>}
         {visible.map(d=><Link key={d.id} href={url({department:d.id},true)} aria-current={team?.id===d.id?"true":undefined}>{d.name}</Link>)}</>}

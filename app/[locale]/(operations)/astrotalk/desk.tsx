@@ -135,6 +135,7 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    {hr&&<button aria-current={view===4} onClick={()=>show(4)}><Inbox/>Recruitment</button>}
    {!demo&&<a href={"?view=active&department="+id}><Inbox/> Team cases</a>}
    <a href="?"><ChevronLeft/> Department selection</a>
+   {(admin||(demo&&email==="demo@astrotalk.test"))&&<a href="?view=admin"><CheckCircle2/> Admin panel</a>}
    {admin&&<a href="?view=active"><Inbox/> All cases</a>}
    {allowed.length>1&&!admin&&!demo&&departments.filter(t=>allowed.includes(t.id)).map(t=><a key={t.id} href={"?department="+t.id}>{desks[t.id].name}</a>)}
    </nav>

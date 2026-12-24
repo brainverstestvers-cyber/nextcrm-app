@@ -172,7 +172,8 @@ export function createStore(pool:Pool,hook?:Hook,transform?:(value:any)=>any,con
         result=[];
         for(const job of fn)result.push(await job[batch](client));
       }else result=await fn(createStore(pool,hook,transform,client));
-      await client.query("COMMIT");
+      // Serializable transactions can also conflict at commit. Use the same retry code as statements.
+      await execute(client,"COMMIT",[]);
       return result;
     }catch(error){
       await client.query("ROLLBACK").catch(()=>{});

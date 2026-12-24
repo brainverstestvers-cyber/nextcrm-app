@@ -23,6 +23,14 @@ Real staff use Supabase Auth. An administrator adds the employee in Staff access
 
 Performance reflects current records. On-time completion includes only successful closures. Average time is elapsed time from creation to successful closure. Cancelled and declined items are excluded. Each record has a single owner and a priority target of 4, 24 or 72 hours. These are starting assumptions for department leads to adjust. No money moves, messages are sent or candidates are hired by changing an internal status.
 
+## Department access
+
+From the department picker, choose **Admin panel**. Search by name or email, select an employee and tick the departments they need. Save the selection. Clear all and save to remove access to every team. Revocation returns active cases to their team queue. The last 25 grants and revocations identify the administrator who made each change. The panel manages operations memberships only. Separate legacy permissions are unchanged.
+
+Live administrators can also add an employee with a work email and at least one department. This creates an ordinary employee profile. Staff activate their account from the sign-in page. Administrators always have full access and cannot be promoted or demoted here.
+
+For a local test, use demo@astrotalk.test. Change access for hr@astrotalk.test, return to department selection, sign out, then sign in as HR in the same browser. Demo permissions expire after one hour. Demo accounts are fixed and use fictional data. Run `node scripts/supabase/admin-smoke.mjs` to verify a grant, a revocation and refusal of unauthorized admin access.
+
 ## Database and deployment
 
 Use a single untracked `.env` in the root. Keep the server variables out of browser builds. Never publish the file.
