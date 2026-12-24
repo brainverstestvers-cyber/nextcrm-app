@@ -1,0 +1,94 @@
+.at-picker {
+  --gutter: max(5vw, (100vw - 1160px) / 2);
+  background: #f7f8fb;
+}
+.at-picker header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px var(--gutter);
+  background: #191a2c;
+  color: white;
+}
+.at-picker header > span {
+  margin-left: auto;
+  color: #d3d5e2;
+  overflow-wrap: anywhere;
+}
+.at-picker header button, .at-picker footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #ffffff42;
+  font-weight: 550;
+  border-radius: 9px;
+  padding: 9px 14px;
+  white-space: nowrap;
+}
+.at-picker header button:hover {background: #363952}
+.at-picker section {padding: clamp(32px, 5vh, 68px) var(--gutter)}
+.at-picker section > small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  font-weight: 650;
+  font-size: 11px;
+  margin-bottom: 12px;
+}
+.at-picker section > small::before {
+  content: "";
+  width: 24px;
+  height: 3px;
+  border-radius: 4px;
+  background: #ffbd19;
+}
+.at-picker nav {
+  margin: 28px 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,250px),1fr));
+}
+.at-picker nav a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  align-content: start;
+  background: white;
+  border: 1px solid #e3e5ed;
+  border-radius: 16px;
+  padding: 21px;
+  box-shadow: 0 2px 5px #151b3105;
+  transition: border-color .18s, box-shadow .18s;
+}
+.at-picker nav a:is(:hover,:focus-visible) {
+  border-color: #e6b028;
+  box-shadow: 0 6px 20px #46341310;
+}
+.at-picker nav a > svg {color: #83889a}
+.at-picker nav a:hover > svg {color: #151728}
+.at-picker nav span {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  color: #8d5500;
+  background: #fff2c4;
+}
+.at-picker nav span svg {width: 23px; height: 23px}
+.at-picker nav a:nth-child(4n+2) span {color: #6342ad; background: #f0ecff}
+.at-picker nav a:nth-child(4n+3) span {color: #236d64; background: #dff7f1}
+.at-picker nav a:nth-child(4n) span {color: #2758a0; background: #e7f0fe}
+.at-picker nav h2 {grid-column: 1/-1; margin-top: 18px; font-size: 17px; letter-spacing: -.02em}
+.at-picker nav p {grid-column: 1/-1; margin: 5px 0 0; font-size: 13px}
+.at-picker footer {display: flex; gap: 12px; flex-wrap: wrap}
+.at-picker footer a {border-color: #dfe1ea; background: white}
+.at-picker footer a:hover {background: #fff2c4}
+@media(max-width: 650px) {
+  .at-picker header {flex-wrap: wrap; gap: 12px; justify-content: space-between}
+  .at-picker header > span {order: 3; width: 100%; font-size: 13px}
+  .at-picker header button {padding: 8px}
+  .at-picker nav {gap: 12px}
+}

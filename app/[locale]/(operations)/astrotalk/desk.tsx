@@ -9,7 +9,7 @@ import {DailyPlan} from "./daily-plan";
 import type {Candidate,Job} from "@/lib/astrotalk/recruitment";
 import {readWork,saveWork} from "@/actions/astrotalk/desk";
 import {signOutOperations} from "@/actions/astrotalk/auth";
-import {previewLogout} from "@/actions/astrotalk/demo";
+import {leavePreview} from "./leave-preview";
 import {Brand} from "./brand";
 import "./studio.css";
 import "./desk.css";
@@ -104,7 +104,7 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));link.download=id+"-performance.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  }
  async function exit(){
-   if(demo){await previewLogout();sessionStorage.removeItem("work-"+id);sessionStorage.removeItem("demo-hiring");sessionStorage.removeItem("astro-samples")}
+   if(demo) await leavePreview();
    else await signOutOperations();
    window.location.replace(window.location.pathname)
  }
@@ -124,8 +124,9 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    <button aria-current={view===3} onClick={()=>show(3)}><CheckCircle2/>Today & AI helper</button>
    {hr&&<button aria-current={view===4} onClick={()=>show(4)}><Inbox/>Recruitment</button>}
    {!demo&&<a href={"?view=active&department="+id}><Inbox/> Team cases</a>}
-   {admin&&<a href="?view=active"><ChevronLeft/> All departments</a>}
-   {allowed.length>1&&!admin&&departments.filter(t=>allowed.includes(t.id)).map(t=><a key={t.id} href={"?department="+t.id}>{desks[t.id].name}</a>)}
+   <a href="?"><ChevronLeft/> Department selection</a>
+   {admin&&<a href="?view=active"><Inbox/> All cases</a>}
+   {allowed.length>1&&!admin&&!demo&&departments.filter(t=>allowed.includes(t.id)).map(t=><a key={t.id} href={"?department="+t.id}>{desks[t.id].name}</a>)}
    </nav>
    <p>{email}</p><button onClick={exit}><LogOut/> Sign out</button>
   </aside>

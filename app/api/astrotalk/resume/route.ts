@@ -1,4 +1,4 @@
-import {attach,hr,maxResume} from "@/lib/supabase/hiring";
+import {attach,staffAction,maxResume} from "@/lib/supabase/hiring";
 import {z} from "zod";
 
 export async function POST(request:Request){
@@ -8,10 +8,9 @@ export async function POST(request:Request){
  const id=z.string().uuid().safeParse(new URL(request.url).searchParams.get("id"));
  if(!length||length>maxResume||!id.success)return new Response(null,{status:400});
  try{
-  const {db}=await hr();
-  const {data}=await db.from("RecruitingApplicant").select("id").eq("id",id.data).is("resumeKey",null).single();
-  if(!data)return new Response(null,{status:404});
-  await attach(id.data,Buffer.from(await request.arrayBuffer()));
+  const data=await staffAction<{resumeKey:string|null}>("document",{id:id.data});
+  if(!data||data.resumeKey)return new Response(null,{status:404});
+  await attach(id.data,Buffer.from(await request.arrayBuffer()),true);
   return new Response(null,{status:204});
  }catch{return new Response(null,{status:400})}
 }

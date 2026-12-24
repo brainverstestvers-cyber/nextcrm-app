@@ -3,7 +3,8 @@ import {Studio} from "./studio";
 import {previewActive} from "@/actions/astrotalk/demo";
 import {readWork} from "@/actions/astrotalk/desk";
 import {loadConsultations} from "@/actions/astrotalk/consultations";
-import {teamId,pickTeam} from "@/lib/astrotalk/desks";
+import { DepartmentPicker } from "./department-picker";
+import {teamIds,teamId,pickTeam} from "@/lib/astrotalk/desks";
 import type { Metadata } from "next";
 import { getOperationsStaff, getOperationsQueue, getOperationsMemberships, staffDepartments } from "@/lib/supabase/operations";
 import { OperationsSignIn } from "./sign-in";
@@ -16,18 +17,28 @@ export default async function AstrotalkOperations({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const preview=await previewActive();
-  if(preview==="demo")return <Studio/>;
-  if(preview&&teamId(preview))return <Desk key={preview} id={preview} actor="demo" email={(preview==="people"?"hr":preview)+"@astrotalk.test"} demo allowed={[preview]} initial={[]}/>;
-  const user = await getOperationsStaff();
   const params = await searchParams;
-  if (!user) return <OperationsSignIn verificationError={params.authError === "1"} />;
   const filters: Record<string,string> = {};
   for (const key of ["department","view","status","workflow","priority","q","page"]) {
     const value = params[key];
     if (typeof value === "string" && value.trim()) filters[key] = value.trim().slice(0,160);
   }
+  const landing = !filters.view && !filters.department;
+  if (preview && (preview === "demo" || teamId(preview))) {
+    const overview = preview === "demo";
+    const allowed = overview ? teamIds : [preview];
+    const email = (preview === "people" ? "hr" : preview) + "@astrotalk.test";
+    if (overview && filters.view === "studio") return <Studio/>;
+    const id = pickTeam(allowed, filters.department, overview);
+    if (landing || !id) return <DepartmentPicker email={email} allowed={allowed} demo studio={overview}/>;
+    return <Desk key={id} id={id} actor="demo" email={email} demo allowed={allowed} initial={[]}/>;
+  }
+  const user = await getOperationsStaff();
+  if (!user) return <OperationsSignIn verificationError={params.authError === "1"} />;
   const allowed = staffDepartments(user);
   const admin = user.role === "admin";
+  if (landing || !allowed.length) return <DepartmentPicker email={user.email} allowed={allowed} admin={admin}
+    studio={!!process.env.DATABASE_URL && (admin || allowed.includes("astrologers"))}/>;
   const department=pickTeam(allowed,filters.department,admin);
   if(department)filters.department=department;
   else delete filters.department;

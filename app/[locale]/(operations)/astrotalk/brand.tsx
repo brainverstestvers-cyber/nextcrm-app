@@ -1,5 +1,8 @@
-import { SunMedium } from "lucide-react";
+import Image from "next/image";
 
 export function Brand() {
-  return <div className="at-brand"><SunMedium aria-hidden/>Astrotalk <span>CRM</span></div>;
+  return <div className="at-brand">
+    <Image src="/astrotalk-mini-logo.webp" width={38} height={38} alt="" unoptimized />
+    Astrotalk <span>CRM</span>
+  </div>;
 }

@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, ChartColumn, Users, LayoutDashboard, Sparkles, Package, Search, Plus, LogOut, X, Clock3, ArrowUpRight } from "lucide-react";
 import { type Book, commands, payout, steps, shifts, validateChange } from "@/lib/astrotalk/consultations";
 import { sample,simulate } from "@/lib/astrotalk/sample";
-import { previewLogout } from "@/actions/astrotalk/demo";
+import {leavePreview} from "./leave-preview";
 import { saveConsultation } from "@/actions/astrotalk/consultations";
 import { Brand } from "./brand";
 import "./studio.css";
@@ -67,7 +67,8 @@ export function Studio({initial,admin=true,section=0}:{initial?:Book;admin?:bool
  return <div className="studio">
   <aside><Brand/><small>{demo?"Demo workspace":"Consultation desk"}</small>
    <nav>{nav.map((label,i)=>{const Icon=icons[i];return (!admin&&![2,3].includes(i))?null:<button key={label} aria-current={tab===i} onClick={()=>go(i)}><Icon/>{label}</button>})}</nav>
-   {demo?<><p>Fictional records only. Changes last until you sign out.</p><button onClick={async()=>{await previewLogout();sessionStorage.removeItem("astro-samples");location.replace(location.pathname)}}><LogOut/>Sign out</button></>:<a href="?view=active">← Department queue</a>}
+   <a href="?">← Department selection</a>
+   {demo?<><p>Fictional records only. Changes last until you sign out.</p><button onClick={async()=>{await leavePreview();location.replace(location.pathname)}}><LogOut/>Sign out</button></>:<a href="?view=active">← Department queue</a>}
   </aside>
   <main><header><div><small>ASTROTALK &nbsp; / &nbsp; {demo?"DEMO":"OPERATIONS"}</small><h1>{tab===0?"Workspace overview":nav[tab]}</h1></div>
    {admin&&<button className="primary" onClick={()=>show(tab===1?"profile":tab===2?"expert":tab===4?"remedy":"book")}><Plus/>{tab===1?"Add birth chart":tab===2?"Add astrologer":tab===4?"New remedy":"Book consultation"}</button>}</header>

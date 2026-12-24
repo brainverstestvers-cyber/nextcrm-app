@@ -15,6 +15,7 @@ try {
     if(!["localhost","127.0.0.1","postgres","[::1]"].includes(new URL(process.env.DATABASE_URL).hostname))
       throw Error("Expected a Supabase database");
     await db.query("create schema if not exists auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,deleted_at timestamptz); create function auth.uid() returns uuid language sql stable as 'select null::uuid'");
+    await db.query("create schema if not exists storage; create table if not exists storage.objects(bucket_id text, name text, owner_id text); create table if not exists storage.buckets(id text, name text, public boolean, file_size_limit bigint, allowed_mime_types text[])");
     for(const role of ["anon","authenticated","service_role"])if(!(await db.query("select 1 from pg_roles where rolname=$1",[role])).rowCount)await db.query("create role "+role+" nologin");
   }
   for(const file of (await readdir("supabase/migrations")).sort()){
