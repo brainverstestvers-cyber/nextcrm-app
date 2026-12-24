@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 import { useState } from "react";
 import {
@@ -27,6 +28,7 @@ type Props = {
 };
 
 export function DepartmentPicker({ allowed, email, admin, demo, studio }: Props) {
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const teams = teamIds.filter(id => allowed.includes(id));
@@ -46,7 +48,7 @@ export function DepartmentPicker({ allowed, email, admin, demo, studio }: Props)
     <header>
       <Brand />
       <span>{email}</span>
-      <button onClick={logout} disabled={pending}><LogOut aria-hidden /> Sign out</button>
+      <button onClick={logout} disabled={pending || !hydrated}><LogOut aria-hidden /> Sign out</button>
     </header>
     <section>
       {error && <p role="alert">Sign out failed. Please try again.</p>}

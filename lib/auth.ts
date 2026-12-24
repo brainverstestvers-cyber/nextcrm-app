@@ -16,7 +16,8 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   advanced: {
     database: {
-      generateId: "uuid",
+      // The imported auth tables have no database-side ID defaults.
+      generateId: () => crypto.randomUUID(),
     },
   },
 

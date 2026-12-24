@@ -23,6 +23,8 @@ permissions:
 # exists; in `fast` nothing connects (all unit tests mock the store).
 env:
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nextcrm_ci
+  # Match the Supabase schema search path for pgvector casts and operators.
+  PGOPTIONS: "-c search_path=public,extensions"
   BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere
   BETTER_AUTH_URL: http://localhost:3000
   JWT_SECRET: ci-only-dummy-secret-not-used-anywhere

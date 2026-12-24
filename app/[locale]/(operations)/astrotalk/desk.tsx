@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 import {useState,useEffect,useRef,type FormEvent} from "react";
 import {CalendarDays,BarChart3,Kanban,LogOut,Plus,Clock3,CheckCircle2,ChevronRight,Search,X,Inbox,ChevronLeft,ArrowDownToLine} from "lucide-react";
@@ -48,6 +49,7 @@ function saveExample(rows:Work[],v:WorkInput,actor:string){
 }
 
 export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studio=false,initial,allowed}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[]}){
+  const hydrated = useHydrated();
  const d=desks[id],hr=id==="people",cfg=departmentById(id)!;
  const [rows,setRows]=useState(initial);
  const [now,setNow]=useState(0);
@@ -136,7 +138,7 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    {admin&&<a href="?view=active"><Inbox/> All cases</a>}
    {allowed.length>1&&!admin&&!demo&&departments.filter(t=>allowed.includes(t.id)).map(t=><a key={t.id} href={"?department="+t.id}>{desks[t.id].name}</a>)}
    </nav>
-   <p>{email}</p><button onClick={exit}><LogOut/> Sign out</button>
+   <p>{email}</p><button disabled={!hydrated} onClick={exit}><LogOut/> Sign out</button>
   </aside>
   <main>
    <header><div><small>{demo?"FICTIONAL DEMO DATA · ":""}{d.name.toUpperCase()} &nbsp; / &nbsp; IST</small><h1>{[d.title,hr?"Interview calendar":"Follow-up schedule","Team performance","Today & AI helper","Recruitment"][view]}</h1></div>

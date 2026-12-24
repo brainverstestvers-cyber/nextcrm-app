@@ -49,7 +49,11 @@ export class Query {
         case "mode":case "path":return "TRUE";
         case "equals": return v.mode==="insensitive"&&x!=null?"lower("+col+")=lower("+this.bind(x)+")":eq(x);
         case "not":return x===null?eq(null,true):"NOT ("+this.predicate(col,kind,x)+")";
-        case "in":case "notIn":return x.length?col+(op==="in"?" IN (":" NOT IN (")+x.map((y:any)=>this.bind(y,kind)).join()+")":op==="in"?"FALSE":"TRUE";
+        case "in":case "notIn": {
+          if (!x.length) return op==="in" ? "FALSE" : "TRUE";
+          const fold = (sql:string) => v.mode==="insensitive" ? "lower("+sql+")" : sql;
+          return fold(col)+(op==="in"?" IN (":" NOT IN (")+x.map((y:any)=>fold(this.bind(y,kind))).join()+")";
+        }
         case "lt":case "lte":case "gt":case "gte":return col+({lt:"<",lte:"<=",gt:">",gte:">="}[op])+this.bind(x,kind);
         case "contains":case "startsWith":case "endsWith":return col+(v.mode==="insensitive"?" ILIKE ":" LIKE ")+this.bind((op==="startsWith"?"":"%")+x+(op==="endsWith"?"":"%"));
         case "has":return this.bind(x)+"=ANY("+col+")";
