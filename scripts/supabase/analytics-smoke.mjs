@@ -43,6 +43,11 @@ try {
   await button("Bandra").click();
   await expect(grouping).toHaveValue("month");
   await expect(breakdown.locator("tr").first()).toBeVisible();
+  const csvDownload=page.waitForEvent("download");
+  await button("Breakdown CSV").click();
+  const stream=await (await csvDownload).createReadStream();
+  let csv=""; for await(const part of stream)csv+=part.toString();
+  if(!csv.includes("city=Mumbai, area=Bandra")||!csv.includes("From"))throw Error("Missing report filter information");
   console.log("Passed weekly, monthly, yearly, product, area, gender and city breakdowns and combined filters.");
   await page.getByLabel("Analysis period").selectOption("7");
   await expect(page.getByText("7-day sales target")).toBeVisible();

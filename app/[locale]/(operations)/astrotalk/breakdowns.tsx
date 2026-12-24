@@ -74,7 +74,7 @@ export function Breakdowns({team,today,days,iso,demo,admin,download}:Props){
     <div className="filters">
       <label>From<input type="date" value={from} max={today} disabled={pending} onChange={e=>update({from:e.target.value})}/></label>
       <label>To<input type="date" value={to} max={today} disabled={pending} onChange={e=>update({to:e.target.value})}/></label>
-      <label>Group by<select value={dimension} disabled={pending} onChange={e=>update({dimension:e.target.value as Slice["dimension"]})}>
+      <label>Group by<select aria-label="Group by" value={dimension} disabled={pending} onChange={e=>update({dimension:e.target.value as Slice["dimension"]})}>
         {dimensions.map(key=><option key={key} value={key}>{label(key)}</option>)}
       </select></label>
       <button className="primary" disabled={pending} onClick={()=>run(input)}>{pending?"Loading…":"Run report"}</button>

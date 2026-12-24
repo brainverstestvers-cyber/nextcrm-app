@@ -55,5 +55,5 @@ export function sampleBreakdown(input:Slice,today:string,span:number){
       }
     }
   }
-  return [...groups.values()].filter(g=>!(filters.gender||dimension==="gender")||g.paid+g.cancelled>=5);
+  return Array.from(groups.values()).filter(g=>!(filters.gender||dimension==="gender")||g.paid+g.cancelled>=5);
 }
