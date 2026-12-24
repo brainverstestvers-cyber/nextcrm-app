@@ -58,8 +58,16 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
  const modal=useRef<HTMLDialogElement>(null);
  const stages=[...d.stages,hr?"Not selected":id==="sales"?"Lost":"Cancelled"];
  useEffect(()=>{
-   if(demo)setRows(JSON.parse(sessionStorage.getItem("work-"+id)||"null")||samples(id,actor));
-   setNow(Date.now());const t=setInterval(()=>setNow(Date.now()),60000);return ()=>clearInterval(t);
+   const clock = () => setNow(Date.now());
+   const frame = requestAnimationFrame(() => {
+     clock();
+     if (demo) {
+       const saved = sessionStorage.getItem("work-" + id);
+       setRows(saved ? JSON.parse(saved) : samples(id, actor));
+     }
+   });
+   const timer = setInterval(clock, 60000);
+   return () => { cancelAnimationFrame(frame); clearInterval(timer); };
  },[demo,id,actor]);
  const stats=metrics(id,rows,now);
  const cards=[["Open",stats.open,"open"],["Overdue",stats.overdue,"late"],["Follow-ups due",stats.due,"due"],[d.metric,stats.value,"all"]];

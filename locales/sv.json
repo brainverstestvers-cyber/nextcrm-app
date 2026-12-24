@@ -4,6 +4,7 @@
     "description": "NextCRM är ett CRM-system med öppen källkod byggt på Next.js."
   },
   "ModuleMenu": {
+    "astrotalk": "Astrotalk-drift",
     "plugins": "Tillägg",
     "dashboard": "Översikt",
     "crm": {

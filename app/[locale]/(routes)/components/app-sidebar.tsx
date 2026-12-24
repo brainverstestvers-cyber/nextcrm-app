@@ -96,7 +96,7 @@ export function AppSidebar({
   const isExpanded = state === "expanded";
 
   const navItems = [
-    { title: "Astrotalk operations", url: "/astrotalk", icon: Orbit },
+    { title: dict.astrotalk, url: "/astrotalk", icon: Orbit },
     getDashboardMenuItem({ title: dict.dashboard }),
     getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
     getCampaignsMenuItem({
