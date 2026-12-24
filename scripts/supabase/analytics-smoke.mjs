@@ -23,6 +23,27 @@ try {
   await expect(page.locator("[data-team]")).toHaveCount(12);
   await analyze("store");
   await expect(page.getByText("Citrine pendant",{exact:true}).first()).toBeVisible();
+  const grouping=page.getByLabel("Group by",{exact:true});
+  await button("12 weeks").click();
+  const breakdown=page.locator(".slices tbody");
+  await expect(breakdown).toContainText("-W");
+  await button("Year to date").click();
+  await expect(grouping).toHaveValue("month");
+  await button("5 years").click();
+  await expect(breakdown.locator("tr")).toHaveCount(5);
+  for(const dimension of ["product","area","gender","city"]){
+    await grouping.selectOption(dimension);
+    await button("Run report").click();
+    await expect(breakdown.locator("tr").first()).toBeVisible();
+  }
+  await button("Mumbai").click();
+  await expect(grouping).toHaveValue("area");
+  await expect(breakdown).toContainText("Bandra");
+  await expect(breakdown).not.toContainText("Rohini");
+  await button("Bandra").click();
+  await expect(grouping).toHaveValue("month");
+  await expect(breakdown.locator("tr").first()).toBeVisible();
+  console.log("Passed weekly, monthly, yearly, product, area, gender and city breakdowns and combined filters.");
   await page.getByLabel("Analysis period").selectOption("7");
   await expect(page.getByText("7-day sales target")).toBeVisible();
   await page.getByLabel("Team target").fill("200000");

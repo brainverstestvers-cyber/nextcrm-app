@@ -2,6 +2,8 @@
 
 import { useEffect, useCallback, useState, type FormEvent } from "react";
 import { ArrowDownToLine, ArrowRight, ChartColumn, RotateCw } from "lucide-react";
+import { Breakdowns } from "./breakdowns";
+import type { Slice } from "@/lib/astrotalk/breakdowns";
 import { salesReport } from "@/actions/astrotalk/analytics";
 import { change, coaching, dateAt, departmentAnalysis, exampleReport, orderSummary, type Report, type Team } from "@/lib/astrotalk/analytics";
 import { desks, type Work } from "@/lib/astrotalk/desks";
@@ -21,8 +23,8 @@ function download(name:string,rows:unknown[][]){
   a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-export function Analytics({team,rows,now,demo,commercial,open,follow}:{
-  team:Team;rows:Work[];now:number;demo:boolean;commercial:boolean;
+export function Analytics({admin,team,rows,now,demo,commercial,open,follow}:{
+  admin:boolean;team:Team;rows:Work[];now:number;demo:boolean;commercial:boolean;
   open:(row:Work)=>void;follow:(item:Draft)=>void;
 }){
   const [days,period]=useState(30);
@@ -90,6 +92,7 @@ export function Analytics({team,rows,now,demo,commercial,open,follow}:{
         <article><small>Cancellation rate</small><b>{pct(summary.cancellations)}</b><small>{summary.cancelled} cancelled orders</small></article>
         <article><small>30-day sales pace</small><b>{money(summary.runRate)}</b><small>At the current daily average</small></article>
       </div>
+      <Breakdowns key={iso+days} {...{team,days,demo,admin,download}} today={report.today} iso={iso as Slice["iso"]}/>
       <div className="biz-split">
         <article>
           <h2>Daily sales</h2>

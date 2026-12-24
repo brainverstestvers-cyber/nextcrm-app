@@ -151,7 +151,7 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
     {view===2?<button className="primary" onClick={exportMetrics}><ArrowDownToLine/> Export report</button>:<button className="primary" onClick={()=>display()}><Plus/> {d.add}</button>}
    </header>
    {view!==5&&<section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f))}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>}
-   {view===5&&<Analytics team={id} rows={rows} now={now} demo={demo} commercial={(demo||admin||manager)&&commercial.includes(id)} open={display} follow={v=>display(undefined,v)}/>}
+   {view===5&&<Analytics admin={admin} team={id} rows={rows} now={now} demo={demo} commercial={(demo||admin||manager)&&commercial.includes(id)} open={display} follow={v=>display(undefined,v)}/>}
    {view<2&&<div className="filters"><Search/><input aria-label="Search records" placeholder={"Search by name or "+d.ref} value={search} onChange={e=>find(e.target.value)}/>
     <select aria-label="Filter records" value={filter} onChange={e=>setFilter(e.target.value)}>
      <option value="all">All records</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="open">Open only</option><option value="late">Overdue</option><option value="due">Follow-ups due</option>

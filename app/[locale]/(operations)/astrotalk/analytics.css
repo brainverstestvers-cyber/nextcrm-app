@@ -31,3 +31,13 @@
 .biz-callout {padding:14px;background:#f6f3ff;border-radius:10px;color:#41346e}
 @media(max-width:1130px){.biz-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.biz-split{grid-template-columns:100%}}
 @media(max-width:600px){.insights{gap:12px}.insights .filters button{margin-left:0}.biz-kpis {gap:8px}.biz-kpis article{padding:12px}.biz-plot{gap:0}}
+
+.insights .slices .filters {align-items:flex-end}
+.slices label {display:grid;gap:5px;font-weight:600}
+.slices .slice-shortcuts {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.slices .slice-shortcuts button {background:#f0eefc;color:#523e97;font-size:13px}
+.slices .slice-shortcuts button:hover {background:#e2ddf9}
+.slices .slice-bar {background:#7862cf;border-radius:3px;height:4px;margin:4px 0 0 auto}
+.slices details {margin-top:14px}
+.slices summary {font-weight:600;cursor:pointer}
+.slices input[type=file] {max-width:100%;margin:12px 0}

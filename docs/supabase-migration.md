@@ -39,6 +39,14 @@ Store, Product, Sales, Finance, Data and Leadership managers and administrators 
 
 Paid sales use the current PAID status and order date, with VAT excluded. This view cannot reconcile refunds, payment timing, inventory or acquisition costs. Estimated margin applies today's unit cost when the product currency matches. A missing cost stays blank. The 30-day pace extrapolates the observed daily average. Compare like currencies and remember that today is incomplete. Use Create action to review a suggested follow-up, set an owner and save it to the department board.
 
+### Sales breakdown
+
+Select Week, Month, Year, Product, Area, City or Gender and a date range up to five years. ISO weeks start on Monday. Click a group to filter subsequent reports. For example, select Mumbai, choose an area and switch to Product. A product filter limits sales to the matching lines. Order counts are distinct within each group and must not be summed across products.
+
+Area uses an imported locality first, then the shipping postal code or state. City falls back to shipping city. No location or gender is inferred from personal details. Gender reports omit groups with fewer than five distinct customer accounts, so displayed totals can be lower. Use aggregate data only for authorized reporting.
+
+Live administrators can import up to 500 orders at once using the CSV template in Sales breakdown. The importer matches exact order numbers and replaces all optional dimensions for each matched order. Blank values remove previous overrides. Only supply self-reported gender when permitted. Duplicate or unknown orders reject the entire batch. The importer does not change orders or shipping addresses.
+
 ## Database and deployment
 
 Use a single untracked `.env` in the root. Keep the server variables out of browser builds. Never publish the file.

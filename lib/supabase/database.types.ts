@@ -5250,6 +5250,8 @@ export type Database = {
       crm_add_employee: { Args: { payload: Json }; Returns: undefined }
       crm_case_people: { Args: { ids: string[] }; Returns: Json }
       crm_save_work: { Args: { payload: Json }; Returns: string }
+      crm_import_order_dimensions: { Args: { records:Json }; Returns:number }
+      crm_sales_breakdown: { Args: { payload:Json }; Returns:Json }
       crm_sales_report: { Args: { team:string; iso:string; span:number; goal?:number }; Returns:Json }
       crm_department_admin: { Args: { payload:Json }; Returns:Json }
       crm_hr_action: { Args: { op:string; payload:Json }; Returns:Json }
