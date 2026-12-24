@@ -49,7 +49,7 @@ export default async function AstrotalkOperations({ searchParams }: {
   if(filters.view==="studio"&&(admin||allowed.includes("astrologers"))&&process.env.DATABASE_URL)
     return <Studio admin={admin} section={admin?0:3} initial={await loadConsultations()}/>;
   if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access","admin"].includes(filters.view))))
-    return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={department} id={department} actor={user.id} email={user.email} admin={admin} allowed={allowed} initial={await readWork(department)}/>;
+    return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={department} id={department} actor={user.id} email={user.email} admin={admin} manager={user.role==="manager"} allowed={allowed} initial={await readWork(department)}/>;
   if (filters.view === "access" && !admin) delete filters.view;
   const [queue, memberships] = await Promise.all([
     getOperationsQueue(filters,user.id),

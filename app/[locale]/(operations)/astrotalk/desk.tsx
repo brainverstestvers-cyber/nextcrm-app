@@ -6,6 +6,8 @@ import {CalendarDays,BarChart3,Kanban,LogOut,Plus,Clock3,CheckCircle2,ChevronRig
 import {desks,customFields,metrics,type Work,type WorkInput,workSchema} from "@/lib/astrotalk/desks";
 import {departments,priorities,departmentById} from "@/lib/astrotalk/departments";
 import {Recruiting} from "./recruiting";
+import { Analytics } from "./analytics";
+import { commercial } from "@/lib/astrotalk/analytics";
 import {DailyPlan} from "./daily-plan";
 import type {Candidate,Job} from "@/lib/astrotalk/recruitment";
 import {readWork,saveWork} from "@/actions/astrotalk/desk";
@@ -48,7 +50,7 @@ function saveExample(rows:Work[],v:WorkInput,actor:string){
  return result;
 }
 
-export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studio=false,initial,allowed}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[]}){
+export function Desk({id,actor,email,demo=false,admin=false,manager=false,linkedin=false,studio=false,initial,allowed}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;manager?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[]}){
   const hydrated = useHydrated();
  const d=desks[id],hr=id==="people",cfg=departmentById(id)!;
  const [rows,setRows]=useState(initial);
@@ -86,7 +88,9 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
  }).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt));
  const visits=matches.filter(r=>r.followUpAt&&!r.resolvedAt).sort((a,b)=>Date.parse(a.followUpAt!)-Date.parse(b.followUpAt!));
  const locked=item?.ownerId&&item.ownerId!==actor&&!admin;
- function display(row?:Work){
+ const [draft,setDraft]=useState<{title:string;ref:string;note:string}>();
+ function display(row?:Work, suggestion?:typeof draft){
+   setDraft(suggestion);
    refreshForm(n=>n+1);setError("");edit(row);move(row?.details.stage||0);
    modal.current?.showModal();
  }
@@ -130,6 +134,7 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    <nav>{[d.title,hr?"Interview calendar":"Follow-up schedule","Performance"].map((t,i)=>{
     const Icon=[Kanban,CalendarDays,BarChart3][i];
     return <button key={t} aria-current={view===i} onClick={()=>{show(i);setFilter("all");find("")}}><Icon/>{t}</button>})}
+   <button aria-current={view===5} onClick={()=>show(5)}><BarChart3/>Business analytics</button>
    {studio&&id==="astrologers"&&<a href="?view=studio"><CalendarDays/>Assigned consultations</a>}
    <button aria-current={view===3} onClick={()=>show(3)}><CheckCircle2/>Today & AI helper</button>
    {hr&&<button aria-current={view===4} onClick={()=>show(4)}><Inbox/>Recruitment</button>}
@@ -142,10 +147,11 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    <p>{email}</p><button disabled={!hydrated} onClick={exit}><LogOut/> Sign out</button>
   </aside>
   <main>
-   <header><div><small>{demo?"FICTIONAL DEMO DATA · ":""}{d.name.toUpperCase()} &nbsp; / &nbsp; IST</small><h1>{[d.title,hr?"Interview calendar":"Follow-up schedule","Team performance","Today & AI helper","Recruitment"][view]}</h1></div>
+   <header><div><small>{demo?"FICTIONAL DEMO DATA · ":""}{d.name.toUpperCase()} &nbsp; / &nbsp; IST</small><h1>{[d.title,hr?"Interview calendar":"Follow-up schedule","Team performance","Today & AI helper","Recruitment","Business analytics"][view]}</h1></div>
     {view===2?<button className="primary" onClick={exportMetrics}><ArrowDownToLine/> Export report</button>:<button className="primary" onClick={()=>display()}><Plus/> {d.add}</button>}
    </header>
-   <section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f))}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>
+   {view!==5&&<section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f))}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>}
+   {view===5&&<Analytics team={id} rows={rows} now={now} demo={demo} commercial={(demo||admin||manager)&&commercial.includes(id)} open={display} follow={v=>display(undefined,v)}/>}
    {view<2&&<div className="filters"><Search/><input aria-label="Search records" placeholder={"Search by name or "+d.ref} value={search} onChange={e=>find(e.target.value)}/>
     <select aria-label="Filter records" value={filter} onChange={e=>setFilter(e.target.value)}>
      <option value="all">All records</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="open">Open only</option><option value="late">Overdue</option><option value="due">Follow-ups due</option>
@@ -173,8 +179,8 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
    {locked&&<p>Assigned to {item?.owner}. Only the owner or an administrator can edit.</p>}
    <form onSubmit={submit} key={revision}>
     <fieldset disabled={busy||!!locked}>
-     <label>{hr?"Candidate name":"Title"}<input name="title" required minLength={5} maxLength={160} defaultValue={item?.title}/></label>
-     <label>{d.ref}<input name="externalRef" required minLength={2} maxLength={120} defaultValue={item?.externalRef}/></label>
+     <label>{hr?"Candidate name":"Title"}<input name="title" required minLength={5} maxLength={160} defaultValue={item?.title??draft?.title}/></label>
+     <label>{d.ref}<input name="externalRef" required minLength={2} maxLength={120} defaultValue={item?.externalRef??draft?.ref}/></label>
      <label>{d.category}<select name="category" defaultValue={item?.details.category}>{d.options.map(o=><option key={o}>{o}</option>)}</select></label>
      <label>{d.amount}<input required name="amount" type="number" min="0" step={d.amount.includes("₹")?".01":"1"} defaultValue={item?.details.amount??(hr?1:0)}/></label>
      <label>Workflow<select name="workflow" defaultValue={item?.workflow}>{cfg.workflows.map(w=><option key={w}>{w}</option>)}</select></label>
@@ -184,7 +190,7 @@ export function Desk({id,actor,email,demo=false,admin=false,linkedin=false,studi
      <label>{customFields[id][0]}<input name="contact" defaultValue={item?.details.contact} maxLength={120}/></label>
      <label>{hr&&stage===1?"Interview":"Next action"} · IST<input type="datetime-local" name="followUpAt" defaultValue={item?.followUpAt?localDate(item.followUpAt):""}/></label>
      <label className="wide">{customFields[id][1]}<input name="extra" maxLength={140} defaultValue={item?.details.extra}/></label>
-     <label className="wide">Next step or outcome<textarea name="description" required minLength={10} maxLength={2000} defaultValue={item?.description} rows={3}/></label>
+     <label className="wide">Next step or outcome<textarea name="description" required minLength={10} maxLength={2000} defaultValue={item?.description??draft?.note} rows={3}/></label>
      <div className="wide checks"><b>Completion checks</b>
       {d.checks.map((s,i)=><label key={s}><input type="checkbox" name={"check"+i} defaultChecked={item?.details.checks[i]}/>{s}</label>)}</div>
      {error&&<p className="wide" role="alert">{error}</p>}

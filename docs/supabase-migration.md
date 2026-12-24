@@ -31,6 +31,14 @@ Live administrators can also add an employee with a work email and at least one 
 
 For a local test, use demo@astrotalk.test. Change access for hr@astrotalk.test, return to department selection, sign out, then sign in as HR in the same browser. Demo permissions expire after one hour. Demo accounts are fixed and use fictional data. Run `node scripts/supabase/admin-smoke.mjs` to verify a grant, a revocation and refusal of unauthorized admin access.
 
+## Business analytics
+
+Each team can compare work opened in the last 7, 30 or 90 calendar days in India with the immediately preceding period. Select a category to open its records. The older backlog is separate from the current cohort.
+
+Store, Product, Sales, Finance, Data and Leadership managers and administrators also get aggregate order and product reports. Each manager must be assigned to the department. Saving a rolling target updates that department, currency and period only. Assigning department access by itself does not promote an employee to manager. Manager roles come from the existing user directory. Demo logins in those six departments use sample manager views.
+
+Paid sales use the current PAID status and order date, with VAT excluded. This view cannot reconcile refunds, payment timing, inventory or acquisition costs. Estimated margin applies today's unit cost when the product currency matches. A missing cost stays blank. The 30-day pace extrapolates the observed daily average. Compare like currencies and remember that today is incomplete. Use Create action to review a suggested follow-up, set an owner and save it to the department board.
+
 ## Database and deployment
 
 Use a single untracked `.env` in the root. Keep the server variables out of browser builds. Never publish the file.

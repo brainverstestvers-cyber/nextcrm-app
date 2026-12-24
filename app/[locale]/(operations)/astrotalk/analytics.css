@@ -1,0 +1,33 @@
+.insights {display:grid;gap:18px;min-width:0}
+.insights .filters,.insights article {margin:0}
+.insights article {min-width:0;overflow-wrap:anywhere}
+.insights p {margin:12px 0}
+.insights h2 {margin:0}
+.insights .filters {display:flex;flex-wrap:wrap;gap:10px}
+.insights .filters input,.insights .filters select,.insights form input {max-width:100%;min-width:0;width:auto;padding:10px 13px}
+.insights .filters button {margin-left:auto}
+.biz-kpis,.biz-split {display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.biz-kpis b {display:block;font-size:clamp(18px,1.6vw,26px);letter-spacing:-.035em;margin:8px 0}
+.biz-kpis article:first-child {color:white;background:#24233f}
+.biz-kpis article:first-child small {color:#fff2bf}
+.biz-split {grid-template-columns:minmax(0,1.8fr) minmax(260px,1fr)}
+.biz-plot {display:flex;align-items:stretch;height:135px;gap:2px;border-bottom:1px solid #deddeb;background:repeating-linear-gradient(#efeff6 0 1px,transparent 1px 25%)}
+.biz-plot div {display:flex;align-items:flex-end;flex:1;min-width:0}
+.biz-plot i {flex:1;border-radius:3px 3px 0 0;background:#6652c0}
+.biz-key {display:inline-block;background:#6652c0;width:11px;height:11px;border-radius:3px}
+.biz-plot i+i,.biz-key.old {background:#d8d1f7}
+.biz-split form {display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.biz-split label {min-width:0;display:grid;gap:5px}
+.biz-split progress {width:100%;accent-color:#6751bf}
+.biz-table {overflow:auto;max-height:480px;margin:16px 0}
+.biz-table table {border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.biz-table td,.biz-table th {padding:12px 10px;border-bottom:1px solid #ececf2}
+.biz-table th {font-size:12px;position:sticky;top:0;background:#f6f6fa;color:#555871}
+.biz-table tr>:first-child {text-align:left}
+.biz-table .decrease {color:#ab2e31}
+.biz-table button,.biz-list button {color:#5841ad;flex-wrap:nowrap;padding:6px}
+.biz-table button[aria-pressed=true] {background:#eeeafd}
+.biz-list {padding-top:18px}
+.biz-callout {padding:14px;background:#f6f3ff;border-radius:10px;color:#41346e}
+@media(max-width:1130px){.biz-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.biz-split{grid-template-columns:100%}}
+@media(max-width:600px){.insights{gap:12px}.insights .filters button{margin-left:0}.biz-kpis {gap:8px}.biz-kpis article{padding:12px}.biz-plot{gap:0}}
