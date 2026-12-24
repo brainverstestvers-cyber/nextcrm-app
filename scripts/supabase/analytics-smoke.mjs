@@ -1,0 +1,76 @@
+import { chromium, expect as baseExpect } from "@playwright/test";
+import dotenv from "dotenv";
+dotenv.config({path:".env",quiet:true});
+const password = process.env.CRM_PREVIEW_PASSWORD;
+if (!password) throw Error("Local preview disabled");
+const browser = await chromium.launch({headless:true,channel:process.env.SMOKE_BROWSER_CHANNEL});
+const expect = baseExpect.configure({timeout:90000});
+try {
+  const page=await browser.newPage({viewport:{width:1460,height:1000}});
+  page.setDefaultTimeout(90000);
+  const url="http://localhost:3000/en/astrotalk";
+  const button=name=>page.getByRole("button",{name,exact:true});
+  await page.goto(url,{timeout:240000});
+  await page.getByLabel("Work email").fill("demo@astrotalk.test");
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await button("Sign in").click();
+  async function analyze(id){
+    await page.goto(url+"?department="+id);
+    await expect(button("Sign out")).toBeEnabled();
+    await button("Business analytics").click();
+    await expect(page.getByLabel("Analysis period")).toBeVisible();
+  }
+  await expect(page.locator("[data-team]")).toHaveCount(12);
+  await analyze("store");
+  await expect(page.getByText("Citrine pendant",{exact:true}).first()).toBeVisible();
+  const grouping=page.getByLabel("Group by",{exact:true});
+  await button("12 weeks").click();
+  const breakdown=page.locator(".slices tbody");
+  await expect(breakdown).toContainText("-W");
+  await button("Year to date").click();
+  await expect(grouping).toHaveValue("month");
+  await button("5 years").click();
+  await expect(breakdown.locator("tr")).toHaveCount(5);
+  for(const dimension of ["product","area","gender","city"]){
+    await grouping.selectOption(dimension);
+    await button("Run report").click();
+    await expect(breakdown.locator("tr").first()).toBeVisible();
+  }
+  await button("Mumbai").click();
+  await expect(grouping).toHaveValue("area");
+  await expect(breakdown).toContainText("Bandra");
+  await expect(breakdown).not.toContainText("Rohini");
+  await button("Bandra").click();
+  await expect(grouping).toHaveValue("month");
+  await expect(breakdown.locator("tr").first()).toBeVisible();
+  const csvDownload=page.waitForEvent("download");
+  await button("Breakdown CSV").click();
+  const stream=await (await csvDownload).createReadStream();
+  let csv=""; for await(const part of stream)csv+=part.toString();
+  if(!csv.includes("city=Mumbai, area=Bandra")||!csv.includes("From"))throw Error("Missing report filter information");
+  console.log("Passed weekly, monthly, yearly, product, area, gender and city breakdowns and combined filters.");
+  await page.getByLabel("Analysis period").selectOption("7");
+  await expect(page.getByText("7-day sales target")).toBeVisible();
+  await page.getByLabel("Team target").fill("200000");
+  await button("Save target").click();
+  await expect(page.getByText("Target saved.")).toBeVisible();
+  await page.getByLabel("Rank products").selectOption("decline");
+  if(process.env.ANALYTICS_SCREENSHOT)await page.screenshot({path:process.env.ANALYTICS_SCREENSHOT,fullPage:true});
+  await page.getByLabel("Search products").fill("Citrine");
+  const file=page.waitForEvent("download");
+  await button("Product CSV").click();
+  if(!(await file).suggestedFilename().endsWith(".csv"))throw Error("Missing export");
+  await button("Create action").click();
+  await expect(page.getByLabel("Title",{exact:true})).toHaveValue("Review Citrine pendant");
+  await button("Save changes").click();
+  await expect(page.getByText("Review Citrine pendant",{exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:850});
+  await analyze("product");
+  await expect(page.getByText("Product performance",{exact:true})).toBeVisible();
+  await analyze("people");
+  await expect(page.getByText("Product performance",{exact:true})).toHaveCount(0);
+  await page.locator(".biz-table tbody button").first().click();
+  await expect(page.locator(".biz-list")).toBeVisible();
+  await button("Sign out").click();
+  console.log("Passed store goals, period changes, product CSV, action creation, mobile product analysis and HR isolation.");
+} finally {await browser.close()}

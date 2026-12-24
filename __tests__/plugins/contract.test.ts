@@ -4,7 +4,7 @@ import { describeSettingsSchema } from "@/lib/plugins/settings";
 import { pluginFunctionIds } from "@/lib/plugins/inngest";
 
 jest.mock("@/inngest/client", () => ({ inngest: { createFunction: jest.fn() } }));
-jest.mock("@/lib/prisma-base", () => ({ prismaBase: {} }));
+jest.mock("@/lib/supabase/base", () => ({ storeBase: {} }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 jest.mock("@/lib/plugins/context", () => ({ createPluginContext: jest.fn() }));
 jest.mock("@/lib/plugins/state", () => ({ getPluginState: jest.fn(), invalidatePluginCache: jest.fn() }));

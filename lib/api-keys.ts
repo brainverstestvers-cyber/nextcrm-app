@@ -1,7 +1,7 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
 import { envSecret } from "@/lib/env-secret";
-import type { ApiKeyProvider } from "@prisma/client";
+import type { ApiKeyProvider } from "@/lib/supabase/models";
 
 export type { ApiKeyProvider };
 
@@ -28,7 +28,7 @@ export async function getApiKey(
   if (envKey) return envKey;
 
   // Tier 2: system-wide DB key
-  const systemRow = await prismadb.apiKeys.findFirst({
+  const systemRow = await crmDb.apiKeys.findFirst({
     where: { scope: "SYSTEM", provider },
     select: { encryptedKey: true },
   });
@@ -36,7 +36,7 @@ export async function getApiKey(
 
   // Tier 3: user-specific DB key
   if (userId) {
-    const userRow = await prismadb.apiKeys.findFirst({
+    const userRow = await crmDb.apiKeys.findFirst({
       where: { scope: "USER", userId, provider },
       select: { encryptedKey: true },
     });

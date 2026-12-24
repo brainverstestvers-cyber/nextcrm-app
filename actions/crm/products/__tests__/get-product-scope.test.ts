@@ -1,21 +1,21 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Products: { findUnique: jest.fn() },
   },
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getProduct } from "../get-product";
 
 // A uuid: the reader returns null for any other id before it queries.
 const ID = "11111111-1111-1111-1111-111111111111";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const findProd = prismadb.crm_Products.findUnique as jest.MockedFunction<typeof prismadb.crm_Products.findUnique>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const findProd = crmDb.crm_Products.findUnique as jest.MockedFunction<typeof crmDb.crm_Products.findUnique>;
 
 beforeEach(() => {
   jest.clearAllMocks();

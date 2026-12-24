@@ -3,8 +3,8 @@
 // that order can differ between pages. The fake findMany (tied-rows-find-many)
 // does the same, so paging only works if the tool asks for a total order.
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Products: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -12,7 +12,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmProductTools } from "@/lib/mcp/tools/crm-products";
 import { tiedRowsFindMany } from "./tied-rows-find-many";
 
@@ -27,8 +27,8 @@ const products = Array.from({ length: 250 }, (_, i) => ({
 const list = crmProductTools.find((t) => t.name === "crm_list_products")!;
 
 it("paging over products with the same createdAt returns each product exactly once", async () => {
-  (prismadb.crm_Products.findMany as jest.Mock).mockImplementation(tiedRowsFindMany(products));
-  (prismadb.crm_Products.count as jest.Mock).mockResolvedValue(products.length);
+  (crmDb.crm_Products.findMany as jest.Mock).mockImplementation(tiedRowsFindMany(products));
+  (crmDb.crm_Products.count as jest.Mock).mockResolvedValue(products.length);
 
   const seen: string[] = [];
   for (let offset = 0; offset < products.length; offset += 100) {

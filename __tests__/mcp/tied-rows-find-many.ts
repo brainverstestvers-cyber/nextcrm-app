@@ -1,4 +1,4 @@
-// Fake prisma findMany for offset-paging tests. Postgres returns rows tied on
+// Fake crmDb findMany for offset-paging tests. Postgres returns rows tied on
 // every sort key in any order, and that order can differ between pages. This
 // fake sorts by the given orderBy and shuffles full ties differently per
 // `skip`, so paging only works if the caller asks for a total order.

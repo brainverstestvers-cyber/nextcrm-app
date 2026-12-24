@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/audit-log";
 import { requireRole, AuthenticationError, AuthorizationError } from "@/lib/authz";
@@ -17,7 +17,7 @@ export const setPartnerAccount = async (userId: string, accountId: string | null
 
   if (!userId) return { error: "userId is required" };
 
-  const target = await prismadb.users.findUnique({
+  const target = await crmDb.users.findUnique({
     where: { id: userId },
     select: { id: true, role: true, partnerAccountId: true },
   });
@@ -25,7 +25,7 @@ export const setPartnerAccount = async (userId: string, accountId: string | null
   if (target.role !== "partner") return { error: "User is not a partner" };
 
   if (accountId) {
-    const account = await prismadb.crm_Accounts.findFirst({
+    const account = await crmDb.crm_Accounts.findFirst({
       where: { id: accountId, deletedAt: null },
       select: { id: true },
     });
@@ -33,7 +33,7 @@ export const setPartnerAccount = async (userId: string, accountId: string | null
   }
 
   try {
-    const user = await prismadb.users.update({
+    const user = await crmDb.users.update({
       where: { id: userId },
       data: { partnerAccountId: accountId },
       select: { id: true, partnerAccountId: true },

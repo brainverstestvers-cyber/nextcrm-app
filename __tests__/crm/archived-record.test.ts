@@ -25,7 +25,7 @@ jest.mock("@/lib/auth-client", () => ({}));
 (global as unknown as { React: unknown }).React = jest.requireActual("react");
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getArchivedAccount } from "@/actions/crm/get-archived-account";
 import { getArchivedContact } from "@/actions/crm/get-archived-contact";
@@ -78,14 +78,14 @@ const DELETED_AT = new Date("2026-12-01T10:00:00Z");
 const as = (who: Who) => (getSession as jest.Mock).mockResolvedValue({ user: { id: U[who] } });
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: (Object.keys(ROLES) as Who[]).map((k) => ({
       id: U[k], email: `${k}-${tag}@archived.test`, name: `${k}-${tag}`, role: ROLES[k], userStatus: "ACTIVE",
     })),
   });
   const owned = { assigned_to: U.rep, createdBy: U.rep };
   const archived = (deletedBy: string | null) => ({ deletedAt: DELETED_AT, deletedBy });
-  await prismadb.crm_Accounts.createMany({
+  await crmDb.crm_Accounts.createMany({
     data: [
       { id: ACC.archived, v: 0, name: `arch-${tag}`, email: `arch-${tag}@acme.test`, partnerUserId: U.partner, ...owned, ...archived(U.boss) },
       { id: ACC.noDeleter, v: 0, name: `nodel-${tag}`, ...owned, ...archived(null) },
@@ -93,7 +93,7 @@ beforeAll(async () => {
       { id: ACC.restore, v: 0, name: `rest-${tag}`, ...owned, ...archived(U.rep) },
     ],
   });
-  await prismadb.crm_Contacts.createMany({
+  await crmDb.crm_Contacts.createMany({
     data: [
       { id: CON.archived, last_name: `arch-${tag}`, accountsIDs: ACC.live, ...owned, ...archived(U.boss) },
       { id: CON.noDeleter, last_name: `nodel-${tag}`, ...owned, ...archived(null) },
@@ -102,7 +102,7 @@ beforeAll(async () => {
     ],
   });
   // Leads and opportunities on rep's live account, so its partner reads the live ones.
-  await prismadb.crm_Leads.createMany({
+  await crmDb.crm_Leads.createMany({
     data: [
       { id: LEAD.archived, lastName: `arch-${tag}`, accountsIDs: ACC.live, ...owned, ...archived(U.boss) },
       { id: LEAD.noDeleter, lastName: `nodel-${tag}`, ...owned, ...archived(null) },
@@ -110,7 +110,7 @@ beforeAll(async () => {
       { id: LEAD.restore, lastName: `rest-${tag}`, ...owned, ...archived(U.rep) },
     ],
   });
-  await prismadb.crm_Opportunities.createMany({
+  await crmDb.crm_Opportunities.createMany({
     data: [
       { id: OPP.archived, name: `arch-${tag}`, account: ACC.live, ...owned, ...archived(U.boss) },
       { id: OPP.noDeleter, name: `nodel-${tag}`, ...owned, ...archived(null) },
@@ -118,7 +118,7 @@ beforeAll(async () => {
       { id: OPP.restore, name: `rest-${tag}`, ...owned, ...archived(U.rep) },
     ],
   });
-  await prismadb.crm_Contracts.createMany({
+  await crmDb.crm_Contracts.createMany({
     data: [
       { id: CTR.archived, v: 0, title: `arch-${tag}`, value: 100, ...owned, ...archived(U.boss) },
       { id: CTR.noDeleter, v: 0, title: `nodel-${tag}`, value: 100, ...owned, ...archived(null) },
@@ -126,7 +126,7 @@ beforeAll(async () => {
       { id: CTR.restore, v: 0, title: `rest-${tag}`, value: 100, ...owned, ...archived(U.rep) },
     ],
   });
-  await prismadb.crm_Targets.createMany({
+  await crmDb.crm_Targets.createMany({
     data: [
       { id: TGT.archived, last_name: `arch-${tag}`, created_by: U.rep, ...archived(U.boss) },
       { id: TGT.noDeleter, last_name: `nodel-${tag}`, created_by: U.rep, ...archived(null) },
@@ -134,7 +134,7 @@ beforeAll(async () => {
       { id: TGT.restore, last_name: `rest-${tag}`, created_by: U.rep, ...archived(U.rep) },
     ],
   });
-  await prismadb.crm_TargetLists.createMany({
+  await crmDb.crm_TargetLists.createMany({
     data: [
       { id: TL.archived, name: `arch-${tag}`, created_by: U.rep, ...archived(U.boss) },
       { id: TL.noDeleter, name: `nodel-${tag}`, created_by: U.rep, ...archived(null) },
@@ -143,14 +143,14 @@ beforeAll(async () => {
       { id: TL.locked, name: `locked-${tag}`, created_by: U.rep, ...archived(U.boss) },
     ],
   });
-  await prismadb.crm_campaigns.create({
+  await crmDb.crm_campaigns.create({
     data: { id: CAMPAIGN, v: 0, name: `sched-${tag}`, status: "scheduled", created_by: U.boss },
   });
-  await prismadb.campaignToTargetLists.create({ data: { campaign_id: CAMPAIGN, target_list_id: TL.locked } });
+  await crmDb.campaignToTargetLists.create({ data: { campaign_id: CAMPAIGN, target_list_id: TL.locked } });
   const product = (id: string, name: string) => ({
     id, name: `${name}-${tag}`, type: "PRODUCT" as const, unit_price: 10, currency: "EUR", createdBy: U.rep,
   });
-  await prismadb.crm_Products.createMany({
+  await crmDb.crm_Products.createMany({
     data: [
       { ...product(PRD.archived, "arch"), ...archived(U.boss) },
       { ...product(PRD.noDeleter, "nodel"), ...archived(null) },
@@ -163,18 +163,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const ids = [ACC, CON, LEAD, OPP, CTR, TGT, TL, PRD].flatMap((x) => Object.values(x));
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: ids } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: CAMPAIGN } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(TL) } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TGT) } } });
-  await prismadb.crm_Products.deleteMany({ where: { id: { in: Object.values(PRD) } } });
-  await prismadb.crm_Contracts.deleteMany({ where: { id: { in: Object.values(CTR) } } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CON) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: ids } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: CAMPAIGN } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(TL) } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TGT) } } });
+  await crmDb.crm_Products.deleteMany({ where: { id: { in: Object.values(PRD) } } });
+  await crmDb.crm_Contracts.deleteMany({ where: { id: { in: Object.values(CTR) } } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CON) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 const KINDS = [
@@ -231,10 +231,10 @@ describe.each(KINDS)("archived %s page", (entityType, getArchived, getLive, rest
     as("rep");
     expect(await getArchived(IDS.restore)).not.toBeNull();
     expect(await restore(IDS.restore)).toEqual({ success: true });
-    const row = await (prismadb as unknown as Record<string, { findUnique: (a: unknown) => Promise<{ deletedAt: Date | null }> }>)[model]
+    const row = await (crmDb as unknown as Record<string, { findUnique: (a: unknown) => Promise<{ deletedAt: Date | null }> }>)[model]
       .findUnique({ where: { id: IDS.restore } });
     expect(row.deletedAt).toBeNull();
-    const audit = await prismadb.crm_AuditLog.findMany({ where: { entityId: IDS.restore, action: "restored" } });
+    const audit = await crmDb.crm_AuditLog.findMany({ where: { entityId: IDS.restore, action: "restored" } });
     expect(audit).toEqual([expect.objectContaining({ entityType, userId: U.rep })]);
     expect(await getArchived(IDS.restore)).toBeNull();
     expect(await getLive(IDS.restore)).not.toBeNull();
@@ -315,9 +315,9 @@ describe.each(SCOPED)("archived %s page", (entityType, getArchived, getLive, res
     as("rep");
     expect(await getArchived(IDS.restore)).not.toBeNull();
     expect(await restore(IDS.restore)).toEqual({ success: true });
-    const row = await (prismadb as unknown as Model)[model].findUnique({ where: { id: IDS.restore } });
+    const row = await (crmDb as unknown as Model)[model].findUnique({ where: { id: IDS.restore } });
     expect(row.deletedAt).toBeNull();
-    const audit = await prismadb.crm_AuditLog.findMany({ where: { entityId: IDS.restore, action: "restored" } });
+    const audit = await crmDb.crm_AuditLog.findMany({ where: { entityId: IDS.restore, action: "restored" } });
     expect(audit).toEqual([expect.objectContaining({ entityType, userId: U.rep })]);
     expect(await getArchived(IDS.restore)).toBeNull();
     expect(await getLive(IDS.restore)).not.toBeNull();
@@ -391,9 +391,9 @@ describe("archived product page", () => {
   it("Restore (the existing action) brings it back with its audit row; the page then shows the live product", async () => {
     as("boss");
     expect(await restoreProduct(PRD.restore)).toEqual({ success: true });
-    const row = await prismadb.crm_Products.findUnique({ where: { id: PRD.restore } });
+    const row = await crmDb.crm_Products.findUnique({ where: { id: PRD.restore } });
     expect(row?.deletedAt).toBeNull();
-    const audit = await prismadb.crm_AuditLog.findMany({ where: { entityId: PRD.restore, action: "restored" } });
+    const audit = await crmDb.crm_AuditLog.findMany({ where: { entityId: PRD.restore, action: "restored" } });
     expect(audit).toEqual([expect.objectContaining({ entityType: "product", userId: U.boss })]);
     expect(await getArchivedProduct(PRD.restore)).toBeNull();
     expect(await getProduct(PRD.restore)).not.toBeNull();

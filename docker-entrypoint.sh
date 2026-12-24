@@ -4,7 +4,7 @@ set -e
 echo "==> NextCRM Docker Entrypoint"
 
 # Connection for pg_isready/psql: the DB_* variables when set (compose files),
-# otherwise DATABASE_URL without its query string (libpq rejects Prisma
+# otherwise DATABASE_URL without its query string (libpq rejects Supabase
 # parameters such as ?schema=).
 if [ -n "${DB_HOST:-}" ]; then
   PG_CONN="host=$DB_HOST port=${DB_PORT:-5432} user=$DB_USER dbname=$DB_NAME"
@@ -74,9 +74,9 @@ fi
 load_secret INNGEST_SIGNING_KEY hex32
 load_secret INNGEST_EVENT_KEY hex32
 
-# --- 3. Run Prisma migrations ---
+# --- 3. Run Supabase migrations ---
 echo "==> Running database migrations..."
-prisma migrate deploy
+node scripts/supabase/migrate.mjs
 echo "==> Migrations complete."
 
 # --- 4. Create MinIO bucket (idempotent) ---
@@ -132,7 +132,7 @@ if [ -n "$MINIO_ENDPOINT" ] && [ -n "$MINIO_ACCESS_KEY" ] && [ -n "$MINIO_SECRET
 fi
 
 # --- 5. Conditional database seed ---
-# Use psql to count users directly (reliable) rather than prisma db execute
+# Use psql to count users directly (reliable)
 # (which emits noisy output hard to parse).
 # Migrations have run, so the table exists: a failing query means a wrong
 # connection, and seeding a database we cannot read would be wrong too.
@@ -147,7 +147,7 @@ USER_COUNT=$(echo "$USER_COUNT" | tr -d '[:space:]')
 
 if [ "$USER_COUNT" = "0" ] || [ -z "$USER_COUNT" ]; then
   echo "==> No users found, seeding database..."
-  prisma db seed
+  tsx supabase/seeds/seed.ts
   echo "==> Seeding complete."
 else
   echo "==> Database already has $USER_COUNT user(s), skipping seed."

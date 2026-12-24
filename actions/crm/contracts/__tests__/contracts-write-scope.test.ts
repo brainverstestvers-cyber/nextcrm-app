@@ -24,8 +24,8 @@ jest.mock("@/lib/auth-server", () => ({
 jest.mock("@/lib/create-safe-action", () => ({
   createSafeAction: (_schema: unknown, handler: any) => handler,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contracts: {
       create: jest.fn().mockResolvedValue({ id: "ct-1", lineItems: [] }),
       update: jest.fn().mockResolvedValue({ id: "ct-1" }),
@@ -46,7 +46,7 @@ import {
   assertCanWriteAccount,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createNewContract } from "@/actions/crm/contracts/create-new-contract";
 import { updateContract } from "@/actions/crm/contracts/update-contract";
 import { deleteContract } from "@/actions/crm/contracts/delete-contract";
@@ -54,8 +54,8 @@ import { deleteContract } from "@/actions/crm/contracts/delete-contract";
 const authed = requireAuthenticated as jest.Mock;
 const assertContract = assertCanWriteContract as jest.Mock;
 const assertAccount = assertCanWriteAccount as jest.Mock;
-const ctCreate = prismadb.crm_Contracts.create as jest.Mock;
-const ctUpdate = prismadb.crm_Contracts.update as jest.Mock;
+const ctCreate = crmDb.crm_Contracts.create as jest.Mock;
+const ctUpdate = crmDb.crm_Contracts.update as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

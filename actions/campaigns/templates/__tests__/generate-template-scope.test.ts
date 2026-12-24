@@ -1,19 +1,19 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
   },
 }));
 jest.mock("@/lib/api-keys", () => ({ getApiKey: jest.fn() }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getApiKey } from "@/lib/api-keys";
 import { generateTemplate } from "@/actions/campaigns/templates/generate-template";
 
 const mockUser = (role: "user" | "manager" | "admin", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 const mockFetchOk = () => {

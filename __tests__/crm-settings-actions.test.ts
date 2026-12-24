@@ -2,9 +2,9 @@ jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "admin-1" } }),
 }));
 
-// Jest runs in node environment — mock Prisma
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+// Jest runs in node environment — mock SQL
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn().mockResolvedValue({ id: "admin-1", role: "admin" }) },
     crm_Industry_Type: {
       findMany: jest.fn(),
@@ -54,7 +54,7 @@ jest.mock("@/lib/prisma", () => ({
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
-import { prismadb as prisma } from "@/lib/prisma";
+import { crmDb as crmDb } from "@/lib/supabase/db";
 import {
   getConfigValues,
   createConfigValue,
@@ -62,11 +62,11 @@ import {
   deleteConfigValue,
 } from "../app/[locale]/(routes)/admin/crm-settings/_actions/crm-settings";
 
-const mockPrisma = prisma as jest.Mocked<typeof prisma>;
+const mockSQL = crmDb as jest.Mocked<typeof crmDb>;
 
 describe("getConfigValues", () => {
   it("returns contact types with usageCount", async () => {
-    (mockPrisma.crm_Contact_Types.findMany as jest.Mock).mockResolvedValue([
+    (mockSQL.crm_Contact_Types.findMany as jest.Mock).mockResolvedValue([
       { id: "1", name: "Customer", _count: { contacts: 5 } },
     ]);
     const result = await getConfigValues("contactType");
@@ -74,7 +74,7 @@ describe("getConfigValues", () => {
   });
 
   it("returns lead statuses with usageCount", async () => {
-    (mockPrisma.crm_Lead_Statuses.findMany as jest.Mock).mockResolvedValue([
+    (mockSQL.crm_Lead_Statuses.findMany as jest.Mock).mockResolvedValue([
       { id: "2", name: "New", _count: { leads: 3 } },
     ]);
     const result = await getConfigValues("leadStatus");
@@ -84,9 +84,9 @@ describe("getConfigValues", () => {
 
 describe("createConfigValue", () => {
   it("creates a new contact type", async () => {
-    (mockPrisma.crm_Contact_Types.create as jest.Mock).mockResolvedValue({});
+    (mockSQL.crm_Contact_Types.create as jest.Mock).mockResolvedValue({});
     await createConfigValue("contactType", "Investor");
-    expect(mockPrisma.crm_Contact_Types.create).toHaveBeenCalledWith({
+    expect(mockSQL.crm_Contact_Types.create).toHaveBeenCalledWith({
       data: { name: "Investor", v: 0 },
     });
   });
@@ -102,9 +102,9 @@ describe("createConfigValue", () => {
 
 describe("updateConfigValue", () => {
   it("updates the name of a config value", async () => {
-    (mockPrisma.crm_Contact_Types.update as jest.Mock).mockResolvedValue({});
+    (mockSQL.crm_Contact_Types.update as jest.Mock).mockResolvedValue({});
     await updateConfigValue("contactType", "id-1", "New Name");
-    expect(mockPrisma.crm_Contact_Types.update).toHaveBeenCalledWith({
+    expect(mockSQL.crm_Contact_Types.update).toHaveBeenCalledWith({
       where: { id: "id-1" },
       data: { name: "New Name" },
     });
@@ -123,7 +123,7 @@ describe("deleteConfigValue", () => {
 
   it("refuses to delete the last value", async () => {
     const values = { count: jest.fn().mockResolvedValue(1), delete: jest.fn() };
-    (mockPrisma.$transaction as jest.Mock).mockImplementation((run) => run({ crm_Contact_Types: values }));
+    (mockSQL.$transaction as jest.Mock).mockImplementation((run) => run({ crm_Contact_Types: values }));
     expect(await deleteConfigValue("contactType", "id-1")).toEqual({ error: "lastValue" });
     expect(values.delete).not.toHaveBeenCalled();
   });
@@ -131,25 +131,25 @@ describe("deleteConfigValue", () => {
 
 describe("salesStage stage kinds", () => {
   it("creates a sales stage with a stage kind", async () => {
-    (mockPrisma.crm_Opportunities_Sales_Stages.create as jest.Mock).mockResolvedValue({});
+    (mockSQL.crm_Opportunities_Sales_Stages.create as jest.Mock).mockResolvedValue({});
     await createConfigValue("salesStage", "Qualified Lead", "qualified");
-    expect(mockPrisma.crm_Opportunities_Sales_Stages.create).toHaveBeenCalledWith({
+    expect(mockSQL.crm_Opportunities_Sales_Stages.create).toHaveBeenCalledWith({
       data: { name: "Qualified Lead", v: 0, stage_kind: "qualified" },
     });
   });
 
   it("ignores stageKind for non-salesStage types", async () => {
-    (mockPrisma.crm_Contact_Types.create as jest.Mock).mockResolvedValue({});
+    (mockSQL.crm_Contact_Types.create as jest.Mock).mockResolvedValue({});
     await createConfigValue("contactType", "Investor", "qualified");
-    expect(mockPrisma.crm_Contact_Types.create).toHaveBeenCalledWith({
+    expect(mockSQL.crm_Contact_Types.create).toHaveBeenCalledWith({
       data: { name: "Investor", v: 0 },
     });
   });
 
   it("updates a sales stage kind (null clears it)", async () => {
-    (mockPrisma.crm_Opportunities_Sales_Stages.update as jest.Mock).mockResolvedValue({});
+    (mockSQL.crm_Opportunities_Sales_Stages.update as jest.Mock).mockResolvedValue({});
     await updateConfigValue("salesStage", "id-1", "Qualified Lead", null);
-    expect(mockPrisma.crm_Opportunities_Sales_Stages.update).toHaveBeenCalledWith({
+    expect(mockSQL.crm_Opportunities_Sales_Stages.update).toHaveBeenCalledWith({
       where: { id: "id-1" },
       data: { name: "Qualified Lead", stage_kind: null },
     });

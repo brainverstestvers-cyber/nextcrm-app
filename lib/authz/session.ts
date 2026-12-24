@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AppRole, mapLegacyRole } from "./roles";
 
 export { isManagerOrAdmin } from "./roles";
@@ -19,7 +19,7 @@ export async function requireAuthenticated(opts?: { partner?: boolean }): Promis
   const userId = session?.user?.id;
   if (!userId) throw new AuthenticationError();
 
-  const dbUser = await prismadb.users.findUnique({
+  const dbUser = await crmDb.users.findUnique({
     where: { id: userId },
     select: { id: true, role: true },
   });

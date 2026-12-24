@@ -1,7 +1,7 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
-import { EmailFolder } from "@prisma/client";
+import { EmailFolder } from "@/lib/supabase/models";
 import Imap from "imap";
 import { connectImap, fetchHeaders, type ParsedHeader } from "@/inngest/lib/imap-utils";
 
@@ -41,7 +41,7 @@ export const emailSyncAccount = inngest.createFunction(
     const { accountId } = event.data as { accountId: string };
 
     const account = await step.run("fetch-account", () =>
-      prismadb.emailAccount.findUnique({ where: { id: accountId } })
+      crmDb.emailAccount.findUnique({ where: { id: accountId } })
     );
     if (!account) return { skipped: "account not found" };
 
@@ -75,7 +75,7 @@ export const emailSyncAccount = inngest.createFunction(
 
     if (inboxUids.length === 0 && sentUids.length === 0) {
       await step.run("update-synced-at", () =>
-        prismadb.emailAccount.update({
+        crmDb.emailAccount.update({
           where: { id: accountId },
           data: { lastSyncedAt: new Date() },
         })
@@ -122,7 +122,7 @@ export const emailSyncAccount = inngest.createFunction(
       ].filter((m) => !!m.rfcMessageId);
 
       if (allMessages.length === 0) {
-        await prismadb.emailAccount.update({
+        await crmDb.emailAccount.update({
           where: { id: accountId },
           data: { lastSyncedAt: new Date(), inboxLastUid: newInboxHighest, sentLastUid: newSentHighest },
         });
@@ -131,7 +131,7 @@ export const emailSyncAccount = inngest.createFunction(
 
       // 1. Find which rfcMessageIds already exist (one query)
       const rfcIds = allMessages.map((m) => m.rfcMessageId);
-      const existing = await prismadb.email.findMany({
+      const existing = await crmDb.email.findMany({
         where: { emailAccountId: accountId, rfcMessageId: { in: rfcIds } },
         select: { rfcMessageId: true },
       });
@@ -143,7 +143,7 @@ export const emailSyncAccount = inngest.createFunction(
       // 3. Bulk-insert new messages (one query); skipDuplicates is safe because of
       //    @@unique([emailAccountId, rfcMessageId]) on the Email model.
       if (newMessages.length > 0) {
-        await prismadb.email.createMany({
+        await crmDb.email.createMany({
           data: newMessages.map((msg) => ({
             emailAccountId: accountId,
             userId: account.userId,
@@ -164,7 +164,7 @@ export const emailSyncAccount = inngest.createFunction(
       // 4. Fetch IDs of newly inserted emails for fan-out (one query)
       const newIds =
         newMessages.length > 0
-          ? await prismadb.email
+          ? await crmDb.email
               .findMany({
                 where: { emailAccountId: accountId, rfcMessageId: { in: newMessages.map((m) => m.rfcMessageId) } },
                 select: { id: true },
@@ -173,7 +173,7 @@ export const emailSyncAccount = inngest.createFunction(
           : [];
 
       // 5. Update account watermarks (one query)
-      await prismadb.emailAccount.update({
+      await crmDb.emailAccount.update({
         where: { id: accountId },
         data: { lastSyncedAt: new Date(), inboxLastUid: newInboxHighest, sentLastUid: newSentHighest },
       });

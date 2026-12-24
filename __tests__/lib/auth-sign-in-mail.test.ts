@@ -1,14 +1,14 @@
 type Otp = { sendVerificationOTP: (mail: { email: string; otp: string; type: string }) => Promise<void> };
 let otpOptions: Otp;
 jest.mock("better-auth", () => ({ betterAuth: (options: unknown) => options }));
-jest.mock("better-auth/adapters/prisma", () => ({ prismaAdapter: jest.fn() }));
+jest.mock("@/lib/supabase/base", () => ({ pool: {} }));
 jest.mock("better-auth/plugins", () => ({
   emailOTP: (options: Otp) => { otpOptions = options; },
   testUtils: jest.fn(),
   admin: jest.fn(),
 }));
 jest.mock("@/lib/auth-permissions", () => ({}));
-jest.mock("@/lib/prisma", () => ({ prismadb: {} }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: {} }));
 jest.mock("@/lib/new-user-notify", () => ({ newUserNotify: jest.fn() }));
 const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));

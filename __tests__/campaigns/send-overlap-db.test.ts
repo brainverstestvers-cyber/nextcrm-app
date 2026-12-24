@@ -27,7 +27,7 @@ jest.mock("@/lib/campaigns/first-step", () => ({
 }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { sendCampaignNow } from "@/actions/campaigns/send-campaign-now";
 import { campaignTools } from "@/lib/mcp/tools/campaigns";
 
@@ -43,7 +43,7 @@ const runTool = (name: string, args: { id: string }) => {
 async function seedCampaign(status: string) {
   const id = randomUUID();
   campaignIds.push(id);
-  await prismadb.crm_campaigns.create({ data: { id, v: 0, name: `so-${tag}`, status } });
+  await crmDb.crm_campaigns.create({ data: { id, v: 0, name: `so-${tag}`, status } });
   return id;
 }
 
@@ -76,8 +76,8 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
+  await crmDb.$disconnect();
 });
 
 describe("two simultaneous send calls emit campaigns/send-now once", () => {
@@ -94,7 +94,7 @@ describe("two simultaneous send calls emit campaigns/send-now once", () => {
     expect(mockInngestSend).toHaveBeenCalledTimes(1);
     expect(refusals.filter((r) => r === null)).toHaveLength(1);
     expect(refusals.find((r) => r !== null)).toContain("Cannot send campaign in status: sending");
-    const row = await prismadb.crm_campaigns.findUniqueOrThrow({ where: { id } });
+    const row = await crmDb.crm_campaigns.findUniqueOrThrow({ where: { id } });
     expect(row.status).toBe("sending");
   });
 });

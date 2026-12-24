@@ -1,18 +1,18 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     tasks: { findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getTasksPastDue } from "@/actions/projects/get-tasks-past-due";
 
 const mockUser = (role: "user" | "manager" | "admin" | "partner", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 describe("getTasksPastDue scope", () => {
@@ -22,21 +22,21 @@ describe("getTasksPastDue scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await getTasksPastDue();
     expect(res).toBeUndefined();
-    expect(prismadb.tasks.findMany).not.toHaveBeenCalled();
+    expect(crmDb.tasks.findMany).not.toHaveBeenCalled();
   });
 
   it("user role: AND includes user-scope filter", async () => {
     mockUser("user", "u1");
-    (prismadb.tasks.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.tasks.findMany as jest.Mock).mockResolvedValue([]);
     await getTasksPastDue();
-    const call = (prismadb.tasks.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.tasks.findMany as jest.Mock).mock.calls[0][0];
     const hasUserClause = call.where.AND.some((c: { user?: string }) => c.user === "u1");
     expect(hasUserClause).toBe(true);
   });
 
   it("user role: returns object shape", async () => {
     mockUser("user", "u1");
-    (prismadb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t1" }]);
+    (crmDb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t1" }]);
     const res = await getTasksPastDue();
     expect(res).toEqual({
       getTaskPastDue: [{ id: "t1" }],
@@ -46,9 +46,9 @@ describe("getTasksPastDue scope", () => {
 
   it("manager: AND has no user filter (global)", async () => {
     mockUser("manager", "m1");
-    (prismadb.tasks.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.tasks.findMany as jest.Mock).mockResolvedValue([]);
     await getTasksPastDue();
-    const call = (prismadb.tasks.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.tasks.findMany as jest.Mock).mock.calls[0][0];
     const hasUserClause = call.where.AND.some((c: { user?: string }) => "user" in c);
     expect(hasUserClause).toBe(false);
   });
@@ -57,6 +57,6 @@ describe("getTasksPastDue scope", () => {
     mockUser("partner", "p1");
     const res = await getTasksPastDue();
     expect(res).toBeUndefined();
-    expect(prismadb.tasks.findMany).not.toHaveBeenCalled();
+    expect(crmDb.tasks.findMany).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,7 @@ jest.mock("@/inngest/lib/embedding-utils", () => ({
 }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { generateEmbedding } from "@/inngest/lib/embedding-utils";
 import { unifiedSearch } from "@/actions/fulltext/unified-search";
@@ -57,17 +57,17 @@ const name = (kind: Kind, which: string) => `vd-${tag}-${kind}-${which}`;
 const LEAD_STATUS = randomUUID();
 
 const createRows: Record<Kind, (rows: { id: string; label: string; deletedAt?: Date }[]) => Promise<unknown>> = {
-  lead: (rows) => prismadb.crm_Leads.createMany({
+  lead: (rows) => crmDb.crm_Leads.createMany({
     data: rows.map((r) => ({ id: r.id, lastName: r.label, deletedAt: r.deletedAt, lead_status_id: r.id === IDS.lead.live ? LEAD_STATUS : undefined })),
   }),
-  account: (rows) => prismadb.crm_Accounts.createMany({ data: rows.map((r) => ({ id: r.id, v: 0, name: r.label, deletedAt: r.deletedAt })) }),
-  contact: (rows) => prismadb.crm_Contacts.createMany({ data: rows.map((r) => ({ id: r.id, last_name: r.label, deletedAt: r.deletedAt })) }),
-  opportunity: (rows) => prismadb.crm_Opportunities.createMany({ data: rows.map((r) => ({ id: r.id, name: r.label, deletedAt: r.deletedAt })) }),
+  account: (rows) => crmDb.crm_Accounts.createMany({ data: rows.map((r) => ({ id: r.id, v: 0, name: r.label, deletedAt: r.deletedAt })) }),
+  contact: (rows) => crmDb.crm_Contacts.createMany({ data: rows.map((r) => ({ id: r.id, last_name: r.label, deletedAt: r.deletedAt })) }),
+  opportunity: (rows) => crmDb.crm_Opportunities.createMany({ data: rows.map((r) => ({ id: r.id, name: r.label, deletedAt: r.deletedAt })) }),
   document: (rows) => createDocuments(rows),
   chunkDocument: (rows) => createDocuments(rows),
 };
 function createDocuments(rows: { id: string; label: string; deletedAt?: Date }[]) {
-  return prismadb.documents.createMany({
+  return crmDb.documents.createMany({
     data: rows.map((r) => ({
       id: r.id, document_name: r.label, document_file_mimeType: "text/plain",
       document_file_url: `https://files.test/${r.id}`, deletedAt: r.deletedAt,
@@ -86,10 +86,10 @@ const EMBEDDING_SQL: Record<Kind, string> = {
 };
 
 beforeAll(async () => {
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: U, email: `vd-${tag}@search.test`, name: `vd-${tag}`, role: "manager", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_Lead_Statuses.create({ data: { id: LEAD_STATUS, name: `vd-${tag}-status` } });
+  await crmDb.crm_Lead_Statuses.create({ data: { id: LEAD_STATUS, name: `vd-${tag}-status` } });
   for (const kind of Object.keys(IDS) as Kind[]) {
     const k = IDS[kind];
     await createRows[kind]([
@@ -97,9 +97,9 @@ beforeAll(async () => {
       { id: k.live, label: name(kind, "live") },
       ...k.deleted.map((id, i) => ({ id, label: name(kind, `deleted-${i}`), deletedAt: DELETED_AT })),
     ]);
-    await prismadb.$executeRawUnsafe(EMBEDDING_SQL[kind], k.source, ON_QUERY);
-    await prismadb.$executeRawUnsafe(EMBEDDING_SQL[kind], k.live, NEAR_QUERY);
-    for (const id of k.deleted) await prismadb.$executeRawUnsafe(EMBEDDING_SQL[kind], id, ON_QUERY);
+    await crmDb.$executeRawUnsafe(EMBEDDING_SQL[kind], k.source, ON_QUERY);
+    await crmDb.$executeRawUnsafe(EMBEDDING_SQL[kind], k.live, NEAR_QUERY);
+    for (const id of k.deleted) await crmDb.$executeRawUnsafe(EMBEDDING_SQL[kind], id, ON_QUERY);
   }
 });
 
@@ -111,20 +111,20 @@ beforeEach(() => {
 afterAll(async () => {
   const all = (kind: Kind) => [IDS[kind].source, IDS[kind].live, ...IDS[kind].deleted];
   const docIds = [...all("document"), ...all("chunkDocument")];
-  await prismadb.crm_Embeddings_Leads.deleteMany({ where: { lead_id: { in: all("lead") } } });
-  await prismadb.crm_Embeddings_Accounts.deleteMany({ where: { account_id: { in: all("account") } } });
-  await prismadb.crm_Embeddings_Contacts.deleteMany({ where: { contact_id: { in: all("contact") } } });
-  await prismadb.crm_Embeddings_Opportunities.deleteMany({ where: { opportunity_id: { in: all("opportunity") } } });
-  await prismadb.crm_Embeddings_Documents.deleteMany({ where: { document_id: { in: docIds } } });
-  await prismadb.crm_Document_Chunks.deleteMany({ where: { document_id: { in: docIds } } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: all("account") } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
-  await prismadb.documents.deleteMany({ where: { id: { in: docIds } } });
-  await prismadb.crm_Lead_Statuses.deleteMany({ where: { id: LEAD_STATUS } });
-  await prismadb.users.deleteMany({ where: { id: U } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Embeddings_Leads.deleteMany({ where: { lead_id: { in: all("lead") } } });
+  await crmDb.crm_Embeddings_Accounts.deleteMany({ where: { account_id: { in: all("account") } } });
+  await crmDb.crm_Embeddings_Contacts.deleteMany({ where: { contact_id: { in: all("contact") } } });
+  await crmDb.crm_Embeddings_Opportunities.deleteMany({ where: { opportunity_id: { in: all("opportunity") } } });
+  await crmDb.crm_Embeddings_Documents.deleteMany({ where: { document_id: { in: docIds } } });
+  await crmDb.crm_Document_Chunks.deleteMany({ where: { document_id: { in: docIds } } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: all("account") } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
+  await crmDb.documents.deleteMany({ where: { id: { in: docIds } } });
+  await crmDb.crm_Lead_Statuses.deleteMany({ where: { id: LEAD_STATUS } });
+  await crmDb.users.deleteMany({ where: { id: U } });
+  await crmDb.$disconnect();
 });
 
 describe("unified search: semantic results skip soft-deleted rows", () => {

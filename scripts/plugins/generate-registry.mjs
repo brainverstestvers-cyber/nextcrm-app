@@ -43,7 +43,7 @@ ${entries.join("\n")}${entries.length ? "\n" : ""}];
 
 if (check) {
   const current = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
-  if (current !== content) {
+  if (current.replaceAll("\r\n","\n") !== content) {
     console.error("lib/plugins/plugins.generated.ts is stale. Run: pnpm plugins:generate --public-only");
     process.exit(1);
   }

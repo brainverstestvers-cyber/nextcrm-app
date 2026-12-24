@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTemplate,
@@ -23,7 +23,7 @@ export const getTemplate = async (id: string) => {
     throw e;
   }
 
-  return prismadb.crm_campaign_templates.findFirst({
+  return crmDb.crm_campaign_templates.findFirst({
     where: { id, deletedAt: null },
     include: { created_by_user: { select: { name: true } } },
   });

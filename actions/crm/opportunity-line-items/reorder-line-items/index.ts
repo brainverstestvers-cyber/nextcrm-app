@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -22,7 +22,7 @@ export const reorderOpportunityLineItems = async (
   // No parent id is supplied, so resolve every line item's parent and require
   // write on each. Any unresolved id or unwritable parent fails the whole batch.
   const ids = items.map((i) => i.id);
-  const rows = await prismadb.crm_OpportunityLineItems.findMany({
+  const rows = await crmDb.crm_OpportunityLineItems.findMany({
     where: { id: { in: ids } },
     select: { id: true, opportunityId: true },
   });
@@ -37,9 +37,9 @@ export const reorderOpportunityLineItems = async (
   }
 
   try {
-    await prismadb.$transaction(
+    await crmDb.$transaction(
       items.map((item) =>
-        prismadb.crm_OpportunityLineItems.update({
+        crmDb.crm_OpportunityLineItems.update({
           where: { id: item.id },
           data: { sort_order: item.sort_order },
         })

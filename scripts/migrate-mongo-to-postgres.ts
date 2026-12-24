@@ -10,9 +10,8 @@
  */
 
 import { MongoClient } from 'mongodb';
-import { PrismaClient as PrismaClientPG } from '@prisma/client';
+import { createStore, type Store } from "../lib/supabase/store";
 import { Pool } from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { CheckpointManager } from './migration/checkpoint-manager';
 import { ProgressTracker } from './migration/progress-tracker';
 import { ErrorLogger } from './migration/error-logger';
@@ -45,14 +44,12 @@ async function main() {
 
   const mongoClient = new MongoClient(mongoUrl);
 
-  // Initialize PostgreSQL client with adapter (required for Prisma 7 with @prisma/adapter-pg)
   const pgConnectionString = process.env.DATABASE_URL_POSTGRES || process.env.DATABASE_URL;
   if (!pgConnectionString) {
     throw new Error('PostgreSQL connection URL not found. Please set DATABASE_URL_POSTGRES or DATABASE_URL');
   }
   const pgPool = new Pool({ connectionString: pgConnectionString });
-  const pgAdapter = new PrismaPg(pgPool);
-  const pgClient = new PrismaClientPG({ adapter: pgAdapter });
+  const pgClient = createStore(pgPool);
 
   try {
     // Connect to databases
@@ -123,7 +120,7 @@ async function main() {
     // Disconnect clients
     await mongoClient.close();
     await pgClient.$disconnect();
-    await pgPool.end();
+
   }
 }
 
@@ -133,7 +130,7 @@ async function main() {
 function setupGracefulShutdown(
   checkpointManager: CheckpointManager,
   mongoClient: MongoClient,
-  pgClient: PrismaClientPG
+  pgClient: Store
 ) {
   process.on('SIGINT', async () => {
     console.log('\n\n⚠️  Interrupt received, saving checkpoint...');

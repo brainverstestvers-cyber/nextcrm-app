@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, targetListReadScopeWhere, AuthenticationError } from "@/lib/authz";
 import { isUuidString } from "@/lib/authz/ids";
 import { countListRecipients } from "@/lib/campaigns/recipient-count";
@@ -15,7 +15,7 @@ export const countRecipients = async (targetListIds: string[]): Promise<number> 
   }
   if (!Array.isArray(targetListIds) || !targetListIds.every(isUuidString)) return 0;
 
-  const lists = await prismadb.crm_TargetLists.findMany({
+  const lists = await crmDb.crm_TargetLists.findMany({
     where: { AND: [{ id: { in: targetListIds } }, targetListReadScopeWhere(user)] },
     select: { id: true },
   });

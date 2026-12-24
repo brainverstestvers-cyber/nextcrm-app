@@ -1,6 +1,6 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -43,20 +43,20 @@ export const assignDocumentToTask = async (data: {
   }
 
   try {
-    const task = await prismadb.tasks.findUnique({
+    const task = await crmDb.tasks.findUnique({
       where: { id: taskId },
     });
 
     if (!task) return { error: "Task not found" };
 
-    await prismadb.documentsToTasks.create({
+    await crmDb.documentsToTasks.create({
       data: {
         document_id: documentId,
         task_id: taskId,
       },
     });
 
-    await prismadb.tasks.update({
+    await crmDb.tasks.update({
       where: { id: taskId },
       data: { updatedBy: session.user.id },
     });
@@ -102,13 +102,13 @@ export const disconnectDocumentFromTask = async (data: {
   }
 
   try {
-    const task = await prismadb.tasks.findUnique({
+    const task = await crmDb.tasks.findUnique({
       where: { id: taskId },
     });
 
     if (!task) return { error: "Task not found" };
 
-    await prismadb.documentsToTasks.delete({
+    await crmDb.documentsToTasks.delete({
       where: {
         document_id_task_id: {
           document_id: documentId,
@@ -117,7 +117,7 @@ export const disconnectDocumentFromTask = async (data: {
       },
     });
 
-    const updatedTask = await prismadb.tasks.update({
+    const updatedTask = await crmDb.tasks.update({
       where: { id: taskId },
       data: { updatedBy: session.user.id },
     });

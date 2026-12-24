@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   leadReadScopeWhere,
@@ -15,7 +15,7 @@ export const getLeads = cache(async () => {
     throw e;
   }
 
-  const data = await prismadb.crm_Leads.findMany({
+  const data = await crmDb.crm_Leads.findMany({
     where: { ...leadReadScopeWhere(user) },
     include: {
       // Include assigned user (uses "LeadAssignedTo" relation)

@@ -4,7 +4,7 @@ const db: Record<string, any> = {
   numberSeries: { findFirst: jest.fn(), update: jest.fn() },
   crm_SystemSettings: { findUnique: jest.fn(), upsert: jest.fn() },
 };
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";

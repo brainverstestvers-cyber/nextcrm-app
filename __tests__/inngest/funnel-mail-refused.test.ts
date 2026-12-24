@@ -3,8 +3,8 @@ jest.mock("@/inngest/client", () => ({
 }));
 const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(async () => ({ email: "rep@x.example" })), findMany: jest.fn(async () => [{ email: "admin@x.example" }]) },
     crm_Opportunities: { findMany: jest.fn(async () => [{ id: "o1", name: "Secret deal", assigned_to: "u1" }]), update: jest.fn() },
     crm_TargetLists: { findFirst: jest.fn(async () => ({ id: "l1" })) },

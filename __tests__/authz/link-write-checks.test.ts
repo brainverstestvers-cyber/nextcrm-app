@@ -12,7 +12,7 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/crm/calendar/outbound-emit", () => ({ emitCalendarOutbound: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { createActivity } from "@/actions/crm/activities/create-activity";
 import { crmDocumentTools } from "@/lib/mcp/tools/crm-documents";
@@ -38,21 +38,21 @@ const unlinkDocument = (entityType: string, entityId: string) =>
   callDocumentTool("crm_unlink_document", entityType, entityId);
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.rep, email: `rep-${tag}@link.test`, name: `rep-${tag}`, role: "user", userStatus: "ACTIVE" },
       { id: U.other, email: `other-${tag}@link.test`, name: `other-${tag}`, role: "user", userStatus: "ACTIVE" },
     ],
   });
   for (const k of ["rep", "other"] as const) {
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: { id: ACC[k], v: 0, name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Leads.create({
+    await crmDb.crm_Leads.create({
       data: { id: LEAD[k], lastName: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
   }
-  await prismadb.documents.create({
+  await crmDb.documents.create({
     data: {
       id: DOC, document_name: `doc-${tag}`, document_file_url: "x", document_file_mimeType: "application/pdf",
       created_by_user: U.rep, assigned_user: U.rep,
@@ -62,23 +62,23 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const activities = await prismadb.crm_Activities.findMany({ where: { title: `note-${tag}` }, select: { id: true } });
+  const activities = await crmDb.crm_Activities.findMany({ where: { title: `note-${tag}` }, select: { id: true } });
   const activityIds = activities.map((a) => a.id);
-  await prismadb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: activityIds } } });
-  await prismadb.crm_Activities.deleteMany({ where: { id: { in: activityIds } } });
-  await prismadb.documentsToAccounts.deleteMany({ where: { document_id: DOC } });
-  await prismadb.documentsToLeads.deleteMany({ where: { document_id: DOC } });
-  await prismadb.documents.deleteMany({ where: { id: DOC } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: activityIds } } });
+  await crmDb.crm_Activities.deleteMany({ where: { id: { in: activityIds } } });
+  await crmDb.documentsToAccounts.deleteMany({ where: { document_id: DOC } });
+  await crmDb.documentsToLeads.deleteMany({ where: { document_id: DOC } });
+  await crmDb.documents.deleteMany({ where: { id: DOC } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 describe("createActivity links", () => {
   it("refuses a link to an account the user cannot write, and creates nothing", async () => {
     expect(await note([{ entityType: "account", entityId: ACC.other }])).toEqual({ error: "Forbidden" });
-    expect(await prismadb.crm_Activities.count({ where: { title: `note-${tag}` } })).toBe(0);
+    expect(await crmDb.crm_Activities.count({ where: { title: `note-${tag}` } })).toBe(0);
   });
 
   it("refuses when any one of several links is not writable", async () => {
@@ -109,7 +109,7 @@ describe("createActivity links", () => {
 describe("MCP crm_link_document", () => {
   it("refuses linking the user's document to an account he cannot write", async () => {
     await expect(linkDocument("account", ACC.other)).rejects.toThrow("FORBIDDEN");
-    expect(await prismadb.documentsToAccounts.count({ where: { document_id: DOC } })).toBe(0);
+    expect(await crmDb.documentsToAccounts.count({ where: { document_id: DOC } })).toBe(0);
   });
 
   it("refuses linking to a lead he cannot write", async () => {
@@ -125,14 +125,14 @@ describe("MCP crm_link_document", () => {
 
 describe("MCP crm_unlink_document", () => {
   beforeAll(async () => {
-    await prismadb.documentsToAccounts.create({ data: { document_id: DOC, account_id: ACC.other } });
-    await prismadb.documentsToLeads.create({ data: { document_id: DOC, lead_id: LEAD.rep } });
+    await crmDb.documentsToAccounts.create({ data: { document_id: DOC, account_id: ACC.other } });
+    await crmDb.documentsToLeads.create({ data: { document_id: DOC, lead_id: LEAD.rep } });
   });
 
   it("refuses removing the user's document from an account he cannot write, and keeps the link", async () => {
     await expect(unlinkDocument("account", ACC.other)).rejects.toThrow("FORBIDDEN");
     expect(
-      await prismadb.documentsToAccounts.count({ where: { document_id: DOC, account_id: ACC.other } }),
+      await crmDb.documentsToAccounts.count({ where: { document_id: DOC, account_id: ACC.other } }),
     ).toBe(1);
   });
 

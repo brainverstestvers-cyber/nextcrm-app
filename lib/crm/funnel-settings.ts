@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   DEFAULT_FUNNEL_SETTINGS,
   type FunnelTimingSettings,
@@ -7,7 +7,7 @@ import {
 // Singleton-by-convention read of the instance funnel settings. No row
 // yet (fresh install) -> spec defaults.
 export async function getFunnelSettings(): Promise<FunnelTimingSettings> {
-  const row = await prismadb.crm_FunnelSettings.findFirst();
+  const row = await crmDb.crm_FunnelSettings.findFirst();
   if (!row) return DEFAULT_FUNNEL_SETTINGS;
   return {
     killAfterDays: row.kill_after_days,

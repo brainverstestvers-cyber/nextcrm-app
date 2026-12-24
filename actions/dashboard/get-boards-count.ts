@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { boardReadScopeWhere } from "@/lib/authz/scopes/crm";
 
@@ -6,7 +6,7 @@ import { boardReadScopeWhere } from "@/lib/authz/scopes/crm";
 export const getBoardsCount = async () => {
   try {
     const user = await requireAuthenticated({ partner: true });
-    return await prismadb.boards.count({ where: boardReadScopeWhere(user) });
+    return await crmDb.boards.count({ where: boardReadScopeWhere(user) });
   } catch (e) {
     if (e instanceof AuthenticationError) return 0;
     throw e;

@@ -5,8 +5,8 @@
  */
 const mockCreate = jest.fn();
 const mockFindFirst = jest.fn();
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { documents: { create: mockCreate, findFirst: mockFindFirst } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { documents: { create: mockCreate, findFirst: mockFindFirst } },
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 

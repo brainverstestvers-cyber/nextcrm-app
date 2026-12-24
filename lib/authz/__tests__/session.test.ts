@@ -1,12 +1,12 @@
 import { AuthenticationError, AuthorizationError } from "../errors";
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { users: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { users: { findUnique: jest.fn() } },
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   requireRole,
@@ -15,8 +15,8 @@ import {
 } from "../session";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedFindUnique = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedFindUnique = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
 
 beforeEach(() => {

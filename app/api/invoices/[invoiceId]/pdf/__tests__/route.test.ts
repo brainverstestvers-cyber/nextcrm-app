@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     invoices: { findFirst: jest.fn() },
   },
@@ -11,12 +11,12 @@ jest.mock("@/lib/invoices/storage", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GET } from "../route";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const fi = prismadb.invoices.findFirst as jest.MockedFunction<typeof prismadb.invoices.findFirst>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const fi = crmDb.invoices.findFirst as jest.MockedFunction<typeof crmDb.invoices.findFirst>;
 
 // The read scope is in the where: answer like the DB would for this row.
 function invoiceRow(row: { createdBy: string; pdfStorageKey: string } | null) {

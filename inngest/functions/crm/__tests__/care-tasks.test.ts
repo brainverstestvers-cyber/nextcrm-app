@@ -2,8 +2,8 @@ jest.mock("@/inngest/client", () => ({
   inngest: { createFunction: jest.fn((_config: unknown, handler: unknown) => handler) },
 }));
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities_Sales_Stages: { findUnique: jest.fn() },
     crm_Opportunities: { findUnique: jest.fn() },
   },
@@ -17,14 +17,14 @@ jest.mock("@/lib/crm/auto-task", () => ({
   createAutoTask: jest.fn(),
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getFunnelSettings } from "@/lib/crm/funnel-settings";
 import { createAutoTask } from "@/lib/crm/auto-task";
 import { DEFAULT_FUNNEL_SETTINGS } from "@/lib/crm/funnel-timers";
 import { careTasks } from "../care-tasks";
 
-const findStage = prismadb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock;
-const findOpp = prismadb.crm_Opportunities.findUnique as jest.Mock;
+const findStage = crmDb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock;
+const findOpp = crmDb.crm_Opportunities.findUnique as jest.Mock;
 const settings = getFunnelSettings as jest.Mock;
 const createTask = createAutoTask as jest.Mock;
 

@@ -4,7 +4,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { highestUsedCounter, seriesTemplateError } from "@/lib/invoices/numbering";
 
 async function ensureAdmin(): Promise<NextResponse | null> {
@@ -31,7 +31,7 @@ export async function PATCH(
   const body = await request.json();
   let continueAt = {};
   if (body.prefixTemplate !== undefined || body.resetPolicy !== undefined) {
-    const stored = await prismadb.invoice_Series.findUniqueOrThrow({ where: { id } });
+    const stored = await crmDb.invoice_Series.findUniqueOrThrow({ where: { id } });
     const prefixTemplate = body.prefixTemplate ?? stored.prefixTemplate;
     const resetPolicy = body.resetPolicy ?? stored.resetPolicy;
     // The form sends every field: an older series that breaks the rule can still be renamed or switched off
@@ -42,14 +42,14 @@ export async function PATCH(
     if (changed) {
       const now = new Date();
       continueAt = {
-        counter: await highestUsedCounter(prismadb, prefixTemplate, now),
+        counter: await highestUsedCounter(crmDb, prefixTemplate, now),
         currentYear: now.getUTCFullYear(),
         currentMonth: now.getUTCMonth() + 1,
       };
     }
   }
 
-  const series = await prismadb.invoice_Series.update({
+  const series = await crmDb.invoice_Series.update({
     where: { id },
     data: {
       ...(body.name !== undefined && { name: body.name }),
@@ -73,7 +73,7 @@ export async function DELETE(
   if (denied) return denied;
 
   // Deleting clears the series on its invoices. Serializable: an invoice issued meanwhile makes it fail.
-  const inUse = await prismadb.$transaction(async (tx) => {
+  const inUse = await crmDb.$transaction(async (tx) => {
     const numbered = await tx.invoices.findFirst({ where: { seriesId: id, number: { not: null } }, select: { id: true } });
     if (!numbered) await tx.invoice_Series.delete({ where: { id } });
     return numbered !== null;

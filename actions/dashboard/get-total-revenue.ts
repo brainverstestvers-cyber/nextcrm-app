@@ -1,6 +1,6 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getExchangeRates, convertAmount } from "@/lib/currency";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { invoiceReadScopeWhere } from "@/lib/invoices/permissions";
 
@@ -15,7 +15,7 @@ export const getTotalRevenue = async (displayCurrency: string) => {
     if (e instanceof AuthenticationError) return 0;
     throw e;
   }
-  const sums = await prismadb.invoices.groupBy({
+  const sums = await crmDb.invoices.groupBy({
     by: ["type", "currency"],
     where: {
       AND: [

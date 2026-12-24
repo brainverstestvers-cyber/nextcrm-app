@@ -6,8 +6,8 @@
  * door for partners is a deliberate, reviewed change. Opt in only code that
  * reads through the lib/authz scopes or writes through the PARTNER_EDIT asserts.
  */
-import { execSync } from "child_process";
-import { readFileSync } from "fs";
+import { execFileSync } from "child_process";
+import { existsSync, readFileSync } from "fs";
 
 const PARTNER_ENTRY_POINTS = [
   "actions/crm/account/get-task.ts",
@@ -91,9 +91,9 @@ const PARTNER_ENTRY_POINTS = [
 const DEFINITIONS = ["lib/auth-server.ts", "lib/authz/session.ts"];
 
 it("only the listed files open a door for partners", () => {
-  const files = execSync("git ls-files -- '*.ts' '*.tsx'", { encoding: "utf8" })
+  const files = execFileSync("git",["ls-files","--cached","--others","--exclude-standard","--","*.ts","*.tsx"], { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && !f.includes("__tests__") && !f.startsWith("tests/") && !DEFINITIONS.includes(f))
+    .filter((f) => f && existsSync(f) && !f.includes("__tests__") && !f.startsWith("tests/") && !DEFINITIONS.includes(f))
     .filter((f) => /\bpartner: true\b/.test(readFileSync(f, "utf8")));
   expect(files.sort()).toEqual([...PARTNER_ENTRY_POINTS].sort());
 });

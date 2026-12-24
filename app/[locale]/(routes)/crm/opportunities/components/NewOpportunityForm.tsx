@@ -43,7 +43,7 @@ import {
   crm_Opportunities_Sales_Stages,
   crm_Opportunities_Type,
   crm_campaigns,
-} from "@prisma/client";
+} from "@/lib/supabase/models";
 import { createOpportunity } from "@/actions/crm/opportunities/create-opportunity";
 import { stagesOpenForCreate } from "@/lib/crm/stage-kind";
 import { useSession } from "@/lib/auth-client";

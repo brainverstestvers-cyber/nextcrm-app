@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import {
   assertCanReadActivityForEntity,
@@ -81,13 +81,13 @@ export const crmActivityTools = [
           }),
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Activities.findMany({
+        crmDb.crm_Activities.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ date: "desc" }, { id: "desc" }],
           include: { links: true },
         }),
-        prismadb.crm_Activities.count({ where }),
+        crmDb.crm_Activities.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -97,7 +97,7 @@ export const crmActivityTools = [
     description: "Get a single CRM activity by ID with entity links",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, userId: string) {
-      const activity = await prismadb.crm_Activities.findFirst({
+      const activity = await crmDb.crm_Activities.findFirst({
         where: { id: args.id, createdBy: userId, deletedAt: null },
         include: { links: true },
       });
@@ -136,7 +136,7 @@ export const crmActivityTools = [
         await assertScopeOrNotFound(() => ASSERT_CAN_WRITE[l.entityType](user, l.entityId), l.entityType);
       }
       const { links, date, ...rest } = args;
-      const activity = await prismadb.crm_Activities.create({
+      const activity = await crmDb.crm_Activities.create({
         data: {
           ...rest,
           type: rest.type as any,
@@ -187,12 +187,12 @@ export const crmActivityTools = [
       },
       userId: string
     ) {
-      const existing = await prismadb.crm_Activities.findFirst({
+      const existing = await crmDb.crm_Activities.findFirst({
         where: { id: args.id, createdBy: userId, deletedAt: null },
       });
       if (!existing) notFound("Activity");
       const { id, date, status, ...rest } = args;
-      const activity = await prismadb.crm_Activities.update({
+      const activity = await crmDb.crm_Activities.update({
         where: { id },
         data: {
           ...rest,
@@ -215,11 +215,11 @@ export const crmActivityTools = [
     description: "Soft-delete a CRM activity by ID (sets deletedAt timestamp)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, userId: string) {
-      const existing = await prismadb.crm_Activities.findFirst({
+      const existing = await crmDb.crm_Activities.findFirst({
         where: { id: args.id, createdBy: userId, deletedAt: null },
       });
       if (!existing) notFound("Activity");
-      const activity = await prismadb.crm_Activities.update({
+      const activity = await crmDb.crm_Activities.update({
         where: { id: args.id },
         data: softDeleteData(userId),
       });

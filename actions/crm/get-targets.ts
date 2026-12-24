@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   targetReadScopeWhere,
@@ -15,7 +15,7 @@ export const getTargets = async () => {
     throw e;
   }
 
-  const targets = await prismadb.crm_Targets.findMany({
+  const targets = await crmDb.crm_Targets.findMany({
     where: { ...targetReadScopeWhere(user) },
     orderBy: { created_on: "desc" },
     include: {

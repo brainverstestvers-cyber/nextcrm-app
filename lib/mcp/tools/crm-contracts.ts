@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { contractReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { createContract, deleteContract, updateContract } from "@/lib/crm/contracts/service";
@@ -60,13 +60,13 @@ export const crmContractTools = [
         ...(args.account && { account: args.account }),
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Contracts.findMany({
+        crmDb.crm_Contracts.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: { lineItems: true, assigned_account: { select: { id: true, name: true } } },
         }),
-        prismadb.crm_Contracts.count({ where }),
+        crmDb.crm_Contracts.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -76,7 +76,7 @@ export const crmContractTools = [
     description: "Get a single CRM contract by ID with line items",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const contract = await prismadb.crm_Contracts.findFirst({
+      const contract = await crmDb.crm_Contracts.findFirst({
         where: { id: args.id, ...contractReadScopeWhere(user) },
         include: {
           lineItems: { orderBy: { sort_order: "asc" } },

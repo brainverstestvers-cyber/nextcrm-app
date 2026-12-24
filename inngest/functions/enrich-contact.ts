@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AgentEnrichmentStrategy } from "@/lib/enrichment/strategies/agent-enrichment-strategy";
 import { isFieldEmpty } from "@/lib/enrichment/utils/field-utils";
 import { CONTACT_RUN_LIMIT, REASONS } from "@/lib/enrichment/runs";
@@ -32,7 +32,7 @@ const contactFieldMap = {
 } as const;
 
 const markFailed = (enrichmentId: string) =>
-  prismadb.crm_Contact_Enrichment.updateMany({
+  crmDb.crm_Contact_Enrichment.updateMany({
     where: { id: enrichmentId, status: { in: ["PENDING", "RUNNING"] } },
     data: { status: "FAILED", error: REASONS.searchFailed },
   });
@@ -56,22 +56,22 @@ export const enrichContact = inngest.createFunction(
       triggeredBy?: string;
     };
     const end = async (status: "SKIPPED" | "FAILED", error: string) => {
-      await prismadb.crm_Contact_Enrichment.update({ where: { id: enrichmentId }, data: { status, error } });
+      await crmDb.crm_Contact_Enrichment.update({ where: { id: enrichmentId }, data: { status, error } });
       return null;
     };
 
     // The run may have waited for hours.
     const contact = await step.run("prepare", async () => {
-      const user = triggeredBy && (await prismadb.users.findFirst({ where: { id: triggeredBy, userStatus: "ACTIVE" }, select: { id: true } }));
+      const user = triggeredBy && (await crmDb.users.findFirst({ where: { id: triggeredBy, userStatus: "ACTIVE" }, select: { id: true } }));
       if (!user) return end("SKIPPED", REASONS.userInactive);
 
       if (!(await getApiKey("FIRECRAWL", triggeredBy)) || !(await getApiKey("OPENAI", triggeredBy))) {
         return end("FAILED", REASONS.noContactKeys);
       }
 
-      await prismadb.crm_Contact_Enrichment.update({ where: { id: enrichmentId }, data: { status: "RUNNING" } });
+      await crmDb.crm_Contact_Enrichment.update({ where: { id: enrichmentId }, data: { status: "RUNNING" } });
 
-      const contact = await prismadb.crm_Contacts.findFirst({
+      const contact = await crmDb.crm_Contacts.findFirst({
         where: { id: contactId, deletedAt: null },
         select: {
           email: true,
@@ -89,7 +89,7 @@ export const enrichContact = inngest.createFunction(
       if (!contact?.email) return end("SKIPPED", contact ? REASONS.contactNoEmail : REASONS.contactArchived);
 
       // 7-day dedup check
-      const recentEnrichment = await prismadb.crm_Contact_Enrichment.findFirst({
+      const recentEnrichment = await crmDb.crm_Contact_Enrichment.findFirst({
         where: {
           contactId,
           status: "COMPLETED",
@@ -116,7 +116,7 @@ export const enrichContact = inngest.createFunction(
         await markFailed(enrichmentId);
         return { enriched: false };
       }
-      if (!(await prismadb.crm_Contacts.findFirst({ where: { id: contactId, deletedAt: null }, select: { id: true } }))) {
+      if (!(await crmDb.crm_Contacts.findFirst({ where: { id: contactId, deletedAt: null }, select: { id: true } }))) {
         await end("SKIPPED", REASONS.contactArchived);
         return { enriched: false };
       }
@@ -125,13 +125,13 @@ export const enrichContact = inngest.createFunction(
         const column = contactFieldMap[fieldName as keyof typeof contactFieldMap];
         if (!column || !value || !isFieldEmpty(contact[column])) continue;
         // Written only while the field still holds the empty value read before the search: somebody may have typed one in since.
-        await prismadb.crm_Contacts.updateMany({
+        await crmDb.crm_Contacts.updateMany({
           where: { id: contactId, deletedAt: null, [column]: contact[column] },
           data: { [column]: String(value) },
         });
       }
 
-      await prismadb.crm_Contact_Enrichment.update({
+      await crmDb.crm_Contact_Enrichment.update({
         where: { id: enrichmentId },
         data: { status: "COMPLETED", result: found as object, error: null },
       });

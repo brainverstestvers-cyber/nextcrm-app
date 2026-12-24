@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { leadReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { createLead, deleteLead, updateLead } from "@/lib/crm/leads/service";
@@ -46,9 +46,9 @@ export const crmLeadTools = [
       const select = { id: true, name: true };
       const orderBy = { name: "asc" as const };
       const [statuses, sources, types] = await Promise.all([
-        prismadb.crm_Lead_Statuses.findMany({ select, orderBy }),
-        prismadb.crm_Lead_Sources.findMany({ select, orderBy }),
-        prismadb.crm_Lead_Types.findMany({ select, orderBy }),
+        crmDb.crm_Lead_Statuses.findMany({ select, orderBy }),
+        crmDb.crm_Lead_Sources.findMany({ select, orderBy }),
+        crmDb.crm_Lead_Types.findMany({ select, orderBy }),
       ]);
       return itemResponse({ statuses, sources, types });
     },
@@ -64,12 +64,12 @@ export const crmLeadTools = [
     ) {
       const where = leadReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_Leads.findMany({
+        crmDb.crm_Leads.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Leads.count({ where }),
+        crmDb.crm_Leads.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -79,7 +79,7 @@ export const crmLeadTools = [
     description: "Get a single CRM lead by ID (visible to the authenticated user)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const lead = await prismadb.crm_Leads.findFirst({
+      const lead = await crmDb.crm_Leads.findFirst({
         where: { id: args.id, ...leadReadScopeWhere(user) },
       });
       if (!lead) notFound("Lead");
@@ -112,12 +112,12 @@ export const crmLeadTools = [
         ],
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Leads.findMany({
+        crmDb.crm_Leads.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Leads.count({ where }),
+        crmDb.crm_Leads.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

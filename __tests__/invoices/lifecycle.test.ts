@@ -2,9 +2,9 @@
  * Integration tests for invoice lifecycle (server actions).
  *
  * These tests mock auth and external services (FX, PDF, storage) so the
- * actions can be exercised against a real (or test) database via Prisma.
+ * actions can be exercised against a real (or test) database via SQL.
  *
- * If the database is unreachable or the Prisma adapter-pg setup doesn't
+ * If the database is unreachable or the SQL adapter-pg setup doesn't
  * work in the Jest context, the tests will fail at setup — see the report.
  */
 
@@ -86,7 +86,7 @@ import { regenerateInvoicePdf } from "@/actions/invoices/regenerate-pdf";
 import { renderInvoicePdf } from "@/lib/invoices/pdf/render";
 import { uploadInvoicePdf } from "@/lib/invoices/storage";
 import { fetchFxRate } from "@/lib/invoices/fx";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 /* ------------------------------------------------------------------
  * Helpers
@@ -132,7 +132,7 @@ beforeAll(async () => {
   // Use a real user for the mocks — requireAuthenticated() looks the session
   // user up in the DB, so the id must exist. Its own one: a user borrowed from
   // another suite may be deleted by it meanwhile.
-  const existingUser = await prismadb.users.upsert({
+  const existingUser = await crmDb.users.upsert({
     where: { email: "lifecycle-test@example.com" },
     update: {},
     create: { email: "lifecycle-test@example.com", role: "admin" },
@@ -148,19 +148,19 @@ beforeAll(async () => {
 
   // Own account, never another suite's: the DB suites run in parallel on one
   // database, and invoices on their fixture accounts block their cleanup.
-  const account = await prismadb.crm_Accounts.create({
+  const account = await crmDb.crm_Accounts.create({
     data: { v: 0, name: "Lifecycle Test Account", status: "Active" },
   });
   testAccountId = account.id;
 
   // Find an active tax rate (may not exist in test DB)
-  const taxRate = await prismadb.invoice_TaxRates.findFirst({
+  const taxRate = await crmDb.invoice_TaxRates.findFirst({
     where: { active: true },
   });
   testTaxRateId = taxRate?.id;
 
   // Own series, never another suite's: that suite may delete it meanwhile
-  const series = await prismadb.invoice_Series.create({
+  const series = await crmDb.invoice_Series.create({
     data: {
       name: "Test Series",
       prefixTemplate: "INV-{YYYY}-{####}",
@@ -169,20 +169,20 @@ beforeAll(async () => {
   });
   testSeriesId = series.id;
 
-  const settings = await prismadb.invoice_Settings.findFirst();
+  const settings = await crmDb.invoice_Settings.findFirst();
   if (settings) {
-    await prismadb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultSeriesId: series.id } });
+    await crmDb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultSeriesId: series.id } });
   } else {
     // Find a base currency
-    let currency = await prismadb.currency.findFirst({
+    let currency = await crmDb.currency.findFirst({
       where: { isEnabled: true },
     });
     if (!currency) {
-      currency = await prismadb.currency.create({
+      currency = await crmDb.currency.create({
         data: { code: "USD", name: "US Dollar", symbol: "$", isEnabled: true },
       });
     }
-    await prismadb.invoice_Settings.create({
+    await crmDb.invoice_Settings.create({
       data: {
         baseCurrency: currency.code,
         defaultSeriesId: series.id,
@@ -196,24 +196,24 @@ afterAll(async () => {
   // Clean up test invoices (payments + line items cascade in schema)
   if (createdInvoiceIds.length > 0) {
     // Delete payments first
-    await prismadb.invoice_Payments.deleteMany({
+    await crmDb.invoice_Payments.deleteMany({
       where: { invoiceId: { in: createdInvoiceIds } },
     });
     // Delete activity
-    await prismadb.invoice_Activity.deleteMany({
+    await crmDb.invoice_Activity.deleteMany({
       where: { invoiceId: { in: createdInvoiceIds } },
     });
     // Delete line items
-    await prismadb.invoice_LineItems.deleteMany({
+    await crmDb.invoice_LineItems.deleteMany({
       where: { invoiceId: { in: createdInvoiceIds } },
     });
     // Delete invoices
-    await prismadb.invoices.deleteMany({
+    await crmDb.invoices.deleteMany({
       where: { id: { in: createdInvoiceIds } },
     });
   }
-  await prismadb.crm_Accounts.delete({ where: { id: testAccountId } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Accounts.delete({ where: { id: testAccountId } });
+  await crmDb.$disconnect();
 });
 
 /* ------------------------------------------------------------------
@@ -243,7 +243,7 @@ describe("Invoice lifecycle", () => {
     expect(typeof issued.number).toBe("string");
 
     // Verify billing snapshot and FX rate were captured
-    const fresh = await prismadb.invoices.findUniqueOrThrow({
+    const fresh = await crmDb.invoices.findUniqueOrThrow({
       where: { id: draft.id },
     });
     expect(fresh.billingSnapshot).toBeTruthy();
@@ -253,9 +253,9 @@ describe("Invoice lifecycle", () => {
   it("dates an invoice issued just after midnight in Prague with the Prague day", async () => {
     const draft = await createInvoice(draftPayload());
     createdInvoiceIds.push(draft.id);
-    const settings = await prismadb.invoice_Settings.findFirstOrThrow();
+    const settings = await crmDb.invoice_Settings.findFirstOrThrow();
     const defaultDueDays = settings.defaultDueDays;
-    await prismadb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultDueDays: 14 } });
+    await crmDb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultDueDays: 14 } });
     // 2 March, 00:30 in Prague; still 1 March in UTC. Only Date is faked: the DB driver needs real timers.
     jest.useFakeTimers({
       now: new Date("2026-03-01T23:30:00Z"),
@@ -277,7 +277,7 @@ describe("Invoice lifecycle", () => {
       });
     } finally {
       jest.useRealTimers();
-      await prismadb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultDueDays } });
+      await crmDb.invoice_Settings.update({ where: { id: settings.id }, data: { defaultDueDays } });
     }
   });
 
@@ -285,7 +285,7 @@ describe("Invoice lifecycle", () => {
     const draft = await createInvoice(draftPayload());
     createdInvoiceIds.push(draft.id);
     const read = () =>
-      prismadb.invoices.findUniqueOrThrow({
+      crmDb.invoices.findUniqueOrThrow({
         where: { id: draft.id },
         include: { lineItems: true, activity: true },
       });
@@ -321,7 +321,7 @@ describe("Invoice lifecycle", () => {
       paidAt: new Date(),
       method: "Bank",
     });
-    let inv = await prismadb.invoices.findUniqueOrThrow({
+    let inv = await crmDb.invoices.findUniqueOrThrow({
       where: { id: draft.id },
     });
     expect(inv.status).toBe("PARTIALLY_PAID");
@@ -336,7 +336,7 @@ describe("Invoice lifecycle", () => {
       paidAt: new Date(),
       method: "Bank",
     });
-    inv = await prismadb.invoices.findUniqueOrThrow({
+    inv = await crmDb.invoices.findUniqueOrThrow({
       where: { id: draft.id },
     });
     expect(inv.status).toBe("PAID");
@@ -348,7 +348,7 @@ describe("Invoice lifecycle", () => {
 
     await cancelInvoice(draft.id);
 
-    const inv = await prismadb.invoices.findUniqueOrThrow({
+    const inv = await crmDb.invoices.findUniqueOrThrow({
       where: { id: draft.id },
     });
     expect(inv.status).toBe("CANCELLED");
@@ -390,7 +390,7 @@ describe("Invoice lifecycle", () => {
 
 describe("two people working on the same draft", () => {
   const read = (id: string) =>
-    prismadb.invoices.findUniqueOrThrow({
+    crmDb.invoices.findUniqueOrThrow({
       where: { id },
       include: { lineItems: true, activity: { orderBy: { createdAt: "asc" } }, series: { select: { counter: true } } },
     });
@@ -401,7 +401,7 @@ describe("two people working on the same draft", () => {
     return invoice.id;
   }
   const counter = async () =>
-    (await prismadb.invoice_Series.findUniqueOrThrow({ where: { id: testSeriesId } })).counter;
+    (await crmDb.invoice_Series.findUniqueOrThrow({ where: { id: testSeriesId } })).counter;
 
   it("issues it once when both click Issue at the same time", async () => {
     const id = await newDraft();
@@ -443,9 +443,9 @@ describe("two people working on the same draft", () => {
 
   // The other person issues the invoice right after the action has read it as a draft
   async function issuedMeanwhile(id: string, action: () => Promise<unknown>) {
-    const findInvoice = prismadb.invoices.findUniqueOrThrow.bind(prismadb.invoices);
+    const findInvoice = crmDb.invoices.findUniqueOrThrow.bind(crmDb.invoices);
     let issued: Awaited<ReturnType<typeof read>> | undefined;
-    const spy = jest.spyOn(prismadb.invoices, "findUniqueOrThrow").mockImplementationOnce((async (args: never) => {
+    const spy = jest.spyOn(crmDb.invoices, "findUniqueOrThrow").mockImplementationOnce((async (args: never) => {
       const row = await findInvoice(args);
       await issueInvoice({ invoiceId: id });
       issued = await read(id);
@@ -494,19 +494,19 @@ describe("Invoice PDF", () => {
 
   beforeAll(async () => {
     czechAccountId = (
-      await prismadb.crm_Accounts.create({
+      await crmDb.crm_Accounts.create({
         data: { v: 0, name: "Lifecycle Czech Account", status: "Active", billing_country: "Česko" },
       })
     ).id;
   });
 
   afterAll(async () => {
-    await prismadb.invoices.deleteMany({ where: { accountId: czechAccountId } });
-    await prismadb.crm_Accounts.delete({ where: { id: czechAccountId } });
+    await crmDb.invoices.deleteMany({ where: { accountId: czechAccountId } });
+    await crmDb.crm_Accounts.delete({ where: { id: czechAccountId } });
   });
 
   const read = (id: string) =>
-    prismadb.invoices.findUniqueOrThrow({
+    crmDb.invoices.findUniqueOrThrow({
       where: { id },
       include: { activity: { orderBy: { createdAt: "asc" } } },
     });
@@ -538,9 +538,9 @@ describe("Invoice PDF", () => {
     expect(printedLanguage()).toBe("cz"); // the user's language is English
 
     // Moving the customer abroad does not change the language of an issued invoice
-    await prismadb.crm_Accounts.update({ where: { id: czechAccountId }, data: { billing_country: "Austria" } });
+    await crmDb.crm_Accounts.update({ where: { id: czechAccountId }, data: { billing_country: "Austria" } });
     expect(await regenerateInvoicePdf(id)).toMatchObject({ ok: true });
-    await prismadb.crm_Accounts.update({ where: { id: czechAccountId }, data: { billing_country: "Česko" } });
+    await crmDb.crm_Accounts.update({ where: { id: czechAccountId }, data: { billing_country: "Česko" } });
     expect(printedLanguage()).toBe("cz");
   });
 
@@ -571,7 +571,7 @@ describe("Invoice PDF", () => {
     const id = await draft();
     await issue(id);
     const { pdf_language: _, ...olderSnapshot } = (await read(id)).billingSnapshot as Record<string, string | null>;
-    await prismadb.invoices.update({ where: { id }, data: { billingSnapshot: olderSnapshot } });
+    await crmDb.invoices.update({ where: { id }, data: { billingSnapshot: olderSnapshot } });
     mockGetUser.mockResolvedValueOnce({ id: mockSessionUser.id, role: "admin", userLanguage: "cz" });
 
     expect(await regenerateInvoicePdf(id)).toMatchObject({ ok: true });
@@ -645,11 +645,11 @@ describe("Invoice PDF", () => {
   });
 
   it.each([
-    ["changed", 21, (id: string) => prismadb.invoice_TaxRates.update({ where: { id }, data: { rate: 12 } })],
-    ["changed from zero", 0, (id: string) => prismadb.invoice_TaxRates.update({ where: { id }, data: { rate: 21 } })],
-    ["deleted", 21, (id: string) => prismadb.invoice_TaxRates.delete({ where: { id } })],
+    ["changed", 21, (id: string) => crmDb.invoice_TaxRates.update({ where: { id }, data: { rate: 12 } })],
+    ["changed from zero", 0, (id: string) => crmDb.invoice_TaxRates.update({ where: { id }, data: { rate: 21 } })],
+    ["deleted", 21, (id: string) => crmDb.invoice_TaxRates.delete({ where: { id } })],
   ])("prints the VAT rate of the issue date after the tax rate was %s", async (_, rate, edit) => {
-    const taxRate = await prismadb.invoice_TaxRates.create({ data: { name: "Lifecycle VAT", rate, active: false } });
+    const taxRate = await crmDb.invoice_TaxRates.create({ data: { name: "Lifecycle VAT", rate, active: false } });
     const id = await draft({
       lineItems: [{ position: 0, description: "Chair", quantity: 2, unitPrice: 500, taxRateId: taxRate.id }],
     });
@@ -661,7 +661,7 @@ describe("Invoice PDF", () => {
     await edit(taxRate.id);
     expect(await regenerateInvoicePdf(id)).toMatchObject({ ok: true });
     expect(jest.mocked(renderInvoicePdf).mock.lastCall?.[0]).toEqual(issued);
-    await prismadb.invoice_TaxRates.deleteMany({ where: { id: taxRate.id } });
+    await crmDb.invoice_TaxRates.deleteMany({ where: { id: taxRate.id } });
   });
 
   it("keeps a regenerated PDF that was ready before the one from issuing", async () => {
@@ -708,12 +708,12 @@ describe("a number that an invoice already has", () => {
   beforeAll(() => jest.useFakeTimers({ doNotFake: [...REAL_TIMERS] }));
   afterAll(async () => {
     jest.useRealTimers();
-    await prismadb.invoices.deleteMany({ where: { seriesId: { in: seriesIds } } });
-    await prismadb.invoice_Series.deleteMany({ where: { id: { in: seriesIds } } });
+    await crmDb.invoices.deleteMany({ where: { seriesId: { in: seriesIds } } });
+    await crmDb.invoice_Series.deleteMany({ where: { id: { in: seriesIds } } });
   });
 
   const addSeries = async (prefixTemplate: string, resetPolicy: string) => {
-    const { id } = await prismadb.invoice_Series.create({ data: { name: "Skip test", prefixTemplate, resetPolicy } });
+    const { id } = await crmDb.invoice_Series.create({ data: { name: "Skip test", prefixTemplate, resetPolicy } });
     seriesIds.push(id);
     return id;
   };
@@ -751,7 +751,7 @@ describe("a number that an invoice already has", () => {
   it("is skipped after a yearly series was monthly for a while", async () => {
     const tag = newTag();
     const id = await addSeries(`${tag}-{YYYY}-{####}`, "YEARLY");
-    const edit = (prefixTemplate: string, resetPolicy: string) => prismadb.invoice_Series.update({ where: { id }, data: { prefixTemplate, resetPolicy } });
+    const edit = (prefixTemplate: string, resetPolicy: string) => crmDb.invoice_Series.update({ where: { id }, data: { prefixTemplate, resetPolicy } });
     for (const n of [1, 2, 3]) expect(await issue(id, "2027-05-10T10:00:00Z")).toBe(`${tag}-2027-000${n}`);
     await edit(`${tag}-{YYYY}-{MM}-{####}`, "MONTHLY");
     expect(await issue(id, "2027-06-10T10:00:00Z")).toBe(`${tag}-2027-06-0001`);
@@ -780,7 +780,7 @@ describe("a number that an invoice already has", () => {
     const tag = newTag();
     const id = await addSeries(`${tag}-{YYYY}-{MM}-{####}`, "MONTHLY");
     // 0005 was skipped once; 0040 is the last one issued this year
-    await prismadb.invoices.createMany({
+    await crmDb.invoices.createMany({
       data: [1, 2, 3, 4, ...Array.from({ length: 35 }, (_, i) => i + 6)].map((n) => ({
         accountId: testAccountId, createdBy: mockSessionUser.id, currency: "USD", seriesId: id, status: "ISSUED" as const, number: `${tag}-2027-${String(n).padStart(4, "0")}`,
       })),
@@ -797,7 +797,7 @@ describe("a number that an invoice already has", () => {
     expect(res.status).toBe(200);
   };
   const addNumbers = (seriesId: string, numbers: string[]) =>
-    prismadb.invoices.createMany({
+    crmDb.invoices.createMany({
       data: numbers.map((number) => ({ accountId: testAccountId, createdBy: mockSessionUser.id, currency: "USD", seriesId, status: "ISSUED" as const, number })),
     });
 
@@ -825,7 +825,7 @@ describe("a number that an invoice already has", () => {
       const results = await Promise.allSettled(ids.map((id) => issue(id, "2027-05-10T10:00:00Z")));
       expect(results.filter((r) => r.status === "rejected")).toEqual([]);
     }
-    const issued = await prismadb.invoices.findMany({ where: { seriesId: { in: ids } }, select: { number: true } });
+    const issued = await crmDb.invoices.findMany({ where: { seriesId: { in: ids } }, select: { number: true } });
     expect(issued.map((i) => i.number).sort()).toEqual([
       ...["01", "02", "03", "04", "05", "06", "07", "08"].map((n) => `${tag}-2027-${n}`),
       ...["01", "02", "03", "04"].map((n) => `${tag}-B-2027-${n}`),
@@ -844,7 +844,7 @@ describe("a number that an invoice already has", () => {
     const tag = newTag();
     const ids = [await addSeries(`${tag}-{YYYY}-{##}`, "YEARLY"), await addSeries(`${tag}-{YYYY}-{##}`, "YEARLY")];
     for (let round = 0; round < 5; round++) await Promise.allSettled(ids.map((id) => issue(id, "2027-05-10T10:00:00Z")));
-    const issued = await prismadb.invoices.findMany({ where: { seriesId: { in: ids }, number: { not: null } } });
+    const issued = await crmDb.invoices.findMany({ where: { seriesId: { in: ids }, number: { not: null } } });
     expect(issued.length).toBeGreaterThanOrEqual(5);
     expect(new Set(issued.map((i) => i.number)).size).toBe(issued.length);
   });
@@ -861,7 +861,7 @@ describe("a number that an invoice already has", () => {
   it("is skipped also by a series that is thousands behind", async () => {
     const tag = newTag();
     const full = await addSeries(`${tag}-{####}`, "NEVER");
-    await prismadb.invoices.createMany({
+    await crmDb.invoices.createMany({
       data: Array.from({ length: 2500 }, (_, i) => ({
         accountId: testAccountId, createdBy: mockSessionUser.id, currency: "USD", seriesId: full, status: "ISSUED" as const, number: `${tag}-${String(i + 1).padStart(4, "0")}`,
       })),
@@ -871,7 +871,7 @@ describe("a number that an invoice already has", () => {
 });
 
 describe("deleting an invoice series", () => {
-  const addSeries = () => prismadb.invoice_Series.create({ data: { name: "Delete test", prefixTemplate: `D${Math.random().toString(36).slice(2, 10)}-{YYYY}-{#}`, resetPolicy: "YEARLY" } });
+  const addSeries = () => crmDb.invoice_Series.create({ data: { name: "Delete test", prefixTemplate: `D${Math.random().toString(36).slice(2, 10)}-{YYYY}-{#}`, resetPolicy: "YEARLY" } });
   const remove = (id: string) => DELETE(new NextRequest("http://localhost/", { method: "DELETE" }), { params: Promise.resolve({ id }) });
   const draftIn = async (seriesId: string) => {
     const draft = await createInvoice(draftPayload({ seriesId }));
@@ -883,25 +883,25 @@ describe("deleting an invoice series", () => {
     const { id } = await addSeries();
     const invoiceId = await draftIn(id);
     await issueInvoice({ invoiceId });
-    await prismadb.invoices.update({ where: { id: invoiceId }, data: { status: "CANCELLED" } });
+    await crmDb.invoices.update({ where: { id: invoiceId }, data: { status: "CANCELLED" } });
     const res = await remove(id);
     expect([res.status, await res.json()]).toEqual([409, { error: "seriesInUse" }]);
-    expect(await prismadb.invoices.findUniqueOrThrow({ where: { id: invoiceId } })).toMatchObject({ seriesId: id });
+    expect(await crmDb.invoices.findUniqueOrThrow({ where: { id: invoiceId } })).toMatchObject({ seriesId: id });
   });
 
   it("works for a series without numbered invoices and keeps the drafts", async () => {
     const { id } = await addSeries();
     const invoiceId = await draftIn(id);
     expect((await remove(id)).status).toBe(200);
-    expect(await prismadb.invoice_Series.findUnique({ where: { id } })).toBeNull();
-    expect(await prismadb.invoices.findUniqueOrThrow({ where: { id: invoiceId } })).toMatchObject({ status: "DRAFT", seriesId: null });
+    expect(await crmDb.invoice_Series.findUnique({ where: { id } })).toBeNull();
+    expect(await crmDb.invoices.findUniqueOrThrow({ where: { id: invoiceId } })).toMatchObject({ status: "DRAFT", seriesId: null });
   });
 
   it("never takes the series from an invoice that is being issued", async () => {
     const { id } = await addSeries();
     const invoiceId = await draftIn(id);
     await Promise.allSettled([issueInvoice({ invoiceId }), remove(id)]);
-    const { number, seriesId } = await prismadb.invoices.findUniqueOrThrow({ where: { id: invoiceId } });
+    const { number, seriesId } = await crmDb.invoices.findUniqueOrThrow({ where: { id: invoiceId } });
     expect(number === null || seriesId === id).toBe(true);
   });
 });

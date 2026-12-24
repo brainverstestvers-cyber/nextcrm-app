@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { createOpportunity, deleteOpportunity, updateOpportunity } from "@/lib/crm/opportunities/service";
@@ -39,11 +39,11 @@ export const crmOpportunityTools = [
       // order is nullable and not unique; name keeps the list stable.
       const orderBy = [{ order: "asc" as const }, { name: "asc" as const }];
       const [stages, types] = await Promise.all([
-        prismadb.crm_Opportunities_Sales_Stages.findMany({
+        crmDb.crm_Opportunities_Sales_Stages.findMany({
           select: { id: true, name: true, order: true, probability: true, stage_kind: true },
           orderBy,
         }),
-        prismadb.crm_Opportunities_Type.findMany({
+        crmDb.crm_Opportunities_Type.findMany({
           select: { id: true, name: true, order: true },
           orderBy,
         }),
@@ -62,12 +62,12 @@ export const crmOpportunityTools = [
     ) {
       const where = opportunityReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_Opportunities.findMany({
+        crmDb.crm_Opportunities.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Opportunities.count({ where }),
+        crmDb.crm_Opportunities.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -77,7 +77,7 @@ export const crmOpportunityTools = [
     description: "Get a single CRM opportunity by ID (visible to the authenticated user)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const opp = await prismadb.crm_Opportunities.findFirst({
+      const opp = await crmDb.crm_Opportunities.findFirst({
         where: { id: args.id, ...opportunityReadScopeWhere(user) },
       });
       if (!opp) notFound("Opportunity");
@@ -101,12 +101,12 @@ export const crmOpportunityTools = [
         AND: [{ OR: [ilike("name", args.query), ilike("description", args.query)] }],
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Opportunities.findMany({
+        crmDb.crm_Opportunities.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Opportunities.count({ where }),
+        crmDb.crm_Opportunities.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

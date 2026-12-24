@@ -1,11 +1,11 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Opportunities_Sales_Stages: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Opportunities_Sales_Stages: { findUnique: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { qualifiedEntryBlockReason } from "@/lib/crm/approval-gate";
 
-const stage = prismadb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock;
+const stage = crmDb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock;
 
 describe("qualifiedEntryBlockReason", () => {
   beforeEach(() => jest.clearAllMocks());

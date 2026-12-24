@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { calendarConnection: { upsert: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { calendarConnection: { upsert: jest.fn() } },
 }));
 jest.mock("@/lib/email-crypto", () => ({ encrypt: (v: string) => `enc(${v})` }));
 
@@ -20,11 +20,11 @@ jest.mock("@/lib/crm/calendar/google", () => {
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GET } from "../route";
 
 const session = getSession as jest.Mock;
-const upsert = prismadb.calendarConnection.upsert as jest.Mock;
+const upsert = crmDb.calendarConnection.upsert as jest.Mock;
 
 const READONLY = "https://www.googleapis.com/auth/calendar.readonly";
 const EVENTS = "https://www.googleapis.com/auth/calendar.events";

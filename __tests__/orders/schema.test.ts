@@ -1,5 +1,6 @@
+import catalog from "@/lib/supabase/catalog.json";
 import { readFileSync } from "node:fs";
-import { Prisma, crm_Order_Source, crm_Order_Status, NumberSeries_Reset } from "@prisma/client";
+import { SQL, crm_Order_Source, crm_Order_Status, NumberSeries_Reset } from "@/lib/supabase/models";
 
 it("generates the order enums", () => {
   expect(Object.values(crm_Order_Status)).toEqual([
@@ -10,14 +11,14 @@ it("generates the order enums", () => {
 });
 
 it("generates the order columns", () => {
-  expect(Prisma.Crm_OrdersScalarFieldEnum.externalRef).toBe("externalRef");
-  expect(Prisma.Crm_OrdersScalarFieldEnum.approvalRequestedAt).toBe("approvalRequestedAt");
-  expect(Prisma.Crm_OrderLinesScalarFieldEnum.unitPriceOverridden).toBe("unitPriceOverridden");
-  expect(Prisma.NumberSeriesScalarFieldEnum.template).toBe("template");
+  expect(catalog.crm_Orders.fields.externalRef[0]).toBe("externalRef");
+  expect(catalog.crm_Orders.fields.approvalRequestedAt[0]).toBe("approvalRequestedAt");
+  expect(catalog.crm_OrderLines.fields.unitPriceOverridden[0]).toBe("unitPriceOverridden");
+  expect(catalog.NumberSeries.fields.template[0]).toBe("template");
 });
 
 it("ships a plain-SQL migration with the default series", () => {
-  const sql = readFileSync("prisma/migrations/20261012000000_orders/migration.sql", "utf8");
+  const sql = readFileSync("supabase/history/20261012000000_orders/migration.sql", "utf8");
   expect(sql.startsWith("-- ")).toBe(true);
   expect(sql).not.toMatch(/Already up to date|Done in|npm notice/);
   expect(sql).toContain(`INSERT INTO "NumberSeries"`);

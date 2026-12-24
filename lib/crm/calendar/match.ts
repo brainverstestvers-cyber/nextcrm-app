@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   accountReadScopeWhere,
   contactReadScopeWhere,
@@ -19,7 +19,7 @@ export async function matchCounterparty(emails: string[], scopeUser?: AuthzUser)
   const within = <T extends object>(where: T, scope: (u: AuthzUser) => object) =>
     scopeUser ? { AND: [where, scope(scopeUser)] } : where;
 
-  const contact = await prismadb.crm_Contacts.findFirst({
+  const contact = await crmDb.crm_Contacts.findFirst({
     where: within(
       {
         deletedAt: null,
@@ -37,13 +37,13 @@ export async function matchCounterparty(emails: string[], scopeUser?: AuthzUser)
     const accountReadable =
       contact.accountsIDs &&
       (!scopeUser ||
-        (await prismadb.crm_Accounts.findFirst({
+        (await crmDb.crm_Accounts.findFirst({
           where: { id: contact.accountsIDs, ...accountReadScopeWhere(scopeUser) },
           select: { id: true },
         })));
     if (contact.accountsIDs && accountReadable) {
       links.push({ entityType: "account", entityId: contact.accountsIDs });
-      const open = await prismadb.crm_Opportunities.findMany({
+      const open = await crmDb.crm_Opportunities.findMany({
         where: within({ account: contact.accountsIDs, status: "ACTIVE" as const, deletedAt: null }, opportunityReadScopeWhere),
         select: { id: true },
         take: 2,
@@ -55,7 +55,7 @@ export async function matchCounterparty(emails: string[], scopeUser?: AuthzUser)
     return links;
   }
 
-  const target = await prismadb.crm_Targets.findFirst({
+  const target = await crmDb.crm_Targets.findFirst({
     where: within(
       {
         deletedAt: null,
@@ -71,7 +71,7 @@ export async function matchCounterparty(emails: string[], scopeUser?: AuthzUser)
   });
   if (target) return [{ entityType: "target", entityId: target.id }];
 
-  const lead = await prismadb.crm_Leads.findFirst({
+  const lead = await crmDb.crm_Leads.findFirst({
     where: within({ deletedAt: null, email: { in: normalized, mode: "insensitive" as const } }, leadReadScopeWhere),
     select: { id: true },
   });

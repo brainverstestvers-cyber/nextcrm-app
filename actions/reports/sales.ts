@@ -1,8 +1,8 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { ReportFilters, ChartDataPoint } from "./types";
 import { groupedToChartData, reportMonth } from "./types";
 import { getExchangeRates, convertAmount } from "@/lib/currency";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
@@ -21,7 +21,7 @@ export async function getRevenue(
   displayCurrency: string,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<number> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), status: "CLOSED", ...scope.opportunity },
     select: { budget: true, currency: true },
   });
@@ -41,7 +41,7 @@ export async function getPipelineValue(
   displayCurrency: string,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<number> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), status: "ACTIVE", ...scope.opportunity },
     select: { budget: true, currency: true },
   });
@@ -60,7 +60,7 @@ export async function getOppsByStage(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), ...scope.opportunity },
     select: { assigned_sales_stage: { select: { name: true } } },
   });
@@ -76,7 +76,7 @@ export async function getOppsByMonth(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), ...scope.opportunity },
     select: { created_on: true },
   });
@@ -94,10 +94,10 @@ export async function getWinLossRate(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<{ won: number; total: number; rate: number }> {
-  const won = await prismadb.crm_Opportunities.count({
+  const won = await crmDb.crm_Opportunities.count({
     where: { ...dateRangeWhere(filters), status: "CLOSED", ...scope.opportunity },
   });
-  const total = await prismadb.crm_Opportunities.count({
+  const total = await crmDb.crm_Opportunities.count({
     where: { ...dateRangeWhere(filters), status: { in: ["CLOSED", "INACTIVE"] }, ...scope.opportunity },
   });
   return { won, total, rate: total > 0 ? Math.round((won / total) * 100) : 0 };
@@ -108,7 +108,7 @@ export async function getAvgDealSize(
   displayCurrency: string,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<number> {
-  const won = await prismadb.crm_Opportunities.findMany({
+  const won = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), status: "CLOSED", ...scope.opportunity },
     select: { budget: true, currency: true },
   });
@@ -130,7 +130,7 @@ export async function getSalesCycleLength(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<number> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), status: "CLOSED", close_date: { not: null }, ...scope.opportunity },
     select: { created_on: true, close_date: true },
   });
@@ -165,7 +165,7 @@ export async function getForecastByMonth(
   scope: ReportScope = DEFAULT_SCOPE,
   now: Date = new Date(),
 ): Promise<ForecastRow[]> {
-  const opps = await prismadb.crm_Opportunities.findMany({
+  const opps = await crmDb.crm_Opportunities.findMany({
     where: { ...dateRangeWhere(filters), status: "ACTIVE", ...scope.opportunity },
     select: { budget: true, currency: true, close_date: true, assigned_sales_stage: { select: { probability: true } } },
   });

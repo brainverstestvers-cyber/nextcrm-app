@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -34,7 +34,7 @@ export const updateProject = async (data: {
   }
 
   try {
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id },
       data: {
         title,

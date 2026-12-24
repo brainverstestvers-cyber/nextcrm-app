@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { computePrice } from "./engine";
 import { MissingRateError, ProductNotFound } from "./errors";
 import type { ListData, PriceResult, ProductData, RuleData } from "./types";
@@ -49,7 +49,7 @@ async function loadLists(rootId: string): Promise<Map<string, ListData>> {
   while (queue.length && lists.size < MAX_LISTS) {
     const id = queue.shift()!;
     if (lists.has(id)) continue;
-    const row = await prismadb.crm_PriceLists.findUnique({ where: { id }, include: { rules: true } });
+    const row = await crmDb.crm_PriceLists.findUnique({ where: { id }, include: { rules: true } });
     if (!row) continue;   // the engine throws PriceListNotFound if it needs this list
     lists.set(id, { id: row.id, currency: row.currency, rules: row.rules.map((r) => toRule(r as unknown as Record<string, unknown>)) });
     for (const r of row.rules) if (r.base === "PRICE_LIST" && r.basePriceListId) queue.push(r.basePriceListId);
@@ -62,29 +62,29 @@ async function categoryChain(categoryId: string | null): Promise<string[]> {
   let id = categoryId;
   while (id && chain.length < MAX_CATEGORY_DEPTH && !chain.includes(id)) {
     chain.push(id);
-    const row = await prismadb.crm_ProductCategories.findUnique({ where: { id }, select: { parentId: true } });
+    const row = await crmDb.crm_ProductCategories.findUnique({ where: { id }, select: { parentId: true } });
     id = row?.parentId ?? null;
   }
   return chain;
 }
 
 export async function getPrice(input: { priceListId: string | null; productId: string; quantity: Decimal | number | string; date?: Date }): Promise<PriceResult> {
-  const row = await prismadb.crm_Products.findFirst({ where: { id: input.productId, deletedAt: null } });
+  const row = await crmDb.crm_Products.findFirst({ where: { id: input.productId, deletedAt: null } });
   if (!row) throw new ProductNotFound(input.productId);
   const product: ProductData = { id: row.id, unitPrice: dec(row.unit_price), unitCost: decOrNull(row.unit_cost), currency: row.currency, categoryId: row.categoryId };
   if (!input.priceListId) {
     return { price: product.unitPrice, currency: product.currency, listPrice: product.unitPrice, ruleId: null, steps: [{ label: "fallback", value: product.unitPrice }] };
   }
-  const [lists, chain, rates] = await Promise.all([loadLists(input.priceListId), categoryChain(product.categoryId), prismadb.exchangeRate.findMany()]);
+  const [lists, chain, rates] = await Promise.all([loadLists(input.priceListId), categoryChain(product.categoryId), crmDb.exchangeRate.findMany()]);
   return computePrice({ lists, product, categoryChain: chain, rate: rateLookup(rates) }, input.priceListId, dec(input.quantity), input.date ?? new Date());
 }
 
 /** Account list (if active) → instance default list → null (product unit price). */
 export async function resolvePriceListId(accountId: string | null): Promise<string | null> {
   if (accountId) {
-    const account = await prismadb.crm_Accounts.findFirst({ where: { id: accountId, deletedAt: null }, select: { pricelist_id: true, pricelist: { select: { isActive: true } } } });
+    const account = await crmDb.crm_Accounts.findFirst({ where: { id: accountId, deletedAt: null }, select: { pricelist_id: true, pricelist: { select: { isActive: true } } } });
     if (account?.pricelist_id && account.pricelist?.isActive) return account.pricelist_id;
   }
-  const setting = await prismadb.crm_SystemSettings.findUnique({ where: { key: "default_pricelist_id" } });
+  const setting = await crmDb.crm_SystemSettings.findUnique({ where: { key: "default_pricelist_id" } });
   return setting?.value || null;
 }

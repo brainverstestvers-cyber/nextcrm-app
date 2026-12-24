@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -35,7 +35,7 @@ export const unlinkOpportunity = async (data: {
   }
 
   try {
-    await prismadb.contactsToOpportunities.delete({
+    await crmDb.contactsToOpportunities.delete({
       where: {
         contact_id_opportunity_id: {
           contact_id: contactId,

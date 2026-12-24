@@ -4,7 +4,7 @@ import {
   documentReadScopeWhere,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 interface DuplicateResult {
   isDuplicate: boolean;
@@ -25,7 +25,7 @@ export async function checkDuplicate(contentHash: string): Promise<DuplicateResu
     throw e;
   }
 
-  const existing = await prismadb.documents.findFirst({
+  const existing = await crmDb.documents.findFirst({
     where: {
       content_hash: contentHash,
       ...documentReadScopeWhere(user),

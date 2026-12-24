@@ -1,8 +1,8 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Opportunities_Sales_Stages: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Opportunities_Sales_Stages: { findUnique: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { qualifiedEntryBlockReason } from "@/lib/crm/approval-gate";
 import { isQualifiedStage, stagesOpenForCreate } from "@/lib/crm/stage-kind";
 
@@ -29,7 +29,7 @@ describe("stagesOpenForCreate", () => {
   // The create UI offers exactly the stages the server gate accepts for a new deal
   // (no previous stage, no approved quote).
   it.each(STAGES)("offers $id on create iff the approval gate lets a new deal start there", async (stage) => {
-    (prismadb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
       stage_kind: stage.stage_kind ?? null,
     });
     const blocked = await qualifiedEntryBlockReason({ fromStage: null, toStage: stage.id, approvalStatus: "NONE" });

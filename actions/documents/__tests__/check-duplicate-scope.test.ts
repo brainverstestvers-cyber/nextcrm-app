@@ -3,20 +3,20 @@ jest.mock("react", () => ({
   cache: <T extends (...a: unknown[]) => unknown>(fn: T) => fn,
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     documents: { findFirst: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { checkDuplicate } from "@/actions/documents/check-duplicate";
 
 const mockUser = (role: "user" | "manager" | "admin", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 describe("checkDuplicate scope", () => {
@@ -26,14 +26,14 @@ describe("checkDuplicate scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await checkDuplicate("hash1");
     expect(res).toEqual({ isDuplicate: false });
-    expect(prismadb.documents.findFirst).not.toHaveBeenCalled();
+    expect(crmDb.documents.findFirst).not.toHaveBeenCalled();
   });
 
   it("user role: where includes content_hash + deletedAt:null + scope OR", async () => {
     mockUser("user", "u1");
-    (prismadb.documents.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.documents.findFirst as jest.Mock).mockResolvedValue(null);
     await checkDuplicate("hash1");
-    const call = (prismadb.documents.findFirst as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findFirst as jest.Mock).mock.calls[0][0];
     expect(call.where.content_hash).toBe("hash1");
     expect(call.where.deletedAt).toBeNull();
     expect(Array.isArray(call.where.OR)).toBe(true);
@@ -41,14 +41,14 @@ describe("checkDuplicate scope", () => {
 
   it("user role: out-of-scope returns isDuplicate:false (findFirst null)", async () => {
     mockUser("user", "u1");
-    (prismadb.documents.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.documents.findFirst as jest.Mock).mockResolvedValue(null);
     const res = await checkDuplicate("hash1");
     expect(res.isDuplicate).toBe(false);
   });
 
   it("user role: in-scope returns existing doc", async () => {
     mockUser("user", "u1");
-    (prismadb.documents.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.documents.findFirst as jest.Mock).mockResolvedValue({
       id: "d1",
       document_name: "n",
       createdAt: null,
@@ -61,9 +61,9 @@ describe("checkDuplicate scope", () => {
 
   it("manager: where = content_hash + deletedAt:null (no OR)", async () => {
     mockUser("manager", "m1");
-    (prismadb.documents.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.documents.findFirst as jest.Mock).mockResolvedValue(null);
     await checkDuplicate("hash1");
-    const call = (prismadb.documents.findFirst as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findFirst as jest.Mock).mock.calls[0][0];
     expect(call.where.content_hash).toBe("hash1");
     expect(call.where.deletedAt).toBeNull();
     expect(call.where.OR).toBeUndefined();

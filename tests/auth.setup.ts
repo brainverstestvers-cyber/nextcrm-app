@@ -6,6 +6,8 @@ const authFile = path.join(__dirname, "../playwright/.auth/user.json");
 const TEST_USER_EMAIL = process.env.TEST_USER_EMAIL || "test@nextcrm.app";
 
 setup("authenticate", async ({ page, context }) => {
+  // The first auth API and protected page each compile on a cold CI server.
+  setup.setTimeout(150000);
   // Use context.request so cookies are shared with the browser page
   const api = context.request;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });

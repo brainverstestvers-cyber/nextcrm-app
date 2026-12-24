@@ -13,7 +13,7 @@ import { formatInAppTimeZone } from "@/i18n/time-zone";
 import { daysInStage } from "@/lib/crm/days-in-stage";
 import Link from "next/link";
 import { formatCurrency, convertAmount, type Rate } from "@/lib/currency-format";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import type { useTranslations } from "next-intl";
 
 type ConfigItem = { id: string; name: string };

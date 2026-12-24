@@ -1,16 +1,16 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: { findFirst: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { assertCanWriteAccount } from "../scopes/crm";
 
-const find = prismadb.crm_Accounts.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Accounts.findFirst
+const find = crmDb.crm_Accounts.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Accounts.findFirst
 >;
 
 beforeEach(() => jest.clearAllMocks());

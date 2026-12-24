@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,7 +58,7 @@ dns.promises.lookup = async (host) => {
 
   const runAgent = (url: string, extraEnv: Record<string, string> = {}, dns: Record<string, string[]> = publicDns) => {
     const argsFile = path.join(dir, "args.txt");
-    execFileSync(process.execPath, ["--import", path.join(dir, "fake-dns.mjs"), path.join(dir, "agent.mjs")], {
+    execFileSync(process.execPath, ["--import", pathToFileURL(path.join(dir, "fake-dns.mjs")).href, path.join(dir, "agent.mjs")], {
       cwd: dir,
       env: {
         ...process.env,

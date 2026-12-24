@@ -1,20 +1,20 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_TargetLists: { findFirst: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   targetReadScopeWhere,
   targetListReadScopeWhere,
   assertCanReadTargetList,
 } from "../scopes/crm";
 
-const findList = prismadb.crm_TargetLists.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_TargetLists.findFirst
+const findList = crmDb.crm_TargetLists.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_TargetLists.findFirst
 >;
 
 beforeEach(() => jest.clearAllMocks());

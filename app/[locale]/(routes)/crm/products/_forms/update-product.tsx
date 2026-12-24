@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import { crm_ProductCategories } from "@prisma/client";
+import { crm_ProductCategories } from "@/lib/supabase/models";
 
 import { useAction } from "@/hooks/use-action";
 import { updateProduct } from "@/actions/crm/products/update-product";

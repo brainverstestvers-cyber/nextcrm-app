@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { isUuidString } from "@/lib/authz/ids";
 import type { AuthzUser } from "@/lib/authz/session";
 
@@ -35,7 +35,7 @@ export async function findArchivedRecord<T extends { deletedAt: Date | null; del
   // A row restored between the check and the read is live again: the normal page shows it.
   if (!record?.deletedAt) return null;
   const by = record.deletedBy
-    ? await prismadb.users.findUnique({ where: { id: record.deletedBy }, select: { name: true, email: true } })
+    ? await crmDb.users.findUnique({ where: { id: record.deletedBy }, select: { name: true, email: true } })
     : null;
   return { record, archivedAt: record.deletedAt, archivedBy: by?.name || by?.email || null };
 }

@@ -1,14 +1,14 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contacts: { updateMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { tryScopedUpdateContact } from "../scopes/crm";
 
-const updateManyContact = prismadb.crm_Contacts.updateMany as jest.MockedFunction<
-  typeof prismadb.crm_Contacts.updateMany
+const updateManyContact = crmDb.crm_Contacts.updateMany as jest.MockedFunction<
+  typeof crmDb.crm_Contacts.updateMany
 >;
 
 beforeEach(() => jest.clearAllMocks());

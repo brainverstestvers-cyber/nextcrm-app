@@ -1,5 +1,5 @@
+import catalog from "@/lib/supabase/catalog.json";
 import type { DataApi, EntityApi, FindArgs, Permission, ReadApi, RecordData } from "@nextcrm/plugin-sdk";
-import { Prisma } from "@prisma/client";
 import { PluginPermissionError } from "./errors";
 import { runAsActor } from "./actor";
 import { writePluginLog } from "./log";
@@ -14,10 +14,10 @@ type Delegate = {
   update(a: unknown): Promise<unknown>;
 };
 
-// Lazy import: lib/prisma imports the rules extension, which builds contexts that import this file.
+// Lazy import: lib/supabase/db imports the rules extension, which builds contexts that import this file.
 async function db(): Promise<Record<string, Delegate>> {
-  const { prismadb } = await import("@/lib/prisma");
-  return prismadb as unknown as Record<string, Delegate>;
+  const { crmDb } = await import("@/lib/supabase/db");
+  return crmDb as unknown as Record<string, Delegate>;
 }
 
 const SAVED_EVENT: Record<string, string> = {
@@ -40,14 +40,14 @@ const MAX_TAKE = 100;
 
 // Plugins may filter and sort only on their model's own scalar fields, never on password.
 function scalarFields(model: string): Set<string> {
-  const name = `${model[0].toUpperCase()}${model.slice(1)}ScalarFieldEnum` as keyof typeof Prisma;
-  const fields = Object.values((Prisma[name] ?? {}) as Record<string, string>);
+  const table = Object.entries(catalog).find(([name])=>name[0].toLowerCase()+name.slice(1)===model || name===model)?.[1];
+  const fields = Object.keys(table?.fields ?? {});
   return new Set(fields.filter((f) => f !== "password"));
 }
 
 // Plugins may not link an opportunity to a deleted campaign (same rule as the UI since 0.37.12; no user
 // scope, Pavel 2026-11-03). On update only a changed campaign is checked: syncs re-send full records,
-// including a campaign deleted since it was linked. data reaches Prisma as is, so the campaign may be set
+// including a campaign deleted since it was linked. data reaches SQL as is, so the campaign may be set
 // only as a plain id or null: the relation (connect) and operator ({ set }) forms are refused.
 async function assertCampaignLink(data: RecordData, id?: string): Promise<void> {
   if ("assigned_campaings" in data) throw new Error("Invalid campaign: set the campaign field to an id or null");
@@ -85,7 +85,7 @@ export function createDataApi(pluginId: string, permissions: Permission[]): Data
   const need = (p: Permission) => {
     if (!permissions.includes(p)) throw new PluginPermissionError(pluginId, p);
   };
-  // Never return password hashes: only where/orderBy/take/skip reach Prisma (no select/include on any model,
+  // Never return password hashes: only where/orderBy/take/skip reach SQL (no select/include on any model,
   // so relations to users cannot be loaded), filters are limited to scalar fields (no relation or password
   // filters), and users always omit password.
   const read = (model: string, perm: Permission): ReadApi => ({

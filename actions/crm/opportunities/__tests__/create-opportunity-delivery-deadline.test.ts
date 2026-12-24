@@ -7,8 +7,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError: class AuthenticationError extends Error {},
   AuthorizationError: class AuthorizationError extends Error {},
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { create: jest.fn() },
     users: { findFirst: jest.fn() },
   },
@@ -24,7 +24,7 @@ jest.mock("@/lib/currency", () => ({
 }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { requireAuthenticated, assertCanWriteAccount } from "@/lib/authz";
 import { createOpportunity } from "@/actions/crm/opportunities/create-opportunity";
@@ -35,19 +35,19 @@ describe("createOpportunity delivery_deadline", () => {
     (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
     (requireAuthenticated as jest.Mock).mockResolvedValue({ id: "u1", role: "admin" });
     (assertCanWriteAccount as jest.Mock).mockResolvedValue(undefined);
-    (prismadb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-1" });
+    (crmDb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-1" });
   });
 
   it("persists delivery_deadline when provided", async () => {
     const deadline = new Date("2026-09-30");
     await createOpportunity({ name: "Deal", delivery_deadline: deadline });
-    const data = (prismadb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
     expect(data.delivery_deadline).toEqual(deadline);
   });
 
   it("omits delivery_deadline when not provided", async () => {
     await createOpportunity({ name: "Deal" });
-    const data = (prismadb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
     expect(data.delivery_deadline).toBeUndefined();
   });
 });

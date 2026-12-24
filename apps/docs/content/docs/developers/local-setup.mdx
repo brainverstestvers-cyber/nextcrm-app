@@ -34,27 +34,23 @@ Contributors should fork first and clone their fork. See [Contributing](/docs/de
 </Step>
 <Step>
 
-### Create the env files
+### Create the env file
+
+Keep all environment variables in a single `.env` file in the repository root (you can start from `.env` for Docker setups):
 
 ```bash
-cp .env.example .env
-cp .env.local.example .env.local
+# Configure .env in the application root.
 ```
 
-On Windows PowerShell use `Copy-Item .env.example .env` and `Copy-Item .env.local.example .env.local`.
+On Windows PowerShell use `Copy-Item .env .env`.
 
-The split matters:
-
-- `.env` holds `DATABASE_URL`. The Prisma CLI reads only `.env` (through `prisma.config.ts`), so a URL in `.env.local` is invisible to `prisma migrate` and `prisma db seed`.
-- `.env.local` holds everything else: `BETTER_AUTH_SECRET`, Inngest settings, API keys.
-
-The default `DATABASE_URL` in `.env.example` already points at the dev database:
+For local Postgres, set `DATABASE_URL` in `.env`:
 
 ```bash
 DATABASE_URL="postgresql://nextcrm:nextcrm@localhost:5433/nextcrm"
 ```
 
-For a working local instance, set at least these in `.env.local`:
+For a working local instance, set at least these in `.env`:
 
 ```bash
 BETTER_AUTH_SECRET=   # openssl rand -base64 32
@@ -90,7 +86,7 @@ The Inngest dev server runs with `--no-discovery` and syncs only `http://host.do
 ### Apply migrations and seed
 
 ```bash
-pnpm exec prisma generate
+
 pnpm db:migrate  # prisma migrate deploy
 pnpm db:seed     # lookup tables, currencies, test admin user, demo CRM data
 ```
@@ -150,7 +146,7 @@ If `RESEND_API_KEY` is set, OTP emails are really sent through Resend.
 
 `pnpm db:reset` only touches the Postgres service. Inngest run history survives.
 
-Run `pnpm exec prisma generate` after a fresh install and after every schema change to refresh the Prisma client. `pnpm build` runs it too. See [Data model](/docs/developers/data-model) for adding migrations.
+
 
 ## Optional services
 

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 
 // Single funnel-transition chokepoint: every action that writes
@@ -12,7 +12,7 @@ export async function handleStageTransition(opts: {
   const { opportunityId, fromStage, toStage } = opts;
   if (!toStage || toStage === fromStage) return false;
 
-  await prismadb.crm_Opportunities.update({
+  await crmDb.crm_Opportunities.update({
     where: { id: opportunityId },
     data: { stage_entered_at: new Date() },
   });

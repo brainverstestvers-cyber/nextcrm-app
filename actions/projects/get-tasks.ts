@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   boardReadScopeWhere,
@@ -14,7 +14,7 @@ export const getTasks = async () => {
     throw e;
   }
 
-  const data = await prismadb.tasks.findMany({
+  const data = await crmDb.tasks.findMany({
     where: {
       assigned_section: {
         board_relation: boardReadScopeWhere(user),
@@ -35,7 +35,7 @@ export const getTasks = async () => {
 
 //get tasks by month for chart
 export const getTasksByMonth = async () => {
-  const tasks = await prismadb.tasks.findMany({
+  const tasks = await crmDb.tasks.findMany({
     select: {
       createdAt: true,
     },

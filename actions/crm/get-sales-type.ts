@@ -1,6 +1,6 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const getSalesType = async () => {
-  const data = await prismadb.crm_Opportunities_Type.findMany({});
+  const data = await crmDb.crm_Opportunities_Type.findMany({});
   return data;
 };

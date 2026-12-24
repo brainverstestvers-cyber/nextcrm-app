@@ -4,6 +4,7 @@
     "description": "NextCRM نظام CRM مفتوح المصدر مبني على NextJS."
   },
   "ModuleMenu": {
+    "astrotalk": "عمليات Astrotalk",
     "plugins": "الإضافات",
     "dashboard": "لوحة التحكم",
     "crm": {

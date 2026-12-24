@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { createProduct, deleteProduct, updateProduct } from "@/lib/crm/products/service";
 import { ProductError, billingPeriod, productStatus, productType } from "@/lib/crm/products/types";
@@ -83,13 +83,13 @@ export const crmProductTools = [
         ...(args.status && { status: args.status as any }),
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Products.findMany({
+        crmDb.crm_Products.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: { category: true },
         }),
-        prismadb.crm_Products.count({ where }),
+        crmDb.crm_Products.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -99,7 +99,7 @@ export const crmProductTools = [
     description: "Get a single CRM product by ID",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string) {
-      const product = await prismadb.crm_Products.findFirst({
+      const product = await crmDb.crm_Products.findFirst({
         where: { id: args.id, deletedAt: null },
         include: { category: true },
       });

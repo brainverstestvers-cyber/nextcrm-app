@@ -3,15 +3,15 @@ jest.mock("@/inngest/client", () => ({
 }));
 const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), findMany: jest.fn() },
     crm_Report_Schedule: { findMany: jest.fn(), update: jest.fn() },
   },
 }));
 jest.mock("@/actions/reports/users", () => ({ getUserGrowth: jest.fn(async () => []) }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { reportSendScheduled } from "@/inngest/functions/reports/send-scheduled";
 
 const run = reportSendScheduled as unknown as (ctx: { step: unknown }) => Promise<unknown>;
@@ -21,18 +21,18 @@ const schedule = (over: Record<string, unknown> = {}) => ({
   recipients: ["colleague@crm.example"], reportConfig: { name: "Growth", category: "users", filters: {} }, ...over,
 });
 const owner = (role: string) =>
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
 
 describe("scheduled report sending", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     send.mockResolvedValue({ data: { id: "m1" }, error: null });
     owner("admin");
-    (prismadb.users.findMany as jest.Mock).mockResolvedValue([{ email: "colleague@crm.example" }]);
+    (crmDb.users.findMany as jest.Mock).mockResolvedValue([{ email: "colleague@crm.example" }]);
   });
 
   it("sends a supported schedule that is due", async () => {
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule()]);
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule()]);
     await run({ step });
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -41,14 +41,14 @@ describe("scheduled report sending", () => {
     ["never sent", null],
     ["last sent a month ago", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)],
   ])("never sends an unsupported stored schedule (%s)", async (_label, lastSentAt) => {
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ cronExpression: "x", lastSentAt })]);
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ cronExpression: "x", lastSentAt })]);
     await run({ step });
     expect(send).not.toHaveBeenCalled();
   });
 
   it("warns once per run with the ids of unsupported stored schedules", async () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
       schedule({ id: "bad1", cronExpression: "x" }),
       schedule({ id: "ok1", lastSentAt: new Date() }),
       schedule({ id: "bad2", cronExpression: "*/5 * * * *" }),
@@ -60,7 +60,7 @@ describe("scheduled report sending", () => {
   });
 
   it("does not resend a weekly schedule after an hour", async () => {
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
       schedule({ cronExpression: "0 9 * * 1", lastSentAt: new Date(Date.now() - 60 * 60 * 1000) }),
     ]);
     await run({ step });
@@ -69,7 +69,7 @@ describe("scheduled report sending", () => {
 
   it("mails only active users when a user owns the schedule", async () => {
     owner("user");
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([
       schedule({ recipients: ["colleague@crm.example", "someone@outside.example"] }),
     ]);
     await run({ step });
@@ -78,22 +78,22 @@ describe("scheduled report sending", () => {
 
   it("sends nothing when no allowed recipient is left", async () => {
     owner("user");
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ recipients: ["someone@outside.example"] })]);
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ recipients: ["someone@outside.example"] })]);
     await run({ step });
     expect(send).not.toHaveBeenCalled();
   });
 
   it("sends to at most 10 recipients", async () => {
     const many = Array.from({ length: 12 }, (_, i) => `r${i}@outside.example`);
-    (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ recipients: many })]);
+    (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue([schedule({ recipients: many })]);
     await run({ step });
     expect(send.mock.calls[0][0].to).toEqual(many.slice(0, 10));
   });
 
   const refused = (name: string, statusCode: number) => ({ data: null, error: { name, statusCode, message: "raw text" } });
   const DAY = 24 * 60 * 60 * 1000;
-  const schedules = (...rows: unknown[]) => (prismadb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue(rows);
-  const marked = () => (prismadb.crm_Report_Schedule.update as jest.Mock).mock.calls.map((c) => c[0].where.id);
+  const schedules = (...rows: unknown[]) => (crmDb.crm_Report_Schedule.findMany as jest.Mock).mockResolvedValue(rows);
+  const marked = () => (crmDb.crm_Report_Schedule.update as jest.Mock).mock.calls.map((c) => c[0].where.id);
   const keys = () => send.mock.calls.map((c) => c[1].idempotencyKey);
 
   it("leaves a refused schedule due for the next run and still sends the others", async () => {
@@ -108,7 +108,7 @@ describe("scheduled report sending", () => {
 
   it("does not mail again when only the date could not be saved and the step is repeated", async () => {
     schedules(schedule());
-    (prismadb.crm_Report_Schedule.update as jest.Mock).mockRejectedValueOnce(new Error("database gone"));
+    (crmDb.crm_Report_Schedule.update as jest.Mock).mockRejectedValueOnce(new Error("database gone"));
     const done = new Map<string, unknown>(); // what Inngest does: a finished step is not run again
     const memo = { run: async (id: string, fn: () => unknown) => {
       if (!done.has(id)) done.set(id, await fn());
@@ -122,7 +122,7 @@ describe("scheduled report sending", () => {
 
   it("uses the same key in a later run, and takes a changed attachment under it as already sent", async () => {
     schedules(schedule());
-    (prismadb.crm_Report_Schedule.update as jest.Mock).mockRejectedValueOnce(new Error("database gone"));
+    (crmDb.crm_Report_Schedule.update as jest.Mock).mockRejectedValueOnce(new Error("database gone"));
     await expect(run({ step })).rejects.toThrow("database gone");
     send.mockResolvedValueOnce(refused("invalid_idempotent_request", 409));
     expect(await run({ step })).toEqual({ processed: 1, notSent: 0 });

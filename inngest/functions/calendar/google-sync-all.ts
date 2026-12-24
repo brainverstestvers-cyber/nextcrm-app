@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const googleCalendarSyncAll = inngest.createFunction(
   {
@@ -8,7 +8,7 @@ export const googleCalendarSyncAll = inngest.createFunction(
     triggers: [{ cron: "*/15 * * * *" }],
   },
   async () => {
-    const connections = await prismadb.calendarConnection.findMany({
+    const connections = await crmDb.calendarConnection.findMany({
       where: { isActive: true, provider: "google" },
       select: { id: true },
     });

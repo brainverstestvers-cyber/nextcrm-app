@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { prismaBase as db } from "../../lib/prisma-base";
+import { storeBase as db } from "../../lib/supabase/base";
 
 async function assertSuccessToast(page: Page) {
   await expect(

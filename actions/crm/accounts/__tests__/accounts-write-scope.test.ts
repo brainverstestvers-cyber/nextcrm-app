@@ -19,8 +19,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   assertCanWriteAccount: (...a: unknown[]) => mockAssertAccount(...a),
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: {
       update: jest.fn().mockResolvedValue({ id: "acc-1" }),
       findUnique: jest.fn().mockResolvedValue({ id: "acc-1" }),
@@ -48,7 +48,7 @@ jest.mock("@/emails/NewTaskFromCRMToWatchers", () => ({ __esModule: true, defaul
 import { requireAuthenticated, AuthorizationError } from "@/lib/authz";
 import { getSession } from "@/lib/auth-server";
 import resendHelper from "@/lib/resend";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { updateAccount } from "@/actions/crm/accounts/update-account";
 import { deleteAccount } from "@/actions/crm/accounts/delete-account";
 import { watchAccount } from "@/actions/crm/accounts/watch-account";
@@ -58,8 +58,8 @@ import { createTask } from "@/actions/crm/accounts/create-task";
 const authed = requireAuthenticated as jest.Mock;
 const assertAccount = mockAssertAccount;
 const getSess = getSession as jest.Mock;
-const accUpdate = prismadb.crm_Accounts.update as jest.Mock;
-const taskCreate = prismadb.crm_Accounts_Tasks.create as jest.Mock;
+const accUpdate = crmDb.crm_Accounts.update as jest.Mock;
+const taskCreate = crmDb.crm_Accounts_Tasks.create as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 
@@ -145,7 +145,7 @@ describe("createTask", () => {
   it("creates the task although Resend refuses a notification, and still mails the next watcher", async () => {
     assertAccount.mockResolvedValue(undefined);
     taskCreate.mockResolvedValue({ id: "t1" });
-    (prismadb.accountWatchers.findMany as jest.Mock).mockResolvedValueOnce([
+    (crmDb.accountWatchers.findMany as jest.Mock).mockResolvedValueOnce([
       { user: { email: "w1@x.example" } },
       { user: { email: "w2@x.example" } },
     ]);

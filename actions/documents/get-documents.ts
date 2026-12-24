@@ -4,7 +4,7 @@ import {
   documentReadScopeWhere,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const getDocuments = async () => {
   let user;
@@ -15,7 +15,7 @@ export const getDocuments = async () => {
     throw e;
   }
 
-  const documents = await prismadb.documents.findMany({
+  const documents = await crmDb.documents.findMany({
     where: {
       parent_document_id: null, // Only show root documents, not old versions
       ...documentReadScopeWhere(user),

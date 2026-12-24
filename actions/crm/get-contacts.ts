@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   contactReadScopeWhere,
@@ -15,7 +15,7 @@ export const getContacts = cache(async () => {
     throw e;
   }
 
-  const data = await prismadb.crm_Contacts.findMany({
+  const data = await crmDb.crm_Contacts.findMany({
     where: { ...contactReadScopeWhere(user) },
     include: {
       // Include assigned user (uses "assigned_contacts" relation)

@@ -1,4 +1,4 @@
-import { interceptWrite } from "@/lib/plugins/prisma-extension";
+import { interceptWrite } from "@/lib/plugins/write-hooks";
 import { PluginRuleError } from "@/lib/plugins/errors";
 
 const mkDeps = (over: Partial<Parameters<typeof interceptWrite>[1]> = {}) => ({

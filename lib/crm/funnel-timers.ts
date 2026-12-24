@@ -4,7 +4,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // Instance-grade timing knobs; the spec's numbers are the defaults, the
 // live values come from crm_FunnelSettings (Admin -> Funnel settings) via
-// lib/crm/funnel-settings.ts. This module stays prisma-free and pure.
+// lib/crm/funnel-settings.ts. This module stays crmDb-free and pure.
 export type FunnelTimingSettings = {
   killAfterDays: number;
   recycleAfterDays: number;

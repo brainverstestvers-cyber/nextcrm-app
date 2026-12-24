@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignsSeenBy } from "@/lib/campaigns/recipient-count";
 import { assertCampaignEditable, CampaignLockedError } from "@/lib/campaigns/approval-lock";
 import {
@@ -62,6 +62,6 @@ export const updateCampaign = async (
     }
   }
 
-  const campaign = await prismadb.crm_campaigns.update({ where: { id }, data: parsed.data });
+  const campaign = await crmDb.crm_campaigns.update({ where: { id }, data: parsed.data });
   return (await campaignsSeenBy(user, [campaign]))[0];
 };

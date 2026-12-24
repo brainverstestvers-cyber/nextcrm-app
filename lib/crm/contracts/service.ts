@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteAccount, assertCanWriteContract, DELETED_ROW } from "@/lib/authz/scopes/crm";
@@ -28,7 +28,7 @@ async function guard(check: () => Promise<void>) {
 // assertCanWriteContract already refuses a deleted contract; this read gives the row the audit diff needs
 // and keeps the rule here. A soft-deleted contract is refused like an out-of-scope one.
 async function liveContract(id: string) {
-  const row = await prismadb.crm_Contracts.findUnique({ where: { id, deletedAt: null } });
+  const row = await crmDb.crm_Contracts.findUnique({ where: { id, deletedAt: null } });
   if (!row) throw new ContractError("forbidden");
   return row;
 }
@@ -57,7 +57,7 @@ export async function createContract(user: AuthzUser, input: ContractCreateInput
   const { account, assigned_to } = data;
   if (account) await guard(() => assertCanWriteAccount(user, account));
   if (assigned_to) await guard(() => assertAssignableUser(user, assigned_to));
-  const contract = await prismadb.crm_Contracts.create({
+  const contract = await crmDb.crm_Contracts.create({
     data: {
       v: 0,
       ...(data as ContractCreateInput),
@@ -84,7 +84,7 @@ export async function updateContract(user: AuthzUser, id: string, input: Contrac
   const { account, assigned_to } = data;
   if (account && account !== before.account) await guard(() => assertCanWriteAccount(user, account));
   if (assigned_to && assigned_to !== before.assigned_to) await guard(() => assertAssignableUser(user, assigned_to));
-  const contract = await prismadb.crm_Contracts.update({
+  const contract = await crmDb.crm_Contracts.update({
     where: { id },
     data: { ...data, ...(await snapshotRate(data.currency)), updatedBy: user.id },
   });
@@ -98,7 +98,7 @@ export async function updateContract(user: AuthzUser, id: string, input: Contrac
 export async function deleteContract(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteContract(user, id));
   await liveContract(id);
-  const contract = await prismadb.crm_Contracts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const contract = await crmDb.crm_Contracts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "contract", entityId: id, action: "deleted", changes: null, userId: user.id });
   return contract;
 }
@@ -107,7 +107,7 @@ export async function deleteContract(user: AuthzUser, id: string) {
 // contract and restore it. Refused for a missing id and a live contract too.
 async function assertCanRestoreContract(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteContract(user, id, DELETED_ROW));
-  const row = await prismadb.crm_Contracts.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_Contracts.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new ContractError("forbidden");
 }
 
@@ -129,7 +129,7 @@ export async function canRestoreContract(user: AuthzUser, id: string): Promise<b
 export async function restoreContract(user: AuthzUser, id: string) {
   await assertCanRestoreContract(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const contract = await prismadb.crm_Contracts
+  const contract = await crmDb.crm_Contracts
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new ContractError("forbidden") : e;

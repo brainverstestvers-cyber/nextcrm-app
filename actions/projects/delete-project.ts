@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -27,7 +27,7 @@ export const deleteProject = async (projectId: string) => {
   }
 
   try {
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: projectId },
       data: { deletedAt: new Date(), deletedBy: user.id },
     });

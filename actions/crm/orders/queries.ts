@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, isManagerOrAdmin, accountReadScopeWhere, orderReadScopeWhere } from "@/lib/authz";
 import { listOrders, loadOrder, pricingContextForAccount } from "@/lib/orders/service";
 import { serializeOrder } from "@/lib/orders/serialize";
@@ -24,13 +24,13 @@ export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 export async function getOrderFormData(accountId: string) {
   const user = await requireAuthenticated();
-  const account = await prismadb.crm_Accounts.findFirst({ where: { id: accountId, ...accountReadScopeWhere(user) } });
+  const account = await crmDb.crm_Accounts.findFirst({ where: { id: accountId, ...accountReadScopeWhere(user) } });
   if (!account) return null;
   const [contacts, ctx] = await Promise.all([
-    prismadb.crm_Contacts.findMany({ where: { accountsIDs: account.id }, select: { id: true, first_name: true, last_name: true }, orderBy: { last_name: "asc" } }),
+    crmDb.crm_Contacts.findMany({ where: { accountsIDs: account.id }, select: { id: true, first_name: true, last_name: true }, orderBy: { last_name: "asc" } }),
     pricingContextForAccount(account.id),
   ]);
-  const list = ctx.priceListId ? await prismadb.crm_PriceLists.findUnique({ where: { id: ctx.priceListId }, select: { name: true } }) : null;
+  const list = ctx.priceListId ? await crmDb.crm_PriceLists.findUnique({ where: { id: ctx.priceListId }, select: { name: true } }) : null;
   const useShipping = !!(account.shipping_street || account.shipping_city);
   const a = account as unknown as Record<string, string | null>;
   const pick = (k: string) => a[useShipping ? `shipping_${k}` : `billing_${k}`] ?? null;
@@ -44,14 +44,14 @@ export type OrderFormData = NonNullable<Awaited<ReturnType<typeof getOrderFormDa
 
 export async function getProductOptions() {
   await requireAuthenticated();
-  return prismadb.crm_Products.findMany({ where: { deletedAt: null, status: "ACTIVE" }, select: { id: true, name: true, sku: true }, orderBy: { name: "asc" } });
+  return crmDb.crm_Products.findMany({ where: { deletedAt: null, status: "ACTIVE" }, select: { id: true, name: true, sku: true }, orderBy: { name: "asc" } });
 }
 export type ProductOption = Awaited<ReturnType<typeof getProductOptions>>[number];
 
 export async function getOwnerOptions() {
   const user = await requireAuthenticated({ partner: true }); // partner: not a manager, gets []
   if (!isManagerOrAdmin(user)) return [];
-  return prismadb.users.findMany({ where: { userStatus: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  return crmDb.users.findMany({ where: { userStatus: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
 }
 
 export async function getPendingOrderApprovals() {
@@ -67,9 +67,9 @@ export async function getAccountOrders(accountId: string) {
 
 export async function getOrderHistory(id: string) {
   const user = await requireAuthenticated({ partner: true });
-  const visible = await prismadb.crm_Orders.findFirst({ where: { id, ...orderReadScopeWhere(user) }, select: { id: true } });
+  const visible = await crmDb.crm_Orders.findFirst({ where: { id, ...orderReadScopeWhere(user) }, select: { id: true } });
   if (!visible) return [];
-  const rows = await prismadb.crm_AuditLog.findMany({ where: { entityType: "order", entityId: visible.id }, orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } });
+  const rows = await crmDb.crm_AuditLog.findMany({ where: { entityType: "order", entityId: visible.id }, orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } });
   return rows.map((r) => ({ id: r.id, action: r.action, changes: r.changes as unknown, userName: r.user?.name ?? null, createdAt: r.createdAt.toISOString() }));
 }
 export type OrderHistoryEntry = Awaited<ReturnType<typeof getOrderHistory>>[number];

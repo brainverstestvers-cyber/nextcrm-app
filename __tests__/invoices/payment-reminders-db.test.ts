@@ -18,9 +18,9 @@ jest.mock("@/actions/get-user", () => ({ getUser: jest.fn() }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { Prisma } from "@prisma/client";
+import { SQL } from "@/lib/supabase/models";
 import * as React from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { addPayment } from "@/actions/invoices/add-payment";
 import { setRemindersPaused } from "@/actions/invoices/set-reminders-paused";
@@ -76,9 +76,9 @@ async function runOn(day: string, before: Record<string, () => Promise<unknown>>
   }
 }
 
-type Data = Parameters<typeof prismadb.invoices.create>[0]["data"];
+type Data = Parameters<typeof crmDb.invoices.create>[0]["data"];
 async function invoice(data: Partial<Data> = {}): Promise<string> {
-  const { id } = await prismadb.invoices.create({
+  const { id } = await crmDb.invoices.create({
     data: {
       status: "OVERDUE", number: `INV-${randomUUID().slice(0, 8)}`, accountId, createdBy: userId, currency: "USD",
       dueDate: new Date("2024-02-26T00:00:00Z"), grandTotal: 100, balanceDue: 100, pdfStorageKey: "invoice.pdf",
@@ -89,13 +89,13 @@ async function invoice(data: Partial<Data> = {}): Promise<string> {
 }
 
 async function account(data: { email?: string | null; deletedAt?: Date } = {}) {
-  const { id } = await prismadb.crm_Accounts.create({ data: { v: 0, name: "Customer", email: "customer@x.example", ...data } });
+  const { id } = await crmDb.crm_Accounts.create({ data: { v: 0, name: "Customer", email: "customer@x.example", ...data } });
   accounts.push(id);
   return id;
 }
 
 const read = (id: string) =>
-  prismadb.invoices.findUniqueOrThrow({
+  crmDb.invoices.findUniqueOrThrow({
     where: { id },
     select: {
       reminderCount: true, lastReminderAt: true, lastReminderDay: true,
@@ -106,9 +106,9 @@ const read = (id: string) =>
 const NOTHING_SENT = { reminderCount: 0, lastReminderAt: null, lastReminderDay: null, activity: [] };
 
 beforeAll(async () => {
-  await prismadb.currency.upsert({ where: { code: "USD" }, update: {}, create: { code: "USD", name: "US Dollar", symbol: "$" } });
-  await prismadb.users.create({ data: { id: userId, email: `${userId}@reminders.test`, role: "user" } });
-  await prismadb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Customer", email: "customer@x.example" } });
+  await crmDb.currency.upsert({ where: { code: "USD" }, update: {}, create: { code: "USD", name: "US Dollar", symbol: "$" } });
+  await crmDb.users.create({ data: { id: userId, email: `${userId}@reminders.test`, role: "user" } });
+  await crmDb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Customer", email: "customer@x.example" } });
 });
 
 beforeEach(() => {
@@ -120,21 +120,21 @@ beforeEach(() => {
   jest.mocked(getUser).mockResolvedValue({ id: userId, role: "user" } as never);
   schedule = [3, 7, 14];
   // One row for the whole app, and other suites share this database
-  jest.spyOn(prismadb.invoice_Settings, "findFirst").mockImplementation((async () => ({
+  jest.spyOn(crmDb.invoice_Settings, "findFirst").mockImplementation((async () => ({
     reminderDays: schedule, companyName: "Seller Ltd", companyEmail: "billing@seller.example",
   })) as never);
 });
 
 afterEach(async () => {
   jest.restoreAllMocks();
-  await prismadb.invoices.deleteMany({ where: { accountId: { in: accounts }, originalInvoiceId: { not: null } } });
-  await prismadb.invoices.deleteMany({ where: { accountId: { in: accounts } } });
+  await crmDb.invoices.deleteMany({ where: { accountId: { in: accounts }, originalInvoiceId: { not: null } } });
+  await crmDb.invoices.deleteMany({ where: { accountId: { in: accounts } } });
 });
 
 afterAll(async () => {
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: accounts } } });
-  await prismadb.users.delete({ where: { id: userId } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: accounts } } });
+  await crmDb.users.delete({ where: { id: userId } });
+  await crmDb.$disconnect();
 });
 
 describe("schedule", () => {
@@ -283,7 +283,7 @@ describe("skipped invoices", () => {
 
   it("one that is deleted while the job runs", async () => {
     const id = await invoice();
-    const remove = () => prismadb.invoices.delete({ where: { id } });
+    const remove = () => crmDb.invoices.delete({ where: { id } });
     expect((await runOn(DAY_3, { [`claim-${id}`]: remove })).sent).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
@@ -295,7 +295,7 @@ describe("skipped invoices", () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(id));
     expect(await read(id)).toEqual(NOTHING_SENT);
 
-    await prismadb.crm_Accounts.update({ where: { id: customer }, data: { email: "new@x.example" } });
+    await crmDb.crm_Accounts.update({ where: { id: customer }, data: { email: "new@x.example" } });
     expect((await runOn(DAY_4)).sent).toBe(1);
   });
 });
@@ -303,15 +303,15 @@ describe("skipped invoices", () => {
 describe("the address", () => {
   /** An entry of the invoice's activity, `minutes` after the due date. */
   const logged = (invoiceId: string, action: string, meta: unknown, minutes: number) =>
-    prismadb.invoice_Activity.create({
-      data: { invoiceId, action, meta: meta === null ? Prisma.DbNull : (meta as never), createdAt: new Date(Date.UTC(2024, 1, 26, 0, minutes)) },
+    crmDb.invoice_Activity.create({
+      data: { invoiceId, action, meta: meta === null ? SQL.DbNull : (meta as never), createdAt: new Date(Date.UTC(2024, 1, 26, 0, minutes)) },
     });
   const recipients = () => send.mock.calls.map(([mail]) => mail.to);
 
   it("is the one the invoice was emailed to, not the account's", async () => {
     const id = await invoice({ status: "ISSUED" });
     expect(await sendInvoiceEmail({ invoiceId: id, to: "ap@buyer.example" })).toEqual({ success: true });
-    await prismadb.invoices.update({ where: { id }, data: { status: "OVERDUE" } });
+    await crmDb.invoices.update({ where: { id }, data: { status: "OVERDUE" } });
     send.mockClear();
 
     expect(await runOn(DAY_3)).toEqual({ due: 1, sent: 1, noEmail: 0 });
@@ -455,13 +455,13 @@ describe("failed and overlapping runs", () => {
   it("gives a reminder to one of two runs that take it at the same moment", async () => {
     const reminder = { invoiceId: await invoice(), day: 3, lastDay: null };
     let second!: Promise<boolean>;
-    await prismadb.$transaction(async (tx) => {
+    await crmDb.$transaction(async (tx) => {
       await tx.invoices.update({ where: { id: reminder.invoiceId }, data: { lastReminderDay: 3 } });
       const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
       second = claimReminder(reminder);
       // Commit only once the second one waits for the row
       for (let waiting = false; !waiting; ) {
-        [{ waiting }] = await prismadb.$queryRaw<{ waiting: boolean }[]>`
+        [{ waiting }] = await crmDb.$queryRaw<{ waiting: boolean }[]>`
           SELECT count(*) > 0 AS waiting FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
       }
     }, { timeout: 20_000 });

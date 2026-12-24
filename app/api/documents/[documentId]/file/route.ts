@@ -7,7 +7,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 import { MINIO_BUCKET, MINIO_ENDPOINT, MINIO_PUBLIC_URL, presignGet } from "@/lib/minio";
 import { isDocumentKey, isUploadThingUrl, keyFromUrl } from "@/lib/documents/file-key";
 
@@ -31,8 +31,8 @@ export async function GET(
     throw e;
   }
 
-  // prismaBase: prismadb maps document_file_url to this route for clients.
-  const doc = await prismaBase.documents.findUnique({
+  // storeBase: crmDb maps document_file_url to this route for clients.
+  const doc = await storeBase.documents.findUnique({
     where: { id: documentId },
     select: { key: true, document_file_url: true },
   });

@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { markFollowUpsWaiting } from "@/lib/campaigns/follow-up-dates";
 import { createSends, listRecipients } from "@/lib/campaigns/recipients";
 import { campaignSkipReason } from "@/lib/authz/scopes/campaign-not-deleted";
@@ -29,7 +29,7 @@ export const campaignScheduleSend = inngest.createFunction(
     await step.sleepUntil("wait-for-send-time", new Date(scheduledAt));
 
     const campaign = await step.run("check-campaign-status", async () => {
-      return prismadb.crm_campaigns.findUnique({
+      return crmDb.crm_campaigns.findUnique({
         where: { id: campaignId },
         select: { status: true, deletedAt: true, target_lists: true },
       });
@@ -42,7 +42,7 @@ export const campaignScheduleSend = inngest.createFunction(
 
     // Get step 0
     const step0 = await step.run("get-step-0", async () => {
-      return prismadb.crm_campaign_steps.findFirst({
+      return crmDb.crm_campaign_steps.findFirst({
         where: { campaign_id: campaignId, order: 0 },
       });
     });
@@ -52,7 +52,7 @@ export const campaignScheduleSend = inngest.createFunction(
     // is skipped even if the cancel event was missed. Conditional write, like the
     // send-now claim, inside a step so a replay keeps the first result.
     const claimed = await step.run("claim-campaign", async () => {
-      const { count } = await prismadb.crm_campaigns.updateMany({
+      const { count } = await crmDb.crm_campaigns.updateMany({
         where: { id: campaignId, status: "scheduled", deletedAt: null },
         data: { status: "sending" },
       });

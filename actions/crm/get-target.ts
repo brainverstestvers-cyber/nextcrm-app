@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTarget,
@@ -28,7 +28,7 @@ export const getTarget = async (targetId: string) => {
     throw e;
   }
 
-  const target = await prismadb.crm_Targets.findUnique({
+  const target = await crmDb.crm_Targets.findUnique({
     // An archived target is not shown as live: its page shows the archived view instead.
     where: { id: targetId, deletedAt: null },
     include: {

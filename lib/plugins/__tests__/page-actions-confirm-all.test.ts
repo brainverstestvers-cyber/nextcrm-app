@@ -1,5 +1,5 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({ prismadb: { users: { findUnique: jest.fn() } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { users: { findUnique: jest.fn() } } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next-intl/server", () => ({ getLocale: jest.fn(async () => "en") }));
 jest.mock("@/lib/plugins/state", () => ({ getPluginState: jest.fn(async () => ({ status: "ENABLED" })) }));
@@ -8,13 +8,13 @@ jest.mock("@/lib/plugins/log", () => ({ writePluginLog: jest.fn() }));
 
 import { createTestContext } from "@nextcrm/plugin-sdk/testing";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createPluginContext } from "@/lib/plugins/context";
 import { runPluginPageActionAction } from "@/app/[locale]/(routes)/p/_actions/page-actions";
 
 const as = (role: string) => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
-  ((prismadb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
+  ((crmDb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
 };
 
 // The real plugin registry: the action and its roles come from each plugin's own definition.

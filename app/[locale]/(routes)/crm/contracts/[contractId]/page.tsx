@@ -6,7 +6,7 @@ import { ArchivedRecordView } from "@/components/crm/archived-record/ArchivedRec
 import { getLocale, getTranslations } from "next-intl/server";
 import { formatCurrency } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { getAllCrmData } from "@/actions/crm/get-crm-data";
 import { getProductsFull } from "@/actions/crm/products/get-products";
 import { serializeDecimalsList } from "@/lib/serialize-decimals";

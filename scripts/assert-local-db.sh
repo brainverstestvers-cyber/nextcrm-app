@@ -72,8 +72,8 @@ esac
 
 if [ -z "$host" ]; then
   # An empty host is reachable not just via genuine unix-socket URLs (which
-  # this project does not use anywhere — checked .env.example, .env.docker,
-  # .env.local.example and the codebase for "postgresql:///" and "host=";
+  # this project does not use anywhere — checked .env and the codebase
+  # for "postgresql:///" and "host=";
   # none found) but also via an unbracketed IPv6 authority such as
   # "u:p@::1:5432/db" or a remote "u:p@::ffff:10.0.0.1:5432/db": the greedy
   # ":"-split above consumes everything after the first colon, leaving host

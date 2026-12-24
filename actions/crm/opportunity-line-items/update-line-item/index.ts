@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { UpdateOpportunityLineItem } from "./schema";
 import { InputType, ReturnType } from "./types";
 import { createSafeAction } from "@/lib/create-safe-action";
@@ -33,7 +33,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
   const userId = user.id;
 
   try {
-    const existing = await prismadb.crm_OpportunityLineItems.findUnique({ where: { id } });
+    const existing = await crmDb.crm_OpportunityLineItems.findUnique({ where: { id } });
     if (!existing) {
       return { error: "Line item not found" };
     }
@@ -49,7 +49,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
 
     const lineTotal = calculateLineTotal(qty, price, discType, discVal);
 
-    const lineItem = await prismadb.crm_OpportunityLineItems.update({
+    const lineItem = await crmDb.crm_OpportunityLineItems.update({
       where: { id },
       data: {
         ...(updateData.name !== undefined && { name: updateData.name }),
@@ -65,11 +65,11 @@ const handler = async (data: InputType): Promise<ReturnType> => {
       },
     });
 
-    const allLineItems = await prismadb.crm_OpportunityLineItems.findMany({
+    const allLineItems = await crmDb.crm_OpportunityLineItems.findMany({
       where: { opportunityId: existing.opportunityId },
     });
     const newTotal = sumLineTotals(allLineItems);
-    await prismadb.crm_Opportunities.update({
+    await crmDb.crm_Opportunities.update({
       where: { id: existing.opportunityId },
       data: { expected_revenue: newTotal },
     });

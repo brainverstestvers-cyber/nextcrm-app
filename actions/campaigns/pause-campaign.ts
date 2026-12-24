@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import {
   requireAuthenticated,
@@ -24,12 +24,12 @@ export const pauseCampaign = async (id: string) => {
     throw e;
   }
 
-  const existing = await prismadb.crm_campaigns.findUnique({ where: { id }, select: { status: true, deletedAt: true } });
+  const existing = await crmDb.crm_campaigns.findUnique({ where: { id }, select: { status: true, deletedAt: true } });
   if (!existing || existing.deletedAt || (existing.status !== "scheduled" && existing.status !== "sending")) {
     return { error: "Only scheduled or sending campaigns can be paused" };
   }
 
-  const campaign = await prismadb.crm_campaigns.update({
+  const campaign = await crmDb.crm_campaigns.update({
     where: { id },
     data: { status: "paused" },
   });

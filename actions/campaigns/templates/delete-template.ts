@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteTemplate,
@@ -23,7 +23,7 @@ export const deleteTemplate = async (id: string) => {
     throw e;
   }
 
-  return prismadb.crm_campaign_templates.update({
+  return crmDb.crm_campaign_templates.update({
     where: { id },
     data: { deletedAt: new Date(), deletedBy: user.id },
   });

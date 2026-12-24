@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { canRestoreTargetList } from "@/lib/crm/target-lists/service";
 import { findArchivedRecord } from "@/lib/crm/archived-record";
@@ -14,6 +14,6 @@ export const getArchivedTargetList = async (targetListId: string) => {
   }
   return findArchivedRecord(user, targetListId, {
     canRestore: canRestoreTargetList,
-    load: (id) => prismadb.crm_TargetLists.findUnique({ where: { id } }),
+    load: (id) => crmDb.crm_TargetLists.findUnique({ where: { id } }),
   });
 };

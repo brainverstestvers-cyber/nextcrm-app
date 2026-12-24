@@ -1,4 +1,4 @@
-jest.mock("@/lib/prisma", () => ({ prismadb: {} }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: {} }));
 jest.mock("@/lib/crm/calendar/outbound-emit", () => ({ emitCalendarOutbound: jest.fn() }));
 
 import { crmActivityTools } from "@/lib/mcp/tools/crm-activities";

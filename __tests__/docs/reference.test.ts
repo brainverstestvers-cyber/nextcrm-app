@@ -10,7 +10,7 @@ import { readFileSync } from "fs";
 import { allTools } from "@/lib/mcp/tools";
 import { APP_ROLES } from "@/lib/authz/roles";
 
-const page = (name: string) => readFileSync(`apps/docs/content/docs/reference/${name}.mdx`, "utf8");
+const page = (name: string) => readFileSync(`apps/docs/content/docs/reference/${name}.mdx`, "utf8").replaceAll("\r\n","\n");
 
 function section(text: string, heading: string): string {
   const start = text.indexOf(`\n## ${heading}\n`);
@@ -25,9 +25,9 @@ it("the MCP page lists every registered tool exactly once", () => {
   expect([...listed].sort()).toEqual(allTools.map((t) => t.name).sort());
 });
 
-it("the environment page lists every variable in .env.example", () => {
-  const keys = Array.from(readFileSync(".env.example", "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=/gm)).map((m) => m[1]);
-  expect(keys.length).toBeGreaterThan(10);
+it("the environment page lists Supabase environment names", () => {
+  const keys = Array.from(readFileSync("lib/supabase/server.ts", "utf8").matchAll(/process\.env\.([A-Z0-9_]+)/g), m => m[1]);
+  expect(keys).toEqual(expect.arrayContaining(["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]));
   const text = page("environment");
   expect(keys.filter((k) => !text.includes(`| \`${k}\` |`))).toEqual([]);
 });

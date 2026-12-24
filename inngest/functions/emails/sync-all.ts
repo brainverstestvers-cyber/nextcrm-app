@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const emailSyncAll = inngest.createFunction(
   {
@@ -8,7 +8,7 @@ export const emailSyncAll = inngest.createFunction(
     triggers: [{ cron: "*/15 * * * *" }],
   },
   async () => {
-    const accounts = await prismadb.emailAccount.findMany({
+    const accounts = await crmDb.emailAccount.findMany({
       where: { isActive: true },
       select: { id: true },
     });

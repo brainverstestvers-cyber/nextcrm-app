@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   buildEmbeddingText,
   computeContentHash,
@@ -12,7 +12,7 @@ export const embedAccount = inngest.createFunction(
   async ({ event }) => {
     const { record_id } = event.data as { record_id: string };
 
-    const account = await prismadb.crm_Accounts.findUnique({
+    const account = await crmDb.crm_Accounts.findUnique({
       where: { id: record_id },
       select: { id: true, name: true, description: true, email: true },
     });
@@ -23,7 +23,7 @@ export const embedAccount = inngest.createFunction(
 
     const newHash = computeContentHash(text);
 
-    const existing = await prismadb.crm_Embeddings_Accounts.findUnique({
+    const existing = await crmDb.crm_Embeddings_Accounts.findUnique({
       where: { account_id: record_id },
       select: { content_hash: true },
     });
@@ -32,7 +32,7 @@ export const embedAccount = inngest.createFunction(
     const embedding = await generateEmbedding(text);
     const vector = toVectorLiteral(embedding);
 
-    await prismadb.$executeRaw`
+    await crmDb.$executeRaw`
       INSERT INTO "crm_Embeddings_Accounts" ("id", "account_id", "embedding", "content_hash", "embedded_at")
       VALUES (gen_random_uuid(), ${record_id}::uuid, ${vector}::vector, ${newHash}, NOW())
       ON CONFLICT ("account_id")

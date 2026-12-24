@@ -3,14 +3,14 @@
  * Run with: pnpm exec tsx scripts/migrate-openai-keys.ts
  * Requires EMAIL_ENCRYPTION_KEY to be set in your .env.
  *
- * NOTE: The openAi_keys table is dropped by the Prisma migration (Task 1).
+ * NOTE: The openAi_keys table is dropped by the SQL migration (Task 1).
  * If you have existing production data in openAi_keys, restore it from backup
  * and run this script against a schema that still has both tables.
  * For new installations this is a no-op.
  */
-import { PrismaClient } from "@prisma/client";
+import { storeBase as crmDb } from "../lib/supabase/base";
 
-const prisma = new PrismaClient();
+
 
 async function main() {
   console.log("openAi_keys table was dropped in the Task 1 migration.");
@@ -22,4 +22,4 @@ async function main() {
 
 main()
   .catch(console.error)
-  .finally(() => prisma.$disconnect());
+  .finally(() => crmDb.$disconnect());

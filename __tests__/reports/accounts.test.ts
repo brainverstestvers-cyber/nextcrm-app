@@ -1,8 +1,8 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Accounts: { findMany: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Accounts: { findMany: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { getNewAccounts, getAccountsByIndustry, getTopAccountsByRevenue, getAccountsBySize } from "@/actions/reports/accounts";
 import type { ReportFilters } from "@/actions/reports/types";
@@ -14,7 +14,7 @@ describe("accounts report actions", () => {
 
   describe("getNewAccounts", () => {
     it("groups accounts by creation month", async () => {
-      (prismadb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
         { createdAt: new Date("2025-01-10") },
         { createdAt: new Date("2025-01-20") },
         { createdAt: new Date("2025-02-15") },
@@ -26,7 +26,7 @@ describe("accounts report actions", () => {
 
   describe("getAccountsByIndustry", () => {
     it("groups accounts by industry type name", async () => {
-      (prismadb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
         { industry_type: { name: "Technology" } },
         { industry_type: { name: "Technology" } },
         { industry_type: { name: "Healthcare" } },
@@ -43,7 +43,7 @@ describe("accounts report actions", () => {
 
   describe("getTopAccountsByRevenue", () => {
     it("returns top accounts sorted by annual revenue", async () => {
-      (prismadb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
         { name: "Big Corp", annual_revenue: "1000000" },
         { name: "Small LLC", annual_revenue: "50000" },
       ]);
@@ -57,10 +57,10 @@ describe("accounts report actions", () => {
 
   describe("scope application", () => {
     it("applies user scope to accounts query", async () => {
-      (prismadb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([]);
+      (crmDb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([]);
       const scope = getReportScope({ id: "u5", role: "user" });
       await getNewAccounts(baseFilters, scope);
-      const arg = (prismadb.crm_Accounts.findMany as jest.Mock).mock.calls.at(-1)![0];
+      const arg = (crmDb.crm_Accounts.findMany as jest.Mock).mock.calls.at(-1)![0];
       expect(arg.where.OR).toEqual(
         expect.arrayContaining([
           { assigned_to: "u5" },
@@ -73,7 +73,7 @@ describe("accounts report actions", () => {
 
   describe("getAccountsBySize", () => {
     it("groups accounts by employee count ranges", async () => {
-      (prismadb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Accounts.findMany as jest.Mock).mockResolvedValue([
         { employees: "5" },
         { employees: "50" },
         { employees: "500" },

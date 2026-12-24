@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deliver } from "@/lib/deliver";
 import { emailTranslator } from "@/lib/email-i18n";
 
@@ -24,7 +24,7 @@ export async function createAutoTask(opts: {
 
   // Idempotency: one task per (title, deal/account) — reruns and
   // overlapping schedules must not duplicate work items.
-  const existing = await prismadb.crm_Accounts_Tasks.findFirst({
+  const existing = await crmDb.crm_Accounts_Tasks.findFirst({
     where: {
       title,
       ...(dedupAnyStatus ? {} : { taskStatus: { in: ["ACTIVE", "PENDING"] } }),
@@ -34,7 +34,7 @@ export async function createAutoTask(opts: {
   });
   if (existing) return null;
 
-  const task = await prismadb.crm_Accounts_Tasks.create({
+  const task = await crmDb.crm_Accounts_Tasks.create({
     data: {
       v: 0,
       title,
@@ -51,7 +51,7 @@ export async function createAutoTask(opts: {
   });
 
   try {
-    const assignee = await prismadb.users.findUnique({ where: { id: assigneeId } });
+    const assignee = await crmDb.users.findUnique({ where: { id: assigneeId } });
     if (assignee?.email) {
       const { t, lang } = emailTranslator(assignee.userLanguage);
       // English keeps the date as these mails always had it.

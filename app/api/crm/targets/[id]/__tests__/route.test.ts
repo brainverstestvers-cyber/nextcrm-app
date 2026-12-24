@@ -1,14 +1,14 @@
 // The enrichment PATCH writes through lib/crm/targets/service.ts, so it shares
 // the target scope, the soft-delete refusal, the audit row and crm/target.saved
-// with the form and MCP. Prisma is mocked; the scope check and service run for real.
+// with the form and MCP. SQL is mocked; the scope check and service run for real.
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn(async () => undefined) } }));
 jest.mock("@/lib/audit-log", () => ({
   ...jest.requireActual("@/lib/audit-log"),
   writeAuditLog: jest.fn(async () => undefined),
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_campaigns: { count: jest.fn(async () => 0) },
     crm_Targets: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
@@ -20,12 +20,12 @@ jest.mock("@/lib/enrichment/presets/target-fields", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { PATCH } from "../route";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const ID = "33333333-3333-4333-8333-333333333333";
 let stored: Record<string, unknown>;
 const matches = (where: Record<string, unknown>) =>

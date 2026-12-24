@@ -4,8 +4,8 @@ import {
   filterWritableDocumentIds,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
-import { DocumentSystemType } from "@prisma/client";
+import { crmDb } from "@/lib/supabase/db";
+import { DocumentSystemType } from "@/lib/supabase/models";
 import { revalidatePath } from "next/cache";
 
 export async function bulkChangeType(documentIds: string[], systemType: DocumentSystemType) {
@@ -25,7 +25,7 @@ export async function bulkChangeType(documentIds: string[], systemType: Document
     throw new Error("Forbidden");
   }
 
-  await prismadb.documents.updateMany({
+  await crmDb.documents.updateMany({
     where: { id: { in: documentIds } },
     data: { document_system_type: systemType },
   });

@@ -13,7 +13,7 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import {
   accountReadScopeWhere,
@@ -59,7 +59,7 @@ const partnerB: AuthzUser = { id: U.B, role: "partner" };
 const staleUser: AuthzUser = { id: U.stale, role: "user" };
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.A, email: `a-${tag}@partner.test`, role: "partner" },
       { id: U.B, email: `b-${tag}@partner.test`, role: "partner" },
@@ -69,7 +69,7 @@ beforeAll(async () => {
   });
   const partnerOf: Partial<Record<AccKey, string>> = { A: U.A, B: U.B, stale: U.stale };
   for (const k of ACC_KEYS) {
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: {
         id: ACC[k], v: 0, name: `${k}-${tag}`,
         assigned_to: U.rep, createdBy: U.rep,
@@ -78,44 +78,44 @@ beforeAll(async () => {
     });
     ids.account[k] = ACC[k];
   }
-  await prismadb.users.update({ where: { id: U.A }, data: { partnerAccountId: ACC.aOwn } });
+  await crmDb.users.update({ where: { id: U.A }, data: { partnerAccountId: ACC.aOwn } });
 
-  const series = await prismadb.numberSeries.create({
+  const series = await crmDb.numberSeries.create({
     data: { scope: "order", name: `s-${tag}`, template: `T${tag}-{n}` },
   });
-  const currency = (await prismadb.currency.findFirst({ select: { code: true } }))!.code;
+  const currency = (await crmDb.currency.findFirst({ select: { code: true } }))!.code;
 
   // One of each child per account, owned by the internal rep.
   const child = async (name: string, accountId: string, by = U.rep) => {
-    ids.contact[name] = (await prismadb.crm_Contacts.create({
+    ids.contact[name] = (await crmDb.crm_Contacts.create({
       data: { last_name: name, accountsIDs: accountId, assigned_to: by, createdBy: by },
     })).id;
-    ids.lead[name] = (await prismadb.crm_Leads.create({
+    ids.lead[name] = (await crmDb.crm_Leads.create({
       data: { lastName: name, accountsIDs: accountId, assigned_to: by, createdBy: by },
     })).id;
-    ids.opportunity[name] = (await prismadb.crm_Opportunities.create({
+    ids.opportunity[name] = (await crmDb.crm_Opportunities.create({
       data: { name, account: accountId, assigned_to: by, createdBy: by },
     })).id;
-    ids.contract[name] = (await prismadb.crm_Contracts.create({
+    ids.contract[name] = (await crmDb.crm_Contracts.create({
       data: { v: 0, title: name, value: 1, account: accountId, assigned_to: by, createdBy: by },
     })).id;
-    ids.invoice[name] = (await prismadb.invoices.create({
+    ids.invoice[name] = (await crmDb.invoices.create({
       data: { accountId, createdBy: by, currency },
     })).id;
-    ids.order[name] = (await prismadb.crm_Orders.create({
+    ids.order[name] = (await crmDb.crm_Orders.create({
       data: { number: `${name}-${tag}`, seriesId: series.id, accountId, currency, ownerId: by, createdBy: by },
     })).id;
-    ids.document[name] = (await prismadb.documents.create({
+    ids.document[name] = (await crmDb.documents.create({
       data: {
         document_name: name, document_file_url: "x", document_file_mimeType: "application/pdf",
         created_by_user: by, assigned_user: by,
         accounts: { create: { account_id: accountId } },
       },
     })).id;
-    ids.task[name] = (await prismadb.crm_Accounts_Tasks.create({
+    ids.task[name] = (await crmDb.crm_Accounts_Tasks.create({
       data: { v: 0, title: name, priority: "low", account: accountId, createdBy: by, user: by },
     })).id;
-    ids.activity[name] = (await prismadb.crm_Activities.create({
+    ids.activity[name] = (await crmDb.crm_Activities.create({
       data: {
         type: "note", title: name, date: new Date(), createdBy: by,
         links: { create: { entityType: "account", entityId: accountId } },
@@ -126,8 +126,8 @@ beforeAll(async () => {
 
   // Traps on the internal account: A is creator / assignee / watcher.
   await child("trapA", ACC.internal, U.A);
-  await prismadb.accountWatchers.create({ data: { account_id: ACC.internal, user_id: U.A } });
-  ids.document.public = (await prismadb.documents.create({
+  await crmDb.accountWatchers.create({ data: { account_id: ACC.internal, user_id: U.A } });
+  ids.document.public = (await crmDb.documents.create({
     data: {
       document_name: "public", document_file_url: "x", document_file_mimeType: "application/pdf",
       visibility: "public", created_by_user: U.rep,
@@ -135,7 +135,7 @@ beforeAll(async () => {
     },
   })).id;
   // A document reachable only through a contact on A's account.
-  ids.document.viaContactA = (await prismadb.documents.create({
+  ids.document.viaContactA = (await crmDb.documents.create({
     data: {
       document_name: "viaContactA", document_file_url: "x", document_file_mimeType: "application/pdf",
       created_by_user: U.rep,
@@ -146,31 +146,31 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const all = (e: string) => Object.values(ids[e]);
-  await prismadb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: all("activity") } } });
-  await prismadb.crm_Activities.deleteMany({ where: { id: { in: all("activity") } } });
-  await prismadb.crm_Accounts_Tasks.deleteMany({ where: { id: { in: all("task") } } });
-  await prismadb.documents.deleteMany({ where: { id: { in: all("document") } } });
-  await prismadb.crm_Orders.deleteMany({ where: { id: { in: all("order") } } });
-  await prismadb.numberSeries.deleteMany({ where: { name: `s-${tag}` } });
-  await prismadb.invoices.deleteMany({ where: { id: { in: all("invoice") } } });
-  await prismadb.crm_Contracts.deleteMany({ where: { id: { in: all("contract") } } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
-  await prismadb.users.updateMany({ where: { id: { in: Object.values(U) } }, data: { partnerAccountId: null } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: all("activity") } } });
+  await crmDb.crm_Activities.deleteMany({ where: { id: { in: all("activity") } } });
+  await crmDb.crm_Accounts_Tasks.deleteMany({ where: { id: { in: all("task") } } });
+  await crmDb.documents.deleteMany({ where: { id: { in: all("document") } } });
+  await crmDb.crm_Orders.deleteMany({ where: { id: { in: all("order") } } });
+  await crmDb.numberSeries.deleteMany({ where: { name: `s-${tag}` } });
+  await crmDb.invoices.deleteMany({ where: { id: { in: all("invoice") } } });
+  await crmDb.crm_Contracts.deleteMany({ where: { id: { in: all("contract") } } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
+  await crmDb.users.updateMany({ where: { id: { in: Object.values(U) } }, data: { partnerAccountId: null } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 // Run a scope where against the fixture rows only; return the fixture names it matches.
 async function visible(entity: string, where: Record<string, unknown>): Promise<string[]> {
   const byId = Object.fromEntries(Object.entries(ids[entity]).map(([n, i]) => [i, n]));
   const delegate = {
-    account: prismadb.crm_Accounts, contact: prismadb.crm_Contacts, lead: prismadb.crm_Leads,
-    opportunity: prismadb.crm_Opportunities, contract: prismadb.crm_Contracts,
-    invoice: prismadb.invoices, order: prismadb.crm_Orders, document: prismadb.documents,
-    task: prismadb.crm_Accounts_Tasks,
+    account: crmDb.crm_Accounts, contact: crmDb.crm_Contacts, lead: crmDb.crm_Leads,
+    opportunity: crmDb.crm_Opportunities, contract: crmDb.crm_Contracts,
+    invoice: crmDb.invoices, order: crmDb.crm_Orders, document: crmDb.documents,
+    task: crmDb.crm_Accounts_Tasks,
   }[entity] as unknown as { findMany: (a: unknown) => Promise<{ id: string }[]> };
   const rows = await delegate.findMany({
     where: { AND: [{ id: { in: Object.keys(byId) } }, where] },
@@ -242,12 +242,12 @@ describe("partner A", () => {
   });
 
   it("own company account stays read-only even if he is also named its partner", async () => {
-    await prismadb.crm_Accounts.update({ where: { id: ACC.aOwn }, data: { partnerUserId: U.A } });
+    await crmDb.crm_Accounts.update({ where: { id: ACC.aOwn }, data: { partnerUserId: U.A } });
     try {
       await expect(assertCanWriteAccount(partnerA, ACC.aOwn, PARTNER_EDIT)).rejects.toThrow("Forbidden");
       await expect(assertCanWriteContact(partnerA, ids.contact.aOwn, PARTNER_EDIT)).rejects.toThrow("Forbidden");
     } finally {
-      await prismadb.crm_Accounts.update({ where: { id: ACC.aOwn }, data: { partnerUserId: null } });
+      await crmDb.crm_Accounts.update({ where: { id: ACC.aOwn }, data: { partnerUserId: null } });
     }
   });
 
@@ -310,7 +310,7 @@ describe("stale partner link on a non-partner", () => {
 });
 
 describe("an unknown role", () => {
-  // visible() wraps the scope in AND: [...]. Prisma reads a bare `OR: []`
+  // visible() wraps the scope in AND: [...]. SQL reads a bare `OR: []`
   // there as "all rows"; NO_ROWS must still match nothing.
   it("sees nothing, even inside AND", async () => {
     const unknown = { id: U.A, role: "some-future-role" } as unknown as AuthzUser;

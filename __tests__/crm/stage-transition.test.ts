@@ -1,11 +1,11 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Opportunities: { update: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Opportunities: { update: jest.fn() } },
 }));
 jest.mock("@/inngest/client", () => ({
   inngest: { send: jest.fn().mockResolvedValue({}) },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { handleStageTransition } from "@/lib/crm/stage-transition";
 
@@ -17,7 +17,7 @@ describe("handleStageTransition", () => {
       opportunityId: "o1", fromStage: "s1", toStage: "s1",
     });
     expect(acted).toBe(false);
-    expect(prismadb.crm_Opportunities.update).not.toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.update).not.toHaveBeenCalled();
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
@@ -29,12 +29,12 @@ describe("handleStageTransition", () => {
   });
 
   it("stamps stage_entered_at and emits the event on a real transition", async () => {
-    (prismadb.crm_Opportunities.update as jest.Mock).mockResolvedValue({});
+    (crmDb.crm_Opportunities.update as jest.Mock).mockResolvedValue({});
     const acted = await handleStageTransition({
       opportunityId: "o1", fromStage: "s1", toStage: "s2",
     });
     expect(acted).toBe(true);
-    expect(prismadb.crm_Opportunities.update).toHaveBeenCalledWith({
+    expect(crmDb.crm_Opportunities.update).toHaveBeenCalledWith({
       where: { id: "o1" },
       data: { stage_entered_at: expect.any(Date) },
     });
@@ -45,7 +45,7 @@ describe("handleStageTransition", () => {
   });
 
   it("treats null -> stage as a transition (first stage assignment)", async () => {
-    (prismadb.crm_Opportunities.update as jest.Mock).mockResolvedValue({});
+    (crmDb.crm_Opportunities.update as jest.Mock).mockResolvedValue({});
     const acted = await handleStageTransition({
       opportunityId: "o1", fromStage: null, toStage: "s2",
     });

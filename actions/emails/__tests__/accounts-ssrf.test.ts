@@ -20,8 +20,8 @@ jest.mock("imap", () => {
   return { __esModule: true, default: ctor };
 });
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     emailAccount: {
       create: jest.fn().mockResolvedValue({ id: "acc-1", label: "x" }),
     },
@@ -34,7 +34,7 @@ jest.mock("@/lib/net/host-guard", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { assertPublicHost, HostNotAllowedError } from "@/lib/net/host-guard";
 import { classifyMailError } from "@/lib/email/imap-safety";
 import { testEmailConnection, listImapFolders, createEmailAccount } from "@/actions/emails/accounts";
@@ -122,19 +122,19 @@ describe("createEmailAccount", () => {
   it("rejects a private mail host (store-time defense) and does not create", async () => {
     guard.mockRejectedValue(new HostNotAllowedError());
     await expect(createEmailAccount(input)).rejects.toThrow();
-    expect(prismadb.emailAccount.create).not.toHaveBeenCalled();
+    expect(crmDb.emailAccount.create).not.toHaveBeenCalled();
   });
 
   it("creates for public mail hosts", async () => {
     guard.mockResolvedValue({ address: "93.184.216.34", hostname: "mail.example.com" });
     await createEmailAccount({ ...input, imapHost: "mail.example.com", smtpHost: "smtp.example.com" });
-    expect(prismadb.emailAccount.create).toHaveBeenCalled();
+    expect(crmDb.emailAccount.create).toHaveBeenCalled();
   });
 
   it("defaults allowSelfSignedTls to false", async () => {
     guard.mockResolvedValue({ address: "93.184.216.34", hostname: "mail.example.com" });
     await createEmailAccount({ ...input, imapHost: "mail.example.com", smtpHost: "smtp.example.com" });
-    expect(prismadb.emailAccount.create).toHaveBeenCalledWith(
+    expect(crmDb.emailAccount.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ allowSelfSignedTls: false }),
       })
@@ -149,7 +149,7 @@ describe("createEmailAccount", () => {
       smtpHost: "smtp.example.com",
       allowSelfSignedTls: true,
     });
-    expect(prismadb.emailAccount.create).toHaveBeenCalledWith(
+    expect(crmDb.emailAccount.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ allowSelfSignedTls: true }),
       })

@@ -10,7 +10,7 @@
  * owns one live campaign with one send, to prove campaignsSent is scoped.
  */
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { getCampaignPerformance, getCampaignROI, getTopTemplates, getTargetListGrowth } from "@/actions/reports/campaigns";
 import {
@@ -48,49 +48,49 @@ const admin = () => getReportScope({ id: randomUUID(), role: "admin" });
 const names = (rows: { name: string }[]) => rows.map((r) => r.name);
 
 beforeAll(async () => {
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: U, email: `sd-${tag}@reports.test`, name: `sd-${tag}`, role: "user", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_Accounts.create({ data: { id: ACCOUNT, v: 0, name: `sd-acc-${tag}`, createdBy: U } });
+  await crmDb.crm_Accounts.create({ data: { id: ACCOUNT, v: 0, name: `sd-acc-${tag}`, createdBy: U } });
 
   // Campaigns: live, soft-deleted, deleted in the UI and live with NULL status,
   // each with its own template and one send.
-  await prismadb.crm_Targets.createMany({
+  await crmDb.crm_Targets.createMany({
     data: [
       { id: TARGET.live, last_name: `sd-${tag}` },
       { id: TARGET.deleted, last_name: `sd-${tag}`, deletedAt: DELETED },
     ],
   });
   for (const k of ["live", "deleted", "removed", "nostatus"] as const) {
-    await prismadb.crm_campaign_templates.create({
+    await crmDb.crm_campaign_templates.create({
       data: { id: TEMPLATE[k], name: `sd-tpl-${k}-${tag}`, content_html: "<p>x</p>", content_json: {} },
     });
-    await prismadb.crm_campaigns.create({
+    await crmDb.crm_campaigns.create({
       data: {
         id: CAMPAIGN[k], v: 0, name: `sd-${k}-${tag}`, status: STATUS[k], created_by: U, template_id: TEMPLATE[k],
         created_on: JUNE, deletedAt: k === "deleted" ? DELETED : null,
       },
     });
-    const step = await prismadb.crm_campaign_steps.create({
+    const step = await crmDb.crm_campaign_steps.create({
       data: { campaign_id: CAMPAIGN[k], order: 1, template_id: TEMPLATE[k], subject: "s" },
     });
-    await prismadb.crm_campaign_sends.create({
+    await crmDb.crm_campaign_sends.create({
       data: {
         campaign_id: CAMPAIGN[k], step_id: step.id, target_id: TARGET.live, email: `sd-${k}@reports.test`,
         status: "sent", sent_at: SENT_AT,
       },
     });
   }
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: OTHER, email: `sd-o-${tag}@reports.test`, name: `sd-o-${tag}`, role: "user", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_campaigns.create({
+  await crmDb.crm_campaigns.create({
     data: { id: OTHER_CAMPAIGN, v: 0, name: `sd-other-${tag}`, status: "sent", created_by: OTHER, created_on: JUNE },
   });
-  const otherStep = await prismadb.crm_campaign_steps.create({
+  const otherStep = await crmDb.crm_campaign_steps.create({
     data: { campaign_id: OTHER_CAMPAIGN, order: 1, template_id: TEMPLATE.live, subject: "s" },
   });
-  await prismadb.crm_campaign_sends.create({
+  await crmDb.crm_campaign_sends.create({
     data: {
       campaign_id: OTHER_CAMPAIGN, step_id: otherStep.id, target_id: TARGET.live, email: `sd-o@reports.test`,
       status: "sent", sent_at: SENT_AT,
@@ -99,45 +99,45 @@ beforeAll(async () => {
 
   // Target lists: the live list holds a live and a soft-deleted target; the
   // soft-deleted list holds the live target.
-  await prismadb.crm_TargetLists.create({
+  await crmDb.crm_TargetLists.create({
     data: {
       id: LIST.live, name: `sd-list-live-${tag}`, created_by: U, created_on: JUNE,
       targets: { create: [{ target_id: TARGET.live }, { target_id: TARGET.deleted }] },
     },
   });
-  await prismadb.crm_TargetLists.create({
+  await crmDb.crm_TargetLists.create({
     data: {
       id: LIST.deleted, name: `sd-list-deleted-${tag}`, created_by: U, created_on: JUNE, deletedAt: DELETED,
       targets: { create: [{ target_id: TARGET.live }] },
     },
   });
 
-  await prismadb.crm_Activities.createMany({
+  await crmDb.crm_Activities.createMany({
     data: [null, DELETED].map((deletedAt) => ({
       type: "call" as const, title: ACTIVITY_TITLE, date: JUNE, createdAt: JUNE, createdBy: U, deletedAt,
     })),
   });
 
   for (const k of ["live", "deleted"] as const) {
-    await prismadb.boards.create({
+    await crmDb.boards.create({
       data: { id: BOARD[k], v: 0, title: `sd-${k}-${tag}`, description: "x", user: U, deletedAt: k === "deleted" ? DELETED : null },
     });
-    const section = await prismadb.sections.create({ data: { v: 0, board: BOARD[k], title: `sd-${k}-${tag}` } });
-    await prismadb.tasks.create({
+    const section = await crmDb.sections.create({ data: { v: 0, board: BOARD[k], title: `sd-${k}-${tag}` } });
+    await crmDb.tasks.create({
       data: {
         id: TASK[k], v: 0, position: 0, priority: "low", title: `sd-${k}-${tag}`, user: U, section: section.id,
         taskStatus: "ACTIVE", createdAt: JUNE, dueDateAt: JUNE,
       },
     });
   }
-  await prismadb.tasks.create({
+  await crmDb.tasks.create({
     data: {
       id: TASK.nosection, v: 0, position: 0, priority: "low", title: `sd-nosection-${tag}`, user: U,
       taskStatus: "ACTIVE", createdAt: JUNE, dueDateAt: JUNE,
     },
   });
 
-  await prismadb.crm_Contacts.createMany({
+  await crmDb.crm_Contacts.createMany({
     data: [
       { id: CONTACT.live, last_name: `sd-${tag}`, createdBy: U, accountsIDs: ACCOUNT, created_on: JUNE },
       { id: CONTACT.deleted, last_name: `sd-${tag}`, createdBy: U, accountsIDs: ACCOUNT, created_on: JUNE, deletedAt: DELETED },
@@ -147,20 +147,20 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const campaigns = [...Object.values(CAMPAIGN), OTHER_CAMPAIGN];
-  await prismadb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaigns } } });
-  await prismadb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: campaigns } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaigns } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: { in: Object.values(TEMPLATE) } } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(LIST) } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TARGET) } } });
-  await prismadb.crm_Activities.deleteMany({ where: { title: ACTIVITY_TITLE } });
-  await prismadb.tasks.deleteMany({ where: { id: { in: Object.values(TASK) } } });
-  await prismadb.sections.deleteMany({ where: { board: { in: Object.values(BOARD) } } });
-  await prismadb.boards.deleteMany({ where: { id: { in: Object.values(BOARD) } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CONTACT) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: ACCOUNT } });
-  await prismadb.users.deleteMany({ where: { id: { in: [U, OTHER] } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaigns } } });
+  await crmDb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: campaigns } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaigns } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: { in: Object.values(TEMPLATE) } } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(LIST) } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TARGET) } } });
+  await crmDb.crm_Activities.deleteMany({ where: { title: ACTIVITY_TITLE } });
+  await crmDb.tasks.deleteMany({ where: { id: { in: Object.values(TASK) } } });
+  await crmDb.sections.deleteMany({ where: { board: { in: Object.values(BOARD) } } });
+  await crmDb.boards.deleteMany({ where: { id: { in: Object.values(BOARD) } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CONTACT) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: ACCOUNT } });
+  await crmDb.users.deleteMany({ where: { id: { in: [U, OTHER] } } });
+  await crmDb.$disconnect();
 });
 
 describe("getActivitiesByType", () => {

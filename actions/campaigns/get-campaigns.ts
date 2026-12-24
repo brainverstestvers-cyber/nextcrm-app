@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignsSeenBy, campaignStatusWhere } from "@/lib/campaigns/recipient-count";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
 import {
@@ -17,7 +17,7 @@ export const getCampaigns = async (filters?: { status?: string; search?: string 
     throw e;
   }
 
-  const campaigns = await prismadb.crm_campaigns.findMany({
+  const campaigns = await crmDb.crm_campaigns.findMany({
     where: {
       ...campaignReadScopeWhere(user),
       ...(filters?.status ? campaignStatusWhere(isManagerOrAdmin(user), filters.status) : {}),

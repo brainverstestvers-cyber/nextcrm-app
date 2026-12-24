@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     invoice_TaxRates: {
       findMany: jest.fn(),
@@ -11,18 +11,18 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GET, POST } from "../route";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedFindUser = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedFindUser = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const mockedFindMany = prismadb.invoice_TaxRates.findMany as jest.MockedFunction<
-  typeof prismadb.invoice_TaxRates.findMany
+const mockedFindMany = crmDb.invoice_TaxRates.findMany as jest.MockedFunction<
+  typeof crmDb.invoice_TaxRates.findMany
 >;
-const mockedCreate = prismadb.invoice_TaxRates.create as jest.MockedFunction<
-  typeof prismadb.invoice_TaxRates.create
+const mockedCreate = crmDb.invoice_TaxRates.create as jest.MockedFunction<
+  typeof crmDb.invoice_TaxRates.create
 >;
 
 beforeEach(() => jest.clearAllMocks());

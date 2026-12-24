@@ -41,7 +41,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
 import { cookies } from "next/headers";
 import { getDefaultCurrency, formatCurrency as formatCurrencyUtil } from "@/lib/currency";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 
 const DashboardPage = async () => {
   const session = await getSession({ partner: true });

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { resolveLastClientActivity } from "./funnel-timers";
 
 // "Client activity" per the 2026-07-18 decision: an inbound synced email
@@ -16,14 +16,14 @@ export async function getLastClientActivity(opp: {
   ];
 
   const lastInbound = orScopes.length
-    ? await prismadb.email.findFirst({
+    ? await crmDb.email.findFirst({
         where: { folder: "INBOX", isDeleted: false, sentAt: { not: null }, OR: orScopes },
         orderBy: { sentAt: "desc" },
         select: { sentAt: true },
       })
     : null;
 
-  const lastActivity = await prismadb.crm_Activities.findFirst({
+  const lastActivity = await crmDb.crm_Activities.findFirst({
     where: {
       deletedAt: null,
       status: { not: "cancelled" },

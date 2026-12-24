@@ -1,0 +1,44 @@
+[
+  {
+    "name": "New Inquiry",
+    "v": 0,
+    "order": 1,
+    "probability": 15
+  },
+  {
+    "name": "Birth Details Verified",
+    "v": 0,
+    "order": 2,
+    "probability": 30
+  },
+  {
+    "name": "Astrologer Matched",
+    "v": 0,
+    "order": 3,
+    "probability": 45
+  },
+  {
+    "name": "Paid / Scheduled",
+    "v": 0,
+    "order": 4,
+    "probability": 60
+  },
+  {
+    "name": "Consultation Done",
+    "v": 0,
+    "order": 5,
+    "probability": 75
+  },
+  {
+    "name": "Remedy Pitched",
+    "v": 0,
+    "order": 6,
+    "probability": 90
+  },
+  {
+    "name": "Repeat Client",
+    "v": 0,
+    "order": 7,
+    "probability": 100
+  }
+]

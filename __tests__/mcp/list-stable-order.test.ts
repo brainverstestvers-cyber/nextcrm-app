@@ -5,9 +5,9 @@
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 
-// Any prismadb delegate/method: findMany -> [], count -> 0, single reads -> a
+// Any crmDb delegate/method: findMany -> [], count -> 0, single reads -> a
 // stub row. The delegates are cached so a test can swap in an implementation.
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const delegates: Record<string, Record<string, jest.Mock>> = {};
   const result = (method: string) =>
     method === "findMany"
@@ -21,18 +21,18 @@ jest.mock("@/lib/prisma", () => {
         (target[method] ??= jest.fn(async () => result(method))),
     }));
   return {
-    prismadb: new Proxy({}, { get: (_t, name: string) => delegate(name) }),
+    crmDb: new Proxy({}, { get: (_t, name: string) => delegate(name) }),
   };
 });
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { allTools } from "@/lib/mcp/tools";
 import { tiedRowsFindMany } from "./tied-rows-find-many";
 
 const ADMIN = { id: "a1", role: "admin" as const };
 const UUID = "00000000-0000-4000-8000-000000000001";
 
-// tool -> [prisma delegate, orderBy it must page with]
+// tool -> [crmDb delegate, orderBy it must page with]
 const expected: Record<string, [string, unknown]> = {
   crm_list_accounts: ["crm_Accounts", [{ createdAt: "desc" }, { id: "desc" }]],
   crm_search_accounts: ["crm_Accounts", [{ createdAt: "desc" }, { id: "desc" }]],
@@ -61,7 +61,7 @@ const expected: Record<string, [string, unknown]> = {
   reports_list: ["crm_Report_Config", [{ createdAt: "desc" }, { id: "desc" }]],
 };
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const tool = (name: string) => allTools.find((t) => t.name === name)!;
 const call = (name: string, args: object) =>
   (tool(name).handler as any)(

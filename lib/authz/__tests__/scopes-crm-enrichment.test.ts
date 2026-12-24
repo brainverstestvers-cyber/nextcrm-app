@@ -1,18 +1,18 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contact_Enrichment: { findUnique: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   assertCanCancelContactEnrichment,
 } from "../scopes/crm";
 
-const findContactE = prismadb.crm_Contact_Enrichment.findUnique as jest.MockedFunction<
-  typeof prismadb.crm_Contact_Enrichment.findUnique
+const findContactE = crmDb.crm_Contact_Enrichment.findUnique as jest.MockedFunction<
+  typeof crmDb.crm_Contact_Enrichment.findUnique
 >;
 
 beforeEach(() => jest.clearAllMocks());

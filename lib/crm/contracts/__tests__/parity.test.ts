@@ -1,6 +1,6 @@
 // The server actions and the MCP tools are two doors to the same contract
 // service, so each operation must pass the same scope rule and leave the same
-// side effects: audit row and Inngest event. Prisma and Inngest are mocked; the
+// side effects: audit row and Inngest event. SQL and Inngest are mocked; the
 // authz checks, the diff and the service run for real.
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
@@ -14,8 +14,8 @@ jest.mock("@/lib/currency", () => ({
   getDefaultCurrency: jest.fn(async () => "USD"),
   getSnapshotRate: jest.fn(async () => null),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), findFirst: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     crm_Contracts: {
@@ -26,7 +26,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { createNewContract } from "@/actions/crm/contracts/create-new-contract";
@@ -36,7 +36,7 @@ import { restoreContract } from "@/actions/crm/contracts/restore-contract";
 import { crmContractTools } from "@/lib/mcp/tools/crm-contracts";
 import type { InputType as UpdateInput } from "@/actions/crm/contracts/update-contract/types";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const OWNER = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
 const STRANGER = { id: "44444444-4444-4444-8444-444444444444", role: "user" as const };
 const BOSS = { id: "55555555-5555-4555-8555-555555555555", role: "manager" as const };

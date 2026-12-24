@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
 import { sumLineTotals } from "@/lib/line-items";
@@ -34,8 +34,8 @@ export const copyLineItemsFromOpportunity = async (
 
   try {
     const [contract, opportunity] = await Promise.all([
-      prismadb.crm_Contracts.findUnique({ where: { id: contractId } }),
-      prismadb.crm_Opportunities.findUnique({ where: { id: opportunityId } }),
+      crmDb.crm_Contracts.findUnique({ where: { id: contractId } }),
+      crmDb.crm_Opportunities.findUnique({ where: { id: opportunityId } }),
     ]);
 
     if (!contract || contract.deletedAt) return { error: "Contract not found" };
@@ -49,7 +49,7 @@ export const copyLineItemsFromOpportunity = async (
       };
     }
 
-    const sourceItems = await prismadb.crm_OpportunityLineItems.findMany({
+    const sourceItems = await crmDb.crm_OpportunityLineItems.findMany({
       where: { opportunityId },
       orderBy: { sort_order: "asc" },
     });
@@ -58,14 +58,14 @@ export const copyLineItemsFromOpportunity = async (
       return { error: "No line items found on the source opportunity" };
     }
 
-    const existingItems = await prismadb.crm_ContractLineItems.findMany({
+    const existingItems = await crmDb.crm_ContractLineItems.findMany({
       where: { contractId },
       orderBy: { sort_order: "desc" },
       take: 1,
     });
     const startOrder = existingItems.length > 0 ? existingItems[0].sort_order + 1 : 0;
 
-    await prismadb.crm_ContractLineItems.createMany({
+    await crmDb.crm_ContractLineItems.createMany({
       data: sourceItems.map((item, index) => ({
         contractId,
         productId: item.productId,
@@ -84,11 +84,11 @@ export const copyLineItemsFromOpportunity = async (
       })),
     });
 
-    const allContractItems = await prismadb.crm_ContractLineItems.findMany({
+    const allContractItems = await crmDb.crm_ContractLineItems.findMany({
       where: { contractId },
     });
     const newTotal = sumLineTotals(allContractItems);
-    await prismadb.crm_Contracts.update({
+    await crmDb.crm_Contracts.update({
       where: { id: contractId },
       data: { value: newTotal },
     });

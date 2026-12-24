@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_ProductCategories: { findMany: jest.fn().mockResolvedValue([]) },
     currency: { findMany: jest.fn().mockResolvedValue([{ code: "USD" }]) },
@@ -14,12 +14,12 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { importProducts } from "../import-products";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const createMany = prismadb.crm_Products.createMany as jest.MockedFunction<typeof prismadb.crm_Products.createMany>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const createMany = crmDb.crm_Products.createMany as jest.MockedFunction<typeof crmDb.crm_Products.createMany>;
 
 const csv = "name,type,unit_price,currency\nWidget,PRODUCT,10,USD\n";
 const makeForm = () => {
@@ -30,9 +30,9 @@ const makeForm = () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (prismadb.crm_ProductCategories.findMany as jest.Mock).mockResolvedValue([]);
-  (prismadb.currency.findMany as jest.Mock).mockResolvedValue([{ code: "USD" }]);
-  (prismadb.crm_Products.findMany as jest.Mock).mockResolvedValue([]);
+  (crmDb.crm_ProductCategories.findMany as jest.Mock).mockResolvedValue([]);
+  (crmDb.currency.findMany as jest.Mock).mockResolvedValue([{ code: "USD" }]);
+  (crmDb.crm_Products.findMany as jest.Mock).mockResolvedValue([]);
   createMany.mockResolvedValue({ count: 1 } as any);
 });
 

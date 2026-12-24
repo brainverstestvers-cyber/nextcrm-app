@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { mapLegacyRole } from "@/lib/authz";
 import { canReadInvoice, type InvoiceStatus } from "@/lib/invoices/permissions";
@@ -25,7 +25,7 @@ export async function regenerateInvoicePdf(
   }
 
   try {
-    const invoice = await prismadb.invoices.findUniqueOrThrow({
+    const invoice = await crmDb.invoices.findUniqueOrThrow({
       where: { id: invoiceId },
       include: {
         lineItems: {
@@ -60,7 +60,7 @@ export async function regenerateInvoicePdf(
       };
     }
 
-    const settings = await prismadb.invoice_Settings.findFirst();
+    const settings = await crmDb.invoice_Settings.findFirst();
 
     const pdfData = buildInvoicePdfData(
       invoice,
@@ -72,7 +72,7 @@ export async function regenerateInvoicePdf(
     const storageKey = await uploadInvoicePdf(invoice.id, pdfBuffer);
 
     const pdfGeneratedAt = new Date();
-    await prismadb.$transaction(async (tx) => {
+    await crmDb.$transaction(async (tx) => {
       // The first update locks the row, so two runs at once record the keys in order
       const { pdfStorageKey: previousKey } = await tx.invoices.update({
         where: { id: invoice.id },

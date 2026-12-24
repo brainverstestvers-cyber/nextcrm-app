@@ -1,5 +1,5 @@
 import type { calendar_v3 } from "googleapis";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export type OutboundAction = "upsert" | "cancel";
 
@@ -151,7 +151,7 @@ export async function resolveCounterpartyEmail(
 ): Promise<string | null> {
   const byType = (t: string) => links.filter((l) => l.entityType === t);
   for (const link of byType("contact")) {
-    const row = await prismadb.crm_Contacts.findFirst({
+    const row = await crmDb.crm_Contacts.findFirst({
       where: { id: link.entityId, deletedAt: null },
       select: { email: true, personal_email: true },
     });
@@ -159,7 +159,7 @@ export async function resolveCounterpartyEmail(
     if (email) return email.toLowerCase();
   }
   for (const link of byType("target")) {
-    const row = await prismadb.crm_Targets.findFirst({
+    const row = await crmDb.crm_Targets.findFirst({
       where: { id: link.entityId, deletedAt: null },
       select: { email: true, personal_email: true, company_email: true },
     });
@@ -167,7 +167,7 @@ export async function resolveCounterpartyEmail(
     if (email) return email.toLowerCase();
   }
   for (const link of byType("lead")) {
-    const row = await prismadb.crm_Leads.findFirst({
+    const row = await crmDb.crm_Leads.findFirst({
       where: { id: link.entityId, deletedAt: null },
       select: { email: true },
     });

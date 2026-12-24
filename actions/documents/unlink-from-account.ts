@@ -6,7 +6,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 
 export async function unlinkFromAccount(documentId: string, accountId: string) {
@@ -32,7 +32,7 @@ export async function unlinkFromAccount(documentId: string, accountId: string) {
     throw e;
   }
 
-  await prismadb.documentsToAccounts.delete({
+  await crmDb.documentsToAccounts.delete({
     where: {
       document_id_account_id: { document_id: documentId, account_id: accountId },
     },

@@ -20,9 +20,11 @@ permissions:
 # /api/inngest, better-auth, minio, …) reads these at import, so typecheck,
 # tests and next build all need them present. Nothing here is a real
 # credential. DATABASE_URL points at the per-job postgres service where one
-# exists; in `fast` nothing connects (all unit tests mock prisma).
+# exists; in `fast` nothing connects (all unit tests mock the store).
 env:
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nextcrm_ci
+  # Match the Supabase schema search path for pgvector casts and operators.
+  PGOPTIONS: "-c search_path=public,extensions"
   BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere
   BETTER_AUTH_URL: http://localhost:3000
   JWT_SECRET: ci-only-dummy-secret-not-used-anywhere
@@ -74,7 +76,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec prisma generate
       - name: Translations complete
         run: pnpm i18n:check
       - name: Typecheck
@@ -144,7 +145,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec prisma generate
       - name: Raise the connection limit
         # Every suite has its own pool, and idle connections stay open for 10 s after it:
         # together the parallel suites pass the default limit of 100.
@@ -153,7 +153,7 @@ jobs:
           docker restart ${{ job.services.postgres.id }}
           timeout 60 bash -c 'until pg_isready -h localhost -U postgres; do sleep 1; done'
       - name: Apply all migrations to a fresh database
-        run: pnpm exec prisma migrate deploy
+        run: node scripts/supabase/migrate.mjs
       - name: Database-backed test suites
         # 30 s per test and hook: on a cold runner a suite's first DB write can take
         # over 5 s while the parallel workers compile (seed beforeAll timed out twice).
@@ -186,7 +186,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Production build (prisma generate + migrate deploy + next build)
+      - name: Production build (next build)
         run: pnpm run build
 
   e2e:
@@ -217,10 +217,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec prisma generate
-      - run: pnpm exec prisma migrate deploy
+      - run: node scripts/supabase/migrate.mjs
       - name: Seed test data (admin user for auth.setup)
-        run: pnpm exec prisma db seed
+        run: pnpm exec tsx supabase/seeds/seed.ts
       # Pinned, not @latest: an unpinned CLI is refetched each run and a new
       # upstream release can break CI with no warning. Pre-fetching here also
       # keeps the registry download out of the readiness budget below — that

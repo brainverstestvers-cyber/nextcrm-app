@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { ApiKeyProvider } from "@prisma/client";
+import type { ApiKeyProvider } from "@/lib/supabase/models";
 import type { ProviderStatus } from "../actions/api-keys";
 import { upsertSystemApiKey, deleteSystemApiKey } from "../actions/api-keys";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

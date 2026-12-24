@@ -1,11 +1,11 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, isAdmin } from "@/lib/authz";
 import { userDirectoryWhere } from "@/lib/authz/scopes/users";
 
 //Get all users  for admin module (admins only)
 export const getUsers = async () => {
   if (!isAdmin(await requireAuthenticated())) return [];
-  const data = await prismadb.users.findMany({
+  const data = await crmDb.users.findMany({
     orderBy: {
       created_on: "desc",
     },
@@ -16,7 +16,7 @@ export const getUsers = async () => {
 //Get active users for Selects in app etc
 export const getActiveUsers = async () => {
   const user = await requireAuthenticated({ partner: true });
-  const data = await prismadb.users.findMany({
+  const data = await crmDb.users.findMany({
     orderBy: {
       name: "asc",
     },
@@ -35,7 +35,7 @@ export const getActiveUsers = async () => {
 
 //Get new users by month for chart
 export const getUsersByMonthAndYear = async (year: number) => {
-  const users = await prismadb.users.findMany({
+  const users = await crmDb.users.findMany({
     select: {
       created_on: true,
     },
@@ -70,7 +70,7 @@ export const getUsersByMonthAndYear = async (year: number) => {
 
 //Get new users by month for chart
 export const getUsersByMonth = async () => {
-  const users = await prismadb.users.findMany({
+  const users = await crmDb.users.findMany({
     select: {
       created_on: true,
     },
@@ -101,7 +101,7 @@ export const getUsersByMonth = async () => {
 };
 
 export const getUsersCountOverall = async () => {
-  const users = await prismadb.users.findMany({
+  const users = await crmDb.users.findMany({
     select: {
       created_on: true,
     },

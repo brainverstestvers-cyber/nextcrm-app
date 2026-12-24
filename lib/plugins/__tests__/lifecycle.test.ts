@@ -5,7 +5,7 @@ const db = {
   pluginData: { deleteMany: jest.fn(), count: jest.fn(async () => 5), findMany: jest.fn(async () => [{ entityType: "account", entityId: "a1", key: "k", value: 1 }]), groupBy: jest.fn(async () => [{ entityType: "account", entityId: "a1" }, { entityType: "account", entityId: "a2" }]) },
   pluginLog: { deleteMany: jest.fn(), count: jest.fn(async () => 7) },
 };
-jest.mock("@/lib/prisma-base", () => ({ prismaBase: db }));
+jest.mock("@/lib/supabase/base", () => ({ storeBase: db }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/email-crypto", () => ({ encrypt: (s: string) => `enc:${s}`, decrypt: (s: string) => s.replace(/^enc:/, "") }));

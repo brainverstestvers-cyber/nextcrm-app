@@ -1,8 +1,8 @@
 import { MailtrapClient } from "mailtrap";
-import { prismadb } from "./prisma";
+import { crmDb } from "./supabase/db";
 
 export default async function mailtrapHelper() {
-  const mailtrapKey = await prismadb.systemServices.findFirst({
+  const mailtrapKey = await crmDb.systemServices.findFirst({
     where: {
       name: "mailtrap_smtp",
     },

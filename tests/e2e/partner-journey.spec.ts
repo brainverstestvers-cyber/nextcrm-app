@@ -1,6 +1,6 @@
 import { test, expect, Page, APIRequestContext } from "@playwright/test";
 import { randomUUID } from "crypto";
-import { prismaBase as db } from "../../lib/prisma-base";
+import { storeBase as db } from "../../lib/supabase/base";
 
 /**
  * The whole partner journey (partner-role spec, ticket 4). Fixture: partner A

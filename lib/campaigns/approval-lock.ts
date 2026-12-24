@@ -1,5 +1,5 @@
-import type { Prisma } from "@prisma/client";
-import { prismadb } from "@/lib/prisma";
+import type { SQL } from "@/lib/supabase/models";
+import { crmDb } from "@/lib/supabase/db";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
 import type { AuthzUser } from "@/lib/authz/session";
 import { WAITING_SENDS } from "@/lib/campaigns/mark-campaign-sent";
@@ -33,7 +33,7 @@ export class CampaignLockedError extends Error {
 // "sent" only means that the first email is out. A follow-up is still to come when it was
 // dispatched and has not run (follow-up-dates.ts), or has sends that wait. A campaign whose
 // emails were all withheld is locked like a sent one, since that is what a user sees.
-const FOLLOW_UPS_TO_SEND: Prisma.crm_campaignsWhereInput = {
+const FOLLOW_UPS_TO_SEND: SQL.Filter = {
   AND: [
     campaignStatusWhere(false, "sent"),
     {
@@ -45,9 +45,9 @@ const FOLLOW_UPS_TO_SEND: Prisma.crm_campaignsWhereInput = {
   ],
 };
 
-async function assertNoLockedCampaign(user: AuthzUser, where: Prisma.crm_campaignsWhereInput) {
+async function assertNoLockedCampaign(user: AuthzUser, where: SQL.Filter) {
   if (isManagerOrAdmin(user)) return;
-  const locked = await prismadb.crm_campaigns.count({
+  const locked = await crmDb.crm_campaigns.count({
     where: {
       deletedAt: null,
       AND: [where, { OR: [{ status: { in: [...LOCKED_CAMPAIGN_STATUSES] } }, FOLLOW_UPS_TO_SEND] }],
@@ -66,7 +66,7 @@ export const assertTargetListEditable = (user: AuthzUser, targetListId: string) 
   assertNoLockedCampaign(user, { target_lists: { some: { target_list_id: targetListId } } });
 
 // Also by its sends: a target taken off the list still gets its queued emails and follow-ups.
-const usesTarget = (targetId: string): Prisma.crm_campaignsWhereInput => ({
+const usesTarget = (targetId: string): SQL.Filter => ({
   OR: [
     { target_lists: { some: { target_list: { targets: { some: { target_id: targetId } } } } } },
     { sends: { some: { target_id: targetId } } },
@@ -81,7 +81,7 @@ export const assertTargetRestorable = (user: AuthzUser, targetId: string) =>
 // Fields resent with their stored value are not a change.
 export async function assertTargetEditable(user: AuthzUser, targetId: string, changes: Record<string, unknown>) {
   if (isManagerOrAdmin(user)) return;
-  const current = await prismadb.crm_Targets.findUnique({
+  const current = await crmDb.crm_Targets.findUnique({
     where: { id: targetId },
     select: { email: true, first_name: true, last_name: true, company: true, position: true },
   });

@@ -1,8 +1,8 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const getIndustries = async () => {
-  const data = await prismadb.crm_Industry_Type.findMany({});
+  const data = await crmDb.crm_Industry_Type.findMany({});
   return data;
 };

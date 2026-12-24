@@ -3,8 +3,8 @@ jest.mock("@/inngest/lib/embedding-utils", () => ({
   generateEmbedding: jest.fn().mockRejectedValue(new Error("no embedding")),
   toVectorLiteral: jest.fn(),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: {
       findUnique: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
@@ -21,12 +21,12 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { unifiedSearch } from "../unified-search";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const userFind = prismadb.users.findMany as jest.Mock;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const userFind = crmDb.users.findMany as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
 

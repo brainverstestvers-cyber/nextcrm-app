@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue({ id: "x" }) },
     session: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
     apiToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
@@ -11,13 +11,13 @@ jest.mock("@/lib/sendmail", () => ({ __esModule: true, default: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
 import sendEmail from "@/lib/sendmail";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { activateUser } from "../activate-user";
 import { deactivateUser } from "../deactivate-user";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const upd = prismadb.users.update as jest.MockedFunction<typeof prismadb.users.update>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const upd = crmDb.users.update as jest.MockedFunction<typeof crmDb.users.update>;
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -61,8 +61,8 @@ describe("deactivateUser ends access", () => {
     expect(upd).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "target" }, data: { userStatus: "INACTIVE" } })
     );
-    expect(prismadb.session.deleteMany).toHaveBeenCalledWith({ where: { userId: "target" } });
-    expect(prismadb.apiToken.updateMany).toHaveBeenCalledWith({
+    expect(crmDb.session.deleteMany).toHaveBeenCalledWith({ where: { userId: "target" } });
+    expect(crmDb.apiToken.updateMany).toHaveBeenCalledWith({
       where: { userId: "target", revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
@@ -74,8 +74,8 @@ describe("deactivateUser ends access", () => {
 
     await deactivateUser("target");
 
-    expect(prismadb.session.deleteMany).not.toHaveBeenCalled();
-    expect(prismadb.apiToken.updateMany).not.toHaveBeenCalled();
+    expect(crmDb.session.deleteMany).not.toHaveBeenCalled();
+    expect(crmDb.apiToken.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -88,7 +88,7 @@ describe("deactivateUser self-protection", () => {
 
     expect(res).toEqual({ error: "Cannot deactivate yourself" });
     expect(upd).not.toHaveBeenCalled();
-    expect(prismadb.session.deleteMany).not.toHaveBeenCalled();
+    expect(crmDb.session.deleteMany).not.toHaveBeenCalled();
   });
 });
 

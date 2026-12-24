@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { Decimal } from "decimal.js";
 import { computeInvoiceTotals, computeLineTotal } from "@/lib/invoices/totals";
@@ -18,7 +18,7 @@ export async function updateInvoice(invoiceId: string, raw: unknown) {
   const user = await getUser();
   const input = updateInvoiceSchema.parse(raw);
 
-  const existing = await prismadb.invoices.findUniqueOrThrow({
+  const existing = await crmDb.invoices.findUniqueOrThrow({
     where: { id: invoiceId },
     select: { status: true, createdBy: true, paidTotal: true },
   });
@@ -47,7 +47,7 @@ export async function updateInvoice(invoiceId: string, raw: unknown) {
 
   // If lineItems provided, recompute totals
   if (input.lineItems) {
-    const taxRates = await prismadb.invoice_TaxRates.findMany({
+    const taxRates = await crmDb.invoice_TaxRates.findMany({
       where: {
         id: {
           in: input.lineItems
@@ -70,7 +70,7 @@ export async function updateInvoice(invoiceId: string, raw: unknown) {
     }));
     const totals = computeInvoiceTotals(lineInputs);
 
-    return prismadb.$transaction(async (tx) => {
+    return crmDb.$transaction(async (tx) => {
       // Delete existing line items
       await tx.invoice_LineItems.deleteMany({ where: { invoiceId } });
 
@@ -114,7 +114,7 @@ export async function updateInvoice(invoiceId: string, raw: unknown) {
   }
 
   // No line items change — simple field update
-  const updated = await prismadb.invoices.update({
+  const updated = await crmDb.invoices.update({
     where: { id: invoiceId, status: "DRAFT" },
     data: {
       ...buildUpdateData(input),

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
 import type { AuthzUser } from "@/lib/authz/session";
 
@@ -25,7 +25,7 @@ export function scheduleIntervalMs(cron: string): number | null {
  */
 export async function disallowedRecipients(sender: AuthzUser, recipients: string[]): Promise<string[]> {
   if (isManagerOrAdmin(sender)) return [];
-  const users = await prismadb.users.findMany({
+  const users = await crmDb.users.findMany({
     where: { email: { in: recipients, mode: "insensitive" }, userStatus: "ACTIVE" },
     select: { email: true },
   });

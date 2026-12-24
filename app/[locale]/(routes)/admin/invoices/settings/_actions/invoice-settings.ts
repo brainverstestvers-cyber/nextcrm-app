@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { zodErrorMap } from "@/i18n/zod-error-map";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireRole,
   AuthenticationError,
@@ -97,13 +97,13 @@ export async function saveInvoiceSettings(
   const data = parsed.data;
 
   try {
-    const existing = await prismadb.invoice_Settings.findFirst();
+    const existing = await crmDb.invoice_Settings.findFirst();
     const settings = existing
-      ? await prismadb.invoice_Settings.update({
+      ? await crmDb.invoice_Settings.update({
           where: { id: existing.id },
           data,
         })
-      : await prismadb.invoice_Settings.create({ data });
+      : await crmDb.invoice_Settings.create({ data });
 
     revalidatePath("/admin/invoices/settings");
     return { ok: true, data: settings };

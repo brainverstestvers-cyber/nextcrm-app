@@ -1,5 +1,5 @@
 const db: Record<string, any> = { crm_PriceLists: { findMany: jest.fn() } };
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 jest.mock("@/lib/authz", () => ({ requireAuthenticated: jest.fn().mockResolvedValue({ id: "u", role: "user" }) }));
 import { getPriceLists } from "@/actions/crm/price-lists/queries";
 

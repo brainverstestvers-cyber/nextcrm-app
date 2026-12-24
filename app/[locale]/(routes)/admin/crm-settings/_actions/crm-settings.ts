@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { prismadb as prisma } from "@/lib/prisma";
+import { crmDb as crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { requireRole, AuthenticationError, AuthorizationError } from "@/lib/authz";
 import { automationOfStage } from "@/lib/crm/stage-kind";
@@ -53,7 +53,7 @@ export async function getConfigValues(configType: CrmConfigType): Promise<Config
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
   const { model, countRelation } = configMap[configType];
-  const rows = await (prisma as any)[model].findMany({
+  const rows = await (crmDb as any)[model].findMany({
     include: { _count: { select: { [countRelation]: true } } },
     orderBy: { name: "asc" },
   });
@@ -78,7 +78,7 @@ export async function createConfigValue(
   if (configType === "salesStage" && stageKind !== undefined) {
     data.stage_kind = stageKindSchema.parse(stageKind) ?? null;
   }
-  await (prisma as any)[model].create({ data });
+  await (crmDb as any)[model].create({ data });
   revalidatePath("/", "layout");
 }
 
@@ -96,7 +96,7 @@ export async function updateConfigValue(
   if (configType === "salesStage" && stageKind !== undefined) {
     data.stage_kind = stageKindSchema.parse(stageKind) ?? null;
   }
-  await (prisma as any)[model].update({ where: { id }, data });
+  await (crmDb as any)[model].update({ where: { id }, data });
   revalidatePath("/", "layout");
 }
 
@@ -115,7 +115,7 @@ export async function deleteConfigValue(
   const { model, records, field } = configMap[configType];
 
   // Serializable: a record that gets the value meanwhile, or another delete, makes this one fail
-  const result = await prisma.$transaction(async (client) => {
+  const result = await crmDb.$transaction(async (client) => {
     const tx = client as any;
     if ((await tx[model].count()) <= 1) return { error: "lastValue" as const };
 

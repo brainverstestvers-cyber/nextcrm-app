@@ -6,7 +6,7 @@ const db = {
   crm_Accounts: { findFirst: jest.fn() },
   crm_SystemSettings: { findUnique: jest.fn() },
 };
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 
 import { getPrice, rateLookup, resolvePriceListId } from "@/lib/pricing/get-price";
 import { MissingRateError, ProductNotFound } from "@/lib/pricing/errors";

@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { encrypt } from "@/lib/email-crypto";
 import {
   isAllowedImapPort,
@@ -19,7 +19,7 @@ async function requireSession() {
 
 export async function getEmailAccounts() {
   const userId = await requireSession();
-  return prismadb.emailAccount.findMany({
+  return crmDb.emailAccount.findMany({
     where: { userId },
     select: {
       id: true,
@@ -80,7 +80,7 @@ export async function createEmailAccount(input: CreateInput) {
   }
 
   const passwordEncrypted = encrypt(input.password);
-  return prismadb.emailAccount.create({
+  return crmDb.emailAccount.create({
     data: {
       userId,
       label: input.label,
@@ -101,16 +101,16 @@ export async function createEmailAccount(input: CreateInput) {
 
 export async function deleteEmailAccount(id: string) {
   const userId = await requireSession();
-  const account = await prismadb.emailAccount.findFirst({ where: { id, userId } });
+  const account = await crmDb.emailAccount.findFirst({ where: { id, userId } });
   if (!account) throw new Error("Not found");
-  await prismadb.emailAccount.delete({ where: { id } });
+  await crmDb.emailAccount.delete({ where: { id } });
 }
 
 export async function setEmailAccountActive(id: string, isActive: boolean) {
   const userId = await requireSession();
-  const account = await prismadb.emailAccount.findFirst({ where: { id, userId } });
+  const account = await crmDb.emailAccount.findFirst({ where: { id, userId } });
   if (!account) throw new Error("Not found");
-  return prismadb.emailAccount.update({ where: { id }, data: { isActive } });
+  return crmDb.emailAccount.update({ where: { id }, data: { isActive } });
 }
 
 type TestInput = {

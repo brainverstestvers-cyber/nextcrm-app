@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import type { AuthzUser } from "@/lib/authz";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
@@ -37,7 +37,7 @@ function assertCanSendCampaign(user: AuthzUser): void {
 // admins see all. Out-of-scope access returns NOT_FOUND (no existence leak),
 // consistent with the owner-scoped CRM tools.
 async function assertCampaignInScope(user: AuthzUser, campaignId: string): Promise<void> {
-  const row = await prismadb.crm_campaigns.findFirst({
+  const row = await crmDb.crm_campaigns.findFirst({
     where: { id: campaignId, ...campaignReadScopeWhere(user) },
     select: { id: true },
   });
@@ -47,7 +47,7 @@ async function assertCampaignInScope(user: AuthzUser, campaignId: string): Promi
 // Every send starts from step 0 (schedule-send, send-now, follow-ups, resume),
 // so only a draft may lose it.
 async function assertStep0Removable(campaignId: string): Promise<void> {
-  const campaign = await prismadb.crm_campaigns.findUnique({ where: { id: campaignId }, select: { status: true } });
+  const campaign = await crmDb.crm_campaigns.findUnique({ where: { id: campaignId }, select: { status: true } });
   if (campaign?.status !== "draft") conflict("Step 0 can only be deleted or moved while the campaign is a draft");
 }
 
@@ -73,13 +73,13 @@ export const campaignTools = [
         ...(args.status && campaignStatusWhere(isManagerOrAdmin(user), args.status)),
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_campaigns.findMany({
+        crmDb.crm_campaigns.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
           include: { _count: { select: { steps: true, sends: true } } },
         }),
-        prismadb.crm_campaigns.count({ where }),
+        crmDb.crm_campaigns.count({ where }),
       ]);
       return listResponse(await campaignsSeenBy(user, data), total, args.offset);
     },
@@ -89,7 +89,7 @@ export const campaignTools = [
     description: "Get a campaign by ID with its steps, target lists and number of recipients",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, deletedAt: null, ...campaignReadScopeWhere(user) },
         include: {
           steps: { orderBy: { order: "asc" }, include: { template: true } },
@@ -117,7 +117,7 @@ export const campaignTools = [
       user: AuthzUser
     ) {
       await assertTemplateInScope(user, args.template_id);
-      const campaign = await prismadb.crm_campaigns.create({
+      const campaign = await crmDb.crm_campaigns.create({
         data: {
           v: 0,
           name: args.name,
@@ -144,7 +144,7 @@ export const campaignTools = [
       template_id: z.string().uuid().optional(),
     }),
     async handler(args: Record<string, any>, _userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaigns.findFirst({
+      const existing = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!existing) notFound("Campaign");
@@ -152,7 +152,7 @@ export const campaignTools = [
       await assertCampaignUnlocked(() => assertCampaignEditable(user, args.id));
       await assertTemplateInScope(user, args.template_id);
       const { id, ...updateData } = args;
-      const campaign = await prismadb.crm_campaigns.update({ where: { id }, data: updateData });
+      const campaign = await crmDb.crm_campaigns.update({ where: { id }, data: updateData });
       return itemResponse((await campaignsSeenBy(user, [campaign]))[0]);
     },
   },
@@ -161,12 +161,12 @@ export const campaignTools = [
     description: "Soft-delete a campaign (sets deletedAt timestamp)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaigns.findFirst({
+      const existing = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!existing) notFound("Campaign");
       if (existing.status === "sending") conflict("Cannot delete a campaign that is currently sending");
-      await prismadb.crm_campaigns.update({
+      await crmDb.crm_campaigns.update({
         where: { id: args.id },
         data: softDeleteData(userId),
       });
@@ -182,7 +182,7 @@ export const campaignTools = [
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
       assertCanSendCampaign(user);
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
@@ -192,7 +192,7 @@ export const campaignTools = [
       if (!(await campaignHasFirstStep(args.id))) conflict(NO_FIRST_STEP_MESSAGE);
       const now = new Date();
       // Conditional write: of two simultaneous calls only one moves the campaign and emits.
-      const { count } = await prismadb.crm_campaigns.updateMany({
+      const { count } = await crmDb.crm_campaigns.updateMany({
         where: { id: args.id, status: { in: ["draft", "scheduled"] } },
         data: { status: "sending", scheduled_at: now },
       });
@@ -206,7 +206,7 @@ export const campaignTools = [
     description: "Pause an active/sending campaign",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
@@ -214,7 +214,7 @@ export const campaignTools = [
         const [{ status }] = await campaignsSeenBy(user, [campaign]);
         conflict(`Cannot pause campaign in status: ${status}`);
       }
-      await prismadb.crm_campaigns.update({ where: { id: args.id }, data: { status: "paused" } });
+      await crmDb.crm_campaigns.update({ where: { id: args.id }, data: { status: "paused" } });
       await inngest.send({ name: "campaigns/paused", data: { campaignId: args.id } });
       return itemResponse({ id: args.id, status: "paused" });
     },
@@ -225,7 +225,7 @@ export const campaignTools = [
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
       assertCanSendCampaign(user);
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
@@ -236,15 +236,15 @@ export const campaignTools = [
       // the fan-out, unless its request was already made (sent_at): that one may have
       // been mailed, so it is not sent again. If the run is alive after all, its own
       // write still decides.
-      await prismadb.crm_campaign_sends.updateMany({
+      await crmDb.crm_campaign_sends.updateMany({
         where: { campaign_id: args.id, status: "sending", sent_at: { not: null } },
         data: { status: "unknown" },
       });
-      await prismadb.crm_campaign_sends.updateMany({
+      await crmDb.crm_campaign_sends.updateMany({
         where: { campaign_id: args.id, status: "sending" },
         data: { status: "queued" },
       });
-      await prismadb.crm_campaigns.update({ where: { id: args.id }, data: { status: "sending" } });
+      await crmDb.crm_campaigns.update({ where: { id: args.id }, data: { status: "sending" } });
       await inngest.send({ name: "campaigns/send-now", data: { campaignId: args.id } });
       return itemResponse({ id: args.id, status: "sending" });
     },
@@ -258,12 +258,12 @@ export const campaignTools = [
     async handler(args: { limit: number; offset: number }, _userId: string, user: AuthzUser) {
       const where = { ...campaignTemplateReadScopeWhere(user) };
       const [data, total] = await Promise.all([
-        prismadb.crm_campaign_templates.findMany({
+        crmDb.crm_campaign_templates.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_campaign_templates.count({ where }),
+        crmDb.crm_campaign_templates.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -273,7 +273,7 @@ export const campaignTools = [
     description: "Get a campaign template by ID",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const template = await prismadb.crm_campaign_templates.findFirst({
+      const template = await crmDb.crm_campaign_templates.findFirst({
         where: { id: args.id, ...campaignTemplateReadScopeWhere(user) },
       });
       if (!template) notFound("Template");
@@ -294,7 +294,7 @@ export const campaignTools = [
       args: { name: string; description?: string; subject_default?: string; content_html: string; content_json: any },
       userId: string
     ) {
-      const template = await prismadb.crm_campaign_templates.create({
+      const template = await crmDb.crm_campaign_templates.create({
         data: {
           name: args.name,
           description: args.description,
@@ -319,13 +319,13 @@ export const campaignTools = [
       content_json: z.any().optional(),
     }),
     async handler(args: Record<string, any>, _userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaign_templates.findFirst({
+      const existing = await crmDb.crm_campaign_templates.findFirst({
         where: { id: args.id, ...campaignTemplateReadScopeWhere(user) },
       });
       if (!existing) notFound("Template");
       await assertCampaignUnlocked(() => assertTemplateEditable(user, args.id));
       const { id, ...updateData } = args;
-      const template = await prismadb.crm_campaign_templates.update({ where: { id }, data: updateData });
+      const template = await crmDb.crm_campaign_templates.update({ where: { id }, data: updateData });
       return itemResponse(template);
     },
   },
@@ -334,11 +334,11 @@ export const campaignTools = [
     description: "Soft-delete a campaign template (sets deletedAt timestamp)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaign_templates.findFirst({
+      const existing = await crmDb.crm_campaign_templates.findFirst({
         where: { id: args.id, ...campaignTemplateReadScopeWhere(user) },
       });
       if (!existing) notFound("Template");
-      await prismadb.crm_campaign_templates.update({
+      await crmDb.crm_campaign_templates.update({
         where: { id: args.id },
         data: softDeleteData(userId),
       });
@@ -363,13 +363,13 @@ export const campaignTools = [
       _userId: string,
       user: AuthzUser
     ) {
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.campaign_id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
       await assertCampaignUnlocked(() => assertCampaignEditable(user, args.campaign_id));
       await assertTemplateInScope(user, args.template_id);
-      const step = await prismadb.crm_campaign_steps.create({ data: args });
+      const step = await crmDb.crm_campaign_steps.create({ data: args });
       return itemResponse(step);
     },
   },
@@ -385,14 +385,14 @@ export const campaignTools = [
       send_to: z.enum(["all", "non_openers"]).optional(),
     }),
     async handler(args: Record<string, any>, _userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaign_steps.findUnique({ where: { id: args.id } });
+      const existing = await crmDb.crm_campaign_steps.findUnique({ where: { id: args.id } });
       if (!existing) notFound("CampaignStep");
       await assertCampaignInScope(user, existing.campaign_id);
       await assertCampaignUnlocked(() => assertCampaignEditable(user, existing.campaign_id));
       if (existing.order === 0 && args.order !== undefined) await assertStep0Removable(existing.campaign_id);
       await assertTemplateInScope(user, args.template_id);
       const { id, ...updateData } = args;
-      const step = await prismadb.crm_campaign_steps.update({ where: { id }, data: updateData });
+      const step = await crmDb.crm_campaign_steps.update({ where: { id }, data: updateData });
       return itemResponse(step);
     },
   },
@@ -401,12 +401,12 @@ export const campaignTools = [
     description: "Delete a campaign step by ID (hard delete — step has no status field)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const existing = await prismadb.crm_campaign_steps.findUnique({ where: { id: args.id } });
+      const existing = await crmDb.crm_campaign_steps.findUnique({ where: { id: args.id } });
       if (!existing) notFound("CampaignStep");
       await assertCampaignInScope(user, existing.campaign_id);
       await assertCampaignUnlocked(() => assertCampaignEditable(user, existing.campaign_id));
       if (existing.order === 0) await assertStep0Removable(existing.campaign_id);
-      await prismadb.crm_campaign_steps.delete({ where: { id: args.id } });
+      await crmDb.crm_campaign_steps.delete({ where: { id: args.id } });
       return itemResponse({ id: args.id, deleted: true });
     },
   },
@@ -420,14 +420,14 @@ export const campaignTools = [
       target_list_id: z.string().uuid(),
     }),
     async handler(args: { campaign_id: string; target_list_id: string }, _userId: string, user: AuthzUser) {
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.campaign_id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
       await assertCampaignUnlocked(() => assertCampaignEditable(user, args.campaign_id));
       // Same rule as the createCampaign action: only target lists the caller can read.
       await assertScopeOrNotFound(() => assertCanReadTargetList(user, args.target_list_id), "TargetList");
-      await prismadb.campaignToTargetLists.create({
+      await crmDb.campaignToTargetLists.create({
         data: { campaign_id: args.campaign_id, target_list_id: args.target_list_id },
       });
       return itemResponse({ campaign_id: args.campaign_id, target_list_id: args.target_list_id });
@@ -443,7 +443,7 @@ export const campaignTools = [
     async handler(args: { campaign_id: string; target_list_id: string }, _userId: string, user: AuthzUser) {
       await assertCampaignInScope(user, args.campaign_id);
       await assertCampaignUnlocked(() => assertCampaignEditable(user, args.campaign_id));
-      await prismadb.campaignToTargetLists.delete({
+      await crmDb.campaignToTargetLists.delete({
         where: {
           campaign_id_target_list_id: {
             campaign_id: args.campaign_id,
@@ -461,11 +461,11 @@ export const campaignTools = [
     description: "Get send/open/click/unsubscribe stats for a campaign",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const campaign = await prismadb.crm_campaigns.findFirst({
+      const campaign = await crmDb.crm_campaigns.findFirst({
         where: { id: args.id, deletedAt: null, ...campaignReadScopeWhere(user) },
       });
       if (!campaign) notFound("Campaign");
-      const sends = await sendsSeenBy(user, args.id, await prismadb.crm_campaign_sends.findMany({
+      const sends = await sendsSeenBy(user, args.id, await crmDb.crm_campaign_sends.findMany({
         where: { campaign_id: args.id },
         select: { id: true, status: true, opened_at: true, clicked_at: true, unsubscribed_at: true },
       }));

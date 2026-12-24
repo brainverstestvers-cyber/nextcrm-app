@@ -1,6 +1,6 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
-type TxClient = Parameters<Parameters<typeof prismadb.$transaction>[0]>[0];
+type TxClient = typeof crmDb;
 
 /**
  * One transaction several CRM service writes share. The services write their rows through `db`
@@ -8,12 +8,12 @@ type TxClient = Parameters<Parameters<typeof prismadb.$transaction>[0]>[0];
  */
 export type CrmTx = { db: TxClient; after: (() => Promise<void>)[] };
 
-/** A client that can read accounts: `prismadb`, or a transaction's client that also sees its uncommitted rows. */
-export type AccountsReader = Pick<typeof prismadb, "crm_Accounts">;
+/** A client that can read accounts: `crmDb`, or a transaction's client that also sees its uncommitted rows. */
+export type AccountsReader = Pick<typeof crmDb, "crm_Accounts">;
 
-/** The client a service writes through: the transaction's, or `prismadb` outside one. */
+/** The client a service writes through: the transaction's, or `crmDb` outside one. */
 export function dbOf(tx: CrmTx | undefined) {
-  return tx?.db ?? prismadb;
+  return tx?.db ?? crmDb;
 }
 
 /**
@@ -22,7 +22,7 @@ export function dbOf(tx: CrmTx | undefined) {
  */
 export async function crmTransaction<T>(fn: (tx: CrmTx) => Promise<T>): Promise<T> {
   const after: CrmTx["after"] = [];
-  const result = await prismadb.$transaction((db) => fn({ db, after }));
+  const result = await crmDb.$transaction((db) => fn({ db, after }));
   for (const run of after) {
     try {
       await run();

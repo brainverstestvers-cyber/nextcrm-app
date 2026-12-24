@@ -6,14 +6,14 @@ jest.mock("@/lib/authz", () => ({
   assertCanReadBoard: jest.fn(),
   AuthorizationError: jest.requireActual("@/lib/authz/errors").AuthorizationError,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     boardWatchers: { create: jest.fn(), delete: jest.fn() },
   },
 }));
 
 import { assertCanReadBoard, AuthorizationError } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { projectTools } from "@/lib/mcp/tools/projects";
 
 const USER = { id: "u1", role: "user" } as const;
@@ -30,19 +30,19 @@ describe("projects_watch_board", () => {
     readBoard.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_watch_board", { board_id: "b-victim", watch: true })).rejects.toThrow("NOT_FOUND");
     expect(readBoard).toHaveBeenCalledWith(USER, "b-victim");
-    expect(prismadb.boardWatchers.create).not.toHaveBeenCalled();
+    expect(crmDb.boardWatchers.create).not.toHaveBeenCalled();
   });
 
   it("watches a readable board", async () => {
     readBoard.mockResolvedValue(undefined);
-    (prismadb.boardWatchers.create as jest.Mock).mockResolvedValue({});
+    (crmDb.boardWatchers.create as jest.Mock).mockResolvedValue({});
     await call("projects_watch_board", { board_id: "b-1", watch: true });
-    expect(prismadb.boardWatchers.create).toHaveBeenCalled();
+    expect(crmDb.boardWatchers.create).toHaveBeenCalled();
   });
 
   it("unwatch also requires read and is denied for an unreadable board", async () => {
     readBoard.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_watch_board", { board_id: "b-victim", watch: false })).rejects.toThrow("NOT_FOUND");
-    expect(prismadb.boardWatchers.delete).not.toHaveBeenCalled();
+    expect(crmDb.boardWatchers.delete).not.toHaveBeenCalled();
   });
 });

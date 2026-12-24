@@ -9,7 +9,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Puzzle } from "lucide-react";
+import { Puzzle, Orbit } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
@@ -96,6 +96,7 @@ export function AppSidebar({
   const isExpanded = state === "expanded";
 
   const navItems = [
+    { title: dict.astrotalk, url: "/astrotalk", icon: Orbit },
     getDashboardMenuItem({ title: dict.dashboard }),
     getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
     getCampaignsMenuItem({
@@ -153,7 +154,7 @@ export function AppSidebar({
               isExpanded && "rotate-[360deg]",
             )}
           >
-            N
+            <Orbit aria-hidden size={18} />
           </div>
 
           {/* App Name - visible when expanded, hidden when collapsed */}

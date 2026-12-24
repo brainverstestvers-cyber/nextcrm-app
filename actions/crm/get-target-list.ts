@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTargetList,
@@ -27,7 +27,7 @@ export const getTargetList = async (id: string) => {
     throw e;
   }
 
-  const targetList = await prismadb.crm_TargetLists.findUnique({
+  const targetList = await crmDb.crm_TargetLists.findUnique({
     where: { id },
     include: {
       crate_by_user: { select: { name: true } },

@@ -23,7 +23,7 @@ import { createHmac, randomBytes, randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 import { getCampaign } from "@/actions/campaigns/get-campaign";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GET as unsubscribe } from "@/app/api/campaigns/unsubscribe/route";
 import { POST as resendWebhook } from "@/app/api/campaigns/webhooks/resend/route";
 import { campaignProcessFollowUp } from "@/inngest/functions/campaigns/process-follow-up";
@@ -70,9 +70,9 @@ async function seedCampaign(targetIds: string[], status = "sending") {
   const listId = randomUUID();
   campaignIds.push(campaignId);
   listIds.push(listId);
-  await prismadb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `sa-${tag}`, status } });
-  await prismadb.crm_campaign_steps.create({ data: { campaign_id: campaignId, order: 0, template_id: templateId, subject: "Hi" } });
-  await prismadb.crm_TargetLists.create({
+  await crmDb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `sa-${tag}`, status } });
+  await crmDb.crm_campaign_steps.create({ data: { campaign_id: campaignId, order: 0, template_id: templateId, subject: "Hi" } });
+  await crmDb.crm_TargetLists.create({
     data: {
       id: listId,
       name: `sa-${tag}`,
@@ -92,10 +92,10 @@ async function mailed(targetIds: string[], job: unknown = campaignSendNow) {
 }
 
 const insertTarget = (email: string) =>
-  prismadb.crm_Targets.create({ data: { last_name: "Doe", email, created_by: user.id } });
+  crmDb.crm_Targets.create({ data: { last_name: "Doe", email, created_by: user.id } });
 
 async function clickUnsubscribe(where: { campaign_id: string; target_id: string }) {
-  const send = await prismadb.crm_campaign_sends.findFirstOrThrow({ where });
+  const send = await crmDb.crm_campaign_sends.findFirstOrThrow({ where });
   const res = await unsubscribe(new NextRequest(`http://localhost/api/campaigns/unsubscribe?token=${send.unsubscribe_token}`));
   expect(res.status).toBe(200);
 }
@@ -110,10 +110,10 @@ async function unsubscribedTarget(email: string) {
 }
 
 beforeAll(async () => {
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: user.id, email: `rep@${domain}`, name: `rep-${tag}`, role: "user", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_campaign_templates.create({
+  await crmDb.crm_campaign_templates.create({
     data: { id: templateId, name: `sa-${tag}`, content_html: "<p>Hi</p>", content_json: {} },
   });
 });
@@ -124,16 +124,16 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
-  await prismadb.crm_CalendarEvents.deleteMany({ where: { externalId: { startsWith: `sa-${tag}` } } });
-  await prismadb.crm_Activities.deleteMany({ where: { title: `sa-${tag}` } });
-  await prismadb.crm_AuditLog.deleteMany({ where: { userId: user.id } });
-  await prismadb.crm_Targets.deleteMany({ where: { email: { contains: domain, mode: "insensitive" } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
-  await prismadb.users.delete({ where: { id: user.id } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
+  await crmDb.crm_CalendarEvents.deleteMany({ where: { externalId: { startsWith: `sa-${tag}` } } });
+  await crmDb.crm_Activities.deleteMany({ where: { title: `sa-${tag}` } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { userId: user.id } });
+  await crmDb.crm_Targets.deleteMany({ where: { email: { contains: domain, mode: "insensitive" } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
+  await crmDb.users.delete({ where: { id: user.id } });
+  await crmDb.$disconnect();
 });
 
 describe("a campaign email reported as spam", () => {
@@ -154,8 +154,8 @@ describe("a campaign email reported as spam", () => {
     return (await resendWebhook(new NextRequest("http://localhost/api/campaigns/webhooks/resend", { method: "POST", headers, body }))).status;
   }
   const state = async (campaign_id: string) => ({
-    send: await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id } }),
-    targets: await prismadb.crm_Targets.findMany({
+    send: await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id } }),
+    targets: await crmDb.crm_Targets.findMany({
       where: { email: { contains: domain } }, select: { id: true, do_not_email: true, do_not_email_at: true }, orderBy: { id: "asc" },
     }),
   });
@@ -164,13 +164,13 @@ describe("a campaign email reported as spam", () => {
     const [complained, clicked, other] = [await insertTarget(address()), await insertTarget(address()), await insertTarget(address())];
     const twin = await insertTarget(complained.email!.toUpperCase());
     const { campaignId } = await mailed([complained.id, clicked.id, other.id]);
-    const send = await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId, target_id: complained.id } });
+    const send = await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId, target_id: complained.id } });
 
     expect(await complain(send.resend_message_id!)).toBe(200);
     await clickUnsubscribe({ campaign_id: campaignId, target_id: clicked.id });
 
     const marks = async (target_id: string) => {
-      const { status, error_message, unsubscribed_at, target } = await prismadb.crm_campaign_sends.findFirstOrThrow({
+      const { status, error_message, unsubscribed_at, target } = await crmDb.crm_campaign_sends.findFirstOrThrow({
         where: { campaign_id: campaignId, target_id }, include: { target: true },
       });
       return { status, error_message, unsubscribed: !!unsubscribed_at, flag: target.do_not_email, at: !!target.do_not_email_at };
@@ -178,9 +178,9 @@ describe("a campaign email reported as spam", () => {
     expect(await marks(complained.id)).toEqual({ status: "sent", error_message: null, unsubscribed: true, flag: true, at: true });
     expect(await marks(clicked.id)).toEqual(await marks(complained.id));
     expect(await marks(other.id)).toMatchObject({ unsubscribed: false, flag: false });
-    expect((await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: twin.id } })).do_not_email).toBe(true);
+    expect((await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: twin.id } })).do_not_email).toBe(true);
 
-    const followUp = await prismadb.crm_campaign_steps.create({
+    const followUp = await crmDb.crm_campaign_steps.create({
       data: { campaign_id: campaignId, order: 1, template_id: templateId, subject: "Again" },
     });
     mockResendSend.mockClear();
@@ -233,7 +233,7 @@ describe("an unsubscribed address on another target record gets no campaign emai
         startAt: new Date("2026-12-20T10:00:00Z"), counterpartyEmails: [email], status: "scheduled",
       });
       expect(booked.action).toBe("created");
-      return (await prismadb.crm_Targets.findFirstOrThrow({ where: { email, deletedAt: null } })).id;
+      return (await crmDb.crm_Targets.findFirstOrThrow({ where: { email, deletedAt: null } })).id;
     }],
     ["written straight to the table", async (email) => (await insertTarget(email)).id],
     ["in another case", async (email) => (await insertTarget(email.toUpperCase())).id],
@@ -259,7 +259,7 @@ describe("an unsubscribed address on another target record gets no campaign emai
 
     expect(to).toEqual([control.email]);
     // The withheld send must not keep the campaign in "sending".
-    expect((await prismadb.crm_campaigns.findUniqueOrThrow({ where: { id: campaignId } })).status).toBe("sent");
+    expect((await crmDb.crm_campaigns.findUniqueOrThrow({ where: { id: campaignId } })).status).toBe("sent");
   });
 
   it("holds for a scheduled campaign", async () => {
@@ -278,7 +278,7 @@ describe("an unsubscribed address on another target record gets no campaign emai
     const followed = await mailed([twin.id]);
     const other = await mailed([first.id]);
     await clickUnsubscribe({ campaign_id: other.campaignId, target_id: first.id });
-    const followUp = await prismadb.crm_campaign_steps.create({
+    const followUp = await crmDb.crm_campaign_steps.create({
       data: { campaign_id: followed.campaignId, order: 1, template_id: templateId, subject: "Again", send_to: "all" },
     });
     mockResendSend.mockClear();
@@ -293,7 +293,7 @@ describe("an unsubscribed address on another target record gets no campaign emai
     const target = await insertTarget(email);
     const { campaignId } = await mailed([target.id]);
     jest.spyOn(console, "error").mockImplementationOnce(() => undefined);
-    jest.spyOn(prismadb.crm_Targets, "updateMany").mockRejectedValueOnce(new Error("db down"));
+    jest.spyOn(crmDb.crm_Targets, "updateMany").mockRejectedValueOnce(new Error("db down"));
     await clickUnsubscribe({ campaign_id: campaignId, target_id: target.id });
 
     expect((await mailed([target.id])).to).toEqual([]);
@@ -332,7 +332,7 @@ describe("unsubscribing flags only the targets with that address", () => {
 
     await unsubscribedTarget(`${name}${suffix}`);
 
-    const flagged = async (id: string) => (await prismadb.crm_Targets.findUniqueOrThrow({ where: { id } })).do_not_email;
+    const flagged = async (id: string) => (await crmDb.crm_Targets.findUniqueOrThrow({ where: { id } })).do_not_email;
     expect([await flagged(same.id), await flagged(neighbour.id)]).toEqual([true, false]);
   });
 });
@@ -340,9 +340,9 @@ describe("unsubscribing flags only the targets with that address", () => {
 it("the campaign page data has no unsubscribe token", async () => {
   const target = await insertTarget(address());
   const { campaignId } = await mailed([target.id]);
-  await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { created_by: user.id } });
+  await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { created_by: user.id } });
   (getSession as jest.Mock).mockResolvedValue({ user });
-  const { unsubscribe_token } = await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
+  const { unsubscribe_token } = await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
 
   const campaign = await getCampaign(campaignId);
 
@@ -363,7 +363,7 @@ describe("what stays as it was", () => {
 
   it("a flag set by hand holds for its own target only", async () => {
     const email = address();
-    const flagged = await prismadb.crm_Targets.create({ data: { last_name: "Doe", email, do_not_email: true } });
+    const flagged = await crmDb.crm_Targets.create({ data: { last_name: "Doe", email, do_not_email: true } });
     const other = await createTarget(user, { last_name: "Doe", email });
 
     expect((await mailed([flagged.id])).to).toEqual([]);
@@ -396,8 +396,8 @@ describe("what stays as it was", () => {
     const again = await createTarget(user, { last_name: "Doe", email });
     const { campaignId } = await mailed([again.id]);
 
-    const send = await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
+    const send = await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
     expect(send).toMatchObject({ status: "skipped", error_message: null, unsubscribed_at: null, sent_at: null });
-    expect((await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: again.id } })).do_not_email).toBe(false);
+    expect((await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: again.id } })).do_not_email).toBe(false);
   });
 });

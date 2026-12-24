@@ -1,0 +1,25 @@
+.desk .board section{min-width:0;background:#eeeef4;border-radius:13px;padding:12px;min-height:180px}
+.desk .board h2,.desk .work-card span{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.desk .board h2{font-size:15px;margin:3px 2px 14px}
+.desk .board h2 small{padding:1px 8px;background:#fff;border-radius:12px}
+.desk .work-card{width:100%;display:grid;gap:8px;padding:14px;background:white;border:1px solid #dfdfe8;margin:10px auto;overflow-wrap:anywhere;box-shadow:0 2px 3px #24223806}
+.desk .work-card:hover{border-color:#8276bf;background:#fffcf5}
+.desk .work-card em{font-size:10px;padding:3px 6px}
+.desk .work-card .urgent,.desk .late{color:#b12e25}
+.desk .work-card .urgent{background:#fce7e6}
+.desk .work-card .high{color:#a05503;background:#fff3cc}
+.desk .metrics article{padding:0}
+.desk .metrics button{width:100%;display:block;padding:17px}
+.desk .metrics strong{margin:4px 0 0}
+.desk aside a{display:flex;gap:8px;align-items:center}
+.desk .work-modal{margin:auto 0 auto auto;height:100dvh;width:min(570px,100vw);max-width:100%;max-height:100%;padding:26px;background:white;color:#232333;overflow:auto}
+.desk .work-modal::backdrop{background:#19182d70}
+.desk fieldset{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));border:0;min-width:0}
+.desk .wide{grid-column:1/-1}
+.desk .checks label{display:flex;gap:10px;align-items:center;margin-top:9px}
+.desk .checks input{width:16px;height:16px;accent-color:#433d73;margin:0}
+.desk .work-modal p{overflow-wrap:anywhere}
+@media(max-width:1250px){.desk .board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.desk .board,.desk fieldset{grid-template-columns:100%}.desk .board section{min-height:0}.desk .work-modal{padding:16px}.desk .metrics button{padding:12px}}
+
+.desk .hiring article{margin-bottom:18px}.desk .hiring label,.desk .hiring details{display:block;margin:14px 0}.desk .hiring summary{cursor:pointer;color:#6243a3;font-weight:650}.desk .hiring code{overflow-wrap:anywhere}.desk .hiring input[type=file]{width:230px}.desk .daily .line small{margin-top:6px}.desk .daily .brief{white-space:pre-line}.desk .daily article{margin-bottom:18px}.desk .daily .line .priority{flex:.3;color:#973a19}.desk .daily .line button{background:#f1effa}

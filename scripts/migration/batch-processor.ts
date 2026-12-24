@@ -3,7 +3,7 @@
  * Handles batch insertion with transaction safety
  */
 
-import { PrismaClient as PrismaClientPG } from '@prisma/client';
+import { CrmStore as CrmStorePG } from '@/lib/supabase/models';
 import { ErrorLogger } from './error-logger';
 import { TransformerFunction } from './transformers';
 import { UuidMapper } from './uuid-mapper';
@@ -19,7 +19,7 @@ export class BatchProcessor {
 
   /**
    * Migrate a batch of records with transaction safety
-   * @param pgClient PostgreSQL Prisma client
+   * @param pgClient PostgreSQL SQL client
    * @param tableName Target table name
    * @param mongoRecords MongoDB records to migrate
    * @param transformFn Transformation function
@@ -27,7 +27,7 @@ export class BatchProcessor {
    * @returns Number of successfully migrated records
    */
   async migrateBatch(
-    pgClient: PrismaClientPG,
+    pgClient: CrmStorePG,
     tableName: string,
     mongoRecords: any[],
     transformFn: TransformerFunction,
@@ -76,8 +76,8 @@ export class BatchProcessor {
   }
 
   /**
-   * Insert a batch of transformed records using Prisma transaction
-   * @param pgClient PostgreSQL Prisma client
+   * Insert a batch of transformed records using SQL transaction
+   * @param pgClient PostgreSQL SQL client
    * @param tableName Target table name
    * @param records Transformed records
    * @returns Number of successfully inserted records
@@ -88,13 +88,13 @@ export class BatchProcessor {
     records: any[]
   ): Promise<number> {
     try {
-      // Use Prisma transaction to ensure atomicity
+      // Use SQL transaction to ensure atomicity
       const result = await pgClient.$transaction(async (tx: any) => {
-        // Get the appropriate Prisma model delegate
-        const model = this.getPrismaModel(tx, tableName);
+        // Get the appropriate SQL model delegate
+        const model = this.getSQLModel(tx, tableName);
 
         if (!model) {
-          throw new Error(`No Prisma model found for table: ${tableName}`);
+          throw new Error(`No SQL model found for table: ${tableName}`);
         }
 
         // Use createMany for batch insert
@@ -114,13 +114,13 @@ export class BatchProcessor {
   }
 
   /**
-   * Get Prisma model delegate for a given table name
-   * @param prismaClient Prisma client or transaction
+   * Get SQL model delegate for a given table name
+   * @param crmDbClient SQL client or transaction
    * @param tableName Table name
-   * @returns Prisma model delegate
+   * @returns SQL model delegate
    */
-  private getPrismaModel(prismaClient: any, tableName: string): any {
-    // Map table names to Prisma model names
+  private getSQLModel(crmDbClient: any, tableName: string): any {
+    // Map table names to SQL model names
     const modelMap: Record<string, string> = {
       'Users': 'users',
       'crm_Accounts': 'crm_Accounts',
@@ -169,7 +169,7 @@ export class BatchProcessor {
       return null;
     }
 
-    return prismaClient[modelName];
+    return crmDbClient[modelName];
   }
 
   /**
@@ -192,13 +192,13 @@ export class BatchProcessor {
 
   /**
    * Migrate junction table records in batches
-   * @param pgClient PostgreSQL Prisma client
+   * @param pgClient PostgreSQL SQL client
    * @param tableName Junction table name
    * @param junctionRecords Junction table records
    * @returns Number of successfully inserted records
    */
   async migrateJunctionBatch(
-    pgClient: PrismaClientPG,
+    pgClient: CrmStorePG,
     tableName: string,
     junctionRecords: Array<Record<string, string>>
   ): Promise<number> {

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { isUuidString } from "@/lib/authz/ids";
 
@@ -13,7 +13,7 @@ export const getProduct = cache(async (id: string) => {
     if (e instanceof AuthenticationError) return null;
     throw e;
   }
-  const product = await prismadb.crm_Products.findUnique({
+  const product = await crmDb.crm_Products.findUnique({
     // An archived product is not shown as live: its page shows the archived view instead.
     where: { id, deletedAt: null },
     include: {

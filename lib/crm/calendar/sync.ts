@@ -1,5 +1,5 @@
 // lib/crm/calendar/sync.ts
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { mapLegacyRole } from "@/lib/authz/roles";
 import type { AuthzUser } from "@/lib/authz/session";
 import { matchCounterparty } from "./match";
@@ -17,7 +17,7 @@ function inviteeName(input: CalendarEventInput): { first: string | null; last: s
 
 async function resolveHostUserId(hostEmail: string | null | undefined): Promise<string | null> {
   if (!hostEmail) return null;
-  const user = await prismadb.users.findFirst({
+  const user = await crmDb.users.findFirst({
     where: { email: hostEmail },
     select: { id: true },
   });
@@ -26,7 +26,7 @@ async function resolveHostUserId(hostEmail: string | null | undefined): Promise<
 
 async function connectionOwner(connectionId: string | null | undefined): Promise<AuthzUser | null> {
   if (!connectionId) return null;
-  const connection = await prismadb.calendarConnection.findUnique({
+  const connection = await crmDb.calendarConnection.findUnique({
     where: { id: connectionId },
     select: { user: { select: { id: true, role: true } } },
   });
@@ -46,7 +46,7 @@ function durationInMinutes(startAt: Date, endAt: Date | null | undefined): numbe
 }
 
 export async function upsertCalendarEvent(input: CalendarEventInput): Promise<UpsertResult> {
-  const existing = await prismadb.crm_CalendarEvents.findUnique({
+  const existing = await crmDb.crm_CalendarEvents.findUnique({
     where: { source_externalId: { source: input.source, externalId: input.externalId } },
   });
   const durationMinutes = durationInMinutes(input.startAt, input.endAt);
@@ -58,7 +58,7 @@ export async function upsertCalendarEvent(input: CalendarEventInput): Promise<Up
       return { action: "skipped", reason: "other-connection" };
     }
     if (input.status === "cancelled" && existing.status !== "cancelled") {
-      await prismadb.$transaction(async (tx) => {
+      await crmDb.$transaction(async (tx) => {
         await tx.crm_CalendarEvents.update({
           where: { id: existing.id },
           data: { status: "cancelled", rawPayload: (input.rawPayload as object) ?? undefined },
@@ -74,7 +74,7 @@ export async function upsertCalendarEvent(input: CalendarEventInput): Promise<Up
       input.status === "scheduled" &&
       existing.startAt.getTime() !== input.startAt.getTime()
     ) {
-      await prismadb.$transaction(async (tx) => {
+      await crmDb.$transaction(async (tx) => {
         await tx.crm_CalendarEvents.update({
           where: { id: existing.id },
           data: {
@@ -101,7 +101,7 @@ export async function upsertCalendarEvent(input: CalendarEventInput): Promise<Up
       durationMinutes !== null &&
       existing.endAt?.getTime() !== input.endAt?.getTime()
     ) {
-      await prismadb.$transaction(async (tx) => {
+      await crmDb.$transaction(async (tx) => {
         await tx.crm_CalendarEvents.update({
           where: { id: existing.id },
           data: { endAt: input.endAt, rawPayload: (input.rawPayload as object) ?? undefined },
@@ -124,7 +124,7 @@ export async function upsertCalendarEvent(input: CalendarEventInput): Promise<Up
   // Calendar. Skip google events whose start time + attendee already exist
   // as a calendly-sourced row.
   if (input.source === "google") {
-    const sameSlot = await prismadb.crm_CalendarEvents.findMany({
+    const sameSlot = await crmDb.crm_CalendarEvents.findMany({
       where: { source: "calendly", startAt: input.startAt },
       select: { attendeeEmails: true },
     });
@@ -150,7 +150,7 @@ export async function upsertCalendarEvent(input: CalendarEventInput): Promise<Up
   }
 
   try {
-    const activityId = await prismadb.$transaction(async (tx) => {
+    const activityId = await crmDb.$transaction(async (tx) => {
       let links = matched;
       if (links.length === 0) {
         // Calendly no-match: a booking from an unknown person is a new lead ->

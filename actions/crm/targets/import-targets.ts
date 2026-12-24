@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { parseSpreadsheetFile } from "@/lib/spreadsheet/parse";
 import { requireAuthenticated } from "@/lib/authz";
 
@@ -75,7 +75,7 @@ export async function importTargets(
     // unsubscribed must never become emailable again via import.
     const emails = Array.from(new Set(valid.map((v) => v.email).filter(Boolean) as string[]));
     if (emails.length > 0) {
-      const suppressed = await prismadb.crm_Targets.findMany({
+      const suppressed = await crmDb.crm_Targets.findMany({
         where: {
           do_not_email: true,
           email: { in: emails, mode: "insensitive" },
@@ -92,7 +92,7 @@ export async function importTargets(
         }
       }
     }
-    await prismadb.crm_Targets.createMany({ data: valid, skipDuplicates: true });
+    await crmDb.crm_Targets.createMany({ data: valid, skipDuplicates: true });
   }
 
   return { imported: valid.length, skipped: errors.length, errors };

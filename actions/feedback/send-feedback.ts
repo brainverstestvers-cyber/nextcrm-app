@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { deliver } from "@/lib/deliver";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type en from "@/locales/en.json";
 
 type FeedbackError = keyof typeof en.AppShell.feedback.errors;
@@ -15,7 +15,7 @@ export async function sendFeedback(data: {
   const { feedback } = data;
   if (!feedback) return { error: "required" };
 
-  const admins = await prismadb.users.findMany({
+  const admins = await crmDb.users.findMany({
     where: { role: "admin", userStatus: "ACTIVE" },
     select: { email: true },
   });

@@ -108,7 +108,7 @@ Screenshots switch between light and dark with your GitHub theme.
 ```sh
 git clone https://github.com/pdovhomilja/nextcrm-app.git
 cd nextcrm-app
-cp .env.docker .env      # set ADMIN_EMAIL to an address you can read
+# Configure .env in the application root.
 docker compose up -d     # then open http://localhost:3000
 ```
 
@@ -139,7 +139,7 @@ The server uses the Streamable HTTP transport at `/api/mcp/mcp`; the legacy SSE 
 | Area | Tools |
 |---|---|
 | App | [Next.js](https://nextjs.org/) (App Router), React, TypeScript, [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/) |
-| Data | PostgreSQL with [pgvector](https://github.com/pgvector/pgvector), [Prisma](https://www.prisma.io/), MinIO / S3 |
+| Data | PostgreSQL with [pgvector](https://github.com/pgvector/pgvector), Supabase, MinIO / S3 |
 | Auth | [Better Auth](https://www.better-auth.com/) (email one-time codes, Google sign-in) |
 | Jobs and email | [Inngest](https://www.inngest.com/), [Resend](https://resend.com/), [React Email](https://react.email/) |
 | AI | [Vercel AI SDK](https://ai-sdk.dev/), OpenAI, Anthropic, [E2B](https://e2b.dev/), [Firecrawl](https://www.firecrawl.dev/), MCP via `mcp-handler` |

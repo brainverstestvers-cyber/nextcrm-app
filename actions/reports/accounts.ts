@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { ReportFilters, ChartDataPoint } from "./types";
 import { groupedToChartData, reportMonth } from "./types";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
@@ -10,7 +10,7 @@ export async function getNewAccounts(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const accounts = await prismadb.crm_Accounts.findMany({
+  const accounts = await crmDb.crm_Accounts.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.account },
     select: { createdAt: true },
   });
@@ -27,7 +27,7 @@ export async function getAccountsByIndustry(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const accounts = await prismadb.crm_Accounts.findMany({
+  const accounts = await crmDb.crm_Accounts.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.account },
     select: { industry_type: { select: { name: true } } },
   });
@@ -43,7 +43,7 @@ export async function getTopAccountsByRevenue(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const accounts = await prismadb.crm_Accounts.findMany({
+  const accounts = await crmDb.crm_Accounts.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, annual_revenue: { not: null }, ...scope.account },
     select: { name: true, annual_revenue: true },
     orderBy: { annual_revenue: "desc" },
@@ -56,7 +56,7 @@ export async function getAccountsBySize(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const accounts = await prismadb.crm_Accounts.findMany({
+  const accounts = await crmDb.crm_Accounts.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.account },
     select: { employees: true },
   });

@@ -2,7 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { getSessionCookie } from "better-auth/cookies";
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { refreshOperationsSession } from "@/lib/supabase/proxy";
 import { isPartnerAllowedPath } from "@/lib/partner-routes";
 
 const intlMiddleware = createMiddleware(routing);
@@ -46,6 +46,22 @@ function isCrossOriginWrite(req: NextRequest, path: string, hasSessionCookie: bo
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if (path === "/auth/callback") return NextResponse.next();
+
+  // Keep explicit legacy sessions and their sign-in flow available during migration.
+  const entry = path.match(/^\/(?:(en|cz|de|uk|nb|ar|sv)\/?)?(sign-in)?\/?$/);
+  if (entry && process.env.NEXT_PUBLIC_SUPABASE_URL && !getSessionCookie(req)
+      && req.nextUrl.searchParams.get("legacy") !== "1") {
+    const target = req.nextUrl.clone();
+    target.pathname = "/" + (entry[1] ?? routing.defaultLocale) + "/astrotalk";
+    return NextResponse.redirect(target);
+  }
+
+  // The migrated workspace uses Supabase Auth directly. Its page and database
+  // policies enforce active staff access; legacy modules retain their gates.
+  if (/^\/(?:[a-z]{2}\/)?astrotalk(?:\/|$)/.test(path)) {
+    return refreshOperationsSession(req, intlMiddleware);
+  }
 
   // Inngest webhook — pass through, Inngest handles its own auth via signing key
   if (path.startsWith("/api/inngest")) {
@@ -63,6 +79,7 @@ export async function proxy(req: NextRequest) {
   // server for pages and API alike (deny by default). The session is looked up
   // only off the allow-list, so partner pages and cookie-less calls cost nothing.
   if (sessionCookie && !isPartnerAllowedPath(path)) {
+    const { auth } = await import("@/lib/auth");
     const session = await auth.api.getSession({ headers: req.headers });
     if (session?.user.role === "partner") {
       if (path.startsWith("/api")) {
@@ -91,7 +108,7 @@ export async function proxy(req: NextRequest) {
       const authPaths = ["/sign-in", "/register", "/pending", "/inactive"];
       const isAuthPage = authPaths.some((p) => path.includes(p));
       if (!isAuthPage) {
-        return NextResponse.redirect(new URL("/sign-in", req.nextUrl));
+        return NextResponse.redirect(new URL("/sign-in?legacy=1", req.nextUrl));
       }
     }
   }

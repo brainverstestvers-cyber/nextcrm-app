@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { emailTranslator } from "@/lib/email-i18n";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers } from "@/lib/junction-helpers";
 import { revalidatePath } from "next/cache";
 import NewTaskCommentEmail from "@/emails/NewTaskComment";
@@ -33,7 +33,7 @@ export const addCommentToTask = async (data: {
   if (!comment) return { error: "Missing comment" };
 
   // Resolve parent board (if any) via assigned_section relation for scope check.
-  const taskBoardLookup = await prismadb.tasks.findUnique({
+  const taskBoardLookup = await crmDb.tasks.findUnique({
     where: { id: taskId },
     select: {
       assigned_section: { select: { board_relation: { select: { id: true } } } },
@@ -51,27 +51,27 @@ export const addCommentToTask = async (data: {
   }
 
   try {
-    const task = await prismadb.tasks.findUnique({
+    const task = await crmDb.tasks.findUnique({
       where: { id: taskId },
     });
 
     if (!task) return { error: "Task not found" };
     if (!task.section) return { error: "Task section not found" };
 
-    const section = await prismadb.sections.findUnique({
+    const section = await crmDb.sections.findUnique({
       where: { id: task.section },
     });
 
     if (section) {
       // Task from Projects module - add user as board watcher
-      await prismadb.boards.update({
+      await crmDb.boards.update({
         where: { id: section.board },
         data: {
           watchers: junctionTableHelpers.addWatcher(session.user.id),
         },
       });
 
-      const newComment = await prismadb.tasksComments.create({
+      const newComment = await crmDb.tasksComments.create({
         data: {
           v: 0,
           comment,
@@ -82,7 +82,7 @@ export const addCommentToTask = async (data: {
 
       // Send email to all board watchers except the commenter
       try {
-        const boardWatchers = await prismadb.boardWatchers.findMany({
+        const boardWatchers = await crmDb.boardWatchers.findMany({
           where: {
             board_id: section.board,
             user_id: { not: session.user.id },
@@ -96,7 +96,7 @@ export const addCommentToTask = async (data: {
 
         // Also add task creator if different from commenter
         if (task.createdBy) {
-          const taskCreator = await prismadb.users.findUnique({
+          const taskCreator = await crmDb.users.findUnique({
             where: { id: task.createdBy },
           });
           if (taskCreator && taskCreator.id !== session.user.id) {
@@ -131,7 +131,7 @@ export const addCommentToTask = async (data: {
       return { data: newComment };
     } else {
       // Task from CRM module (no section board)
-      const newComment = await prismadb.tasksComments.create({
+      const newComment = await crmDb.tasksComments.create({
         data: {
           v: 0,
           comment,

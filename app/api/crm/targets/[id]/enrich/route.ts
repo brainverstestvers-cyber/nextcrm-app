@@ -6,7 +6,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -30,7 +30,7 @@ export async function POST(
   }
   const body = await request.json().catch(() => ({}));
   // Created here, so that the job is in the list at once and can be marked as failed whatever happens to it.
-  const { id: enrichmentId } = await prismadb.crm_Target_Enrichment.create({
+  const { id: enrichmentId } = await crmDb.crm_Target_Enrichment.create({
     data: { targetId: id, status: "PENDING", triggeredBy: user.id },
     select: { id: true },
   });

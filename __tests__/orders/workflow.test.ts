@@ -8,7 +8,7 @@ const db: Record<string, any> = {
   exchangeRate: { findMany: jest.fn() },
 };
 db.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(db));
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 const send = jest.fn(async () => ({ data: { id: "m1" }, error: null }));
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));

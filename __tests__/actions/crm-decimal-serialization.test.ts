@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { findMany: jest.fn() },
     crm_Contracts: { findMany: jest.fn() },
   },
@@ -13,21 +13,21 @@ jest.mock("@/lib/authz", () => ({
   AuthorizationError: class AuthorizationError extends Error {},
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getOpportunitiesFull } from "@/actions/crm/get-opportunities-with-includes";
 import {
   getContractsWithIncludes,
   getContractsByAccountId,
 } from "@/actions/crm/get-contracts";
 
-// Mimics Prisma's Decimal: an object with toNumber(), not serializable to RSC clients.
+// Mimics SQL's Decimal: an object with toNumber(), not serializable to RSC clients.
 const fakeDecimal = (n: number) => ({ toNumber: () => n });
 
-describe("CRM list fetches serialize Prisma Decimals for client components", () => {
+describe("CRM list fetches serialize SQL Decimals for client components", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("getOpportunitiesFull returns plain numbers for Decimal fields", async () => {
-    (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
       {
         id: "o1",
         name: "Deal",
@@ -47,7 +47,7 @@ describe("CRM list fetches serialize Prisma Decimals for client components", () 
   });
 
   it("getContractsWithIncludes returns plain numbers for Decimal fields", async () => {
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([
       { id: "c1", title: "Contract", value: fakeDecimal(9999.99), snapshot_rate: null },
     ]);
 
@@ -58,7 +58,7 @@ describe("CRM list fetches serialize Prisma Decimals for client components", () 
   });
 
   it("getContractsByAccountId returns plain numbers for Decimal fields", async () => {
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([
       { id: "c2", title: "Contract 2", value: fakeDecimal(5) },
     ]);
 

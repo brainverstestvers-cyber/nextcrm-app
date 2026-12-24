@@ -1,0 +1,39 @@
+.at-admin header a, .at-admin h2, .access-buttons {
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+}
+.at-admin header a {margin-left:auto}
+.at-admin .at-row {flex-wrap:wrap}
+.access-layout {display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:20px;margin:28px 0}
+.at-admin article {
+  background:white;border:1px solid #e0e4ec;border-radius:16px;
+  padding:clamp(16px,2vw,28px);min-width:0;overflow-wrap:anywhere;
+}
+.at-admin .at-input {margin:18px 0 10px}
+.staff-list {margin-top:14px;max-height:385px;overflow-y:auto}
+.staff-list button {
+  display:block;text-align:left;width:100%;padding:11px;border-radius:10px;
+  border:1px solid transparent;overflow-wrap:anywhere;
+}
+.staff-list button:hover {background:#f5f6fa}
+.staff-list button[aria-pressed=true] {background:#fff8df;border-color:#edcb62}
+.at-admin form > label {margin-top:14px}
+.at-admin fieldset {grid-template-columns:1fr 1fr;gap:10px}
+.at-admin legend {font-weight:600;margin-bottom:12px}
+.at-admin fieldset label {
+  display:flex;align-items:center;gap:10px;border:1px solid #e1e4ec;
+  border-radius:10px;cursor:pointer;padding:14px;
+}
+.at-admin fieldset label:has(:checked) {background:#fff9e7;border-color:#f0cb52}
+.at-admin input[type=checkbox] {width:17px;height:17px;accent-color:#25253b;flex:none}
+.access-buttons {gap:18px;margin-top:22px}
+.access-buttons button:last-child {color:#a43829}
+.at-admin p[role=status] {background:#f0f2f7;padding:12px;border-radius:10px;color:#22283a}
+.access-event {border-top:1px solid #edf0f5;padding-top:12px}
+@media(max-width:850px) {
+ .access-layout {grid-template-columns:100%}
+ .staff-list {max-height:180px}
+}
+@media(max-width:540px) {
+ .at-admin fieldset {grid-template-columns:100%}
+ .at-admin header a {margin:0}
+}

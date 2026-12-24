@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaxRatesTable } from "./_components/TaxRatesTable";
 import { requireRole } from "@/lib/authz";
@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/authz";
 export default async function TaxRatesPage() {
   await requireRole(["admin"]);
   const t = await getTranslations("InvoicesAdminPage.taxRates");
-  const rates = await prismadb.invoice_TaxRates.findMany({
+  const rates = await crmDb.invoice_TaxRates.findMany({
     orderBy: { rate: "desc" },
   });
 

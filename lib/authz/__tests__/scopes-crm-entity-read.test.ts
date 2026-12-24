@@ -1,7 +1,7 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: { findFirst: jest.fn() },
     crm_Contacts: { findFirst: jest.fn() },
     crm_Opportunities: { findFirst: jest.fn() },
@@ -9,7 +9,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   leadReadScopeWhere,
   contactReadScopeWhere,
@@ -20,14 +20,14 @@ import {
   assertCanReadContract,
 } from "../scopes/crm";
 
-const findLead = prismadb.crm_Leads.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Leads.findFirst
+const findLead = crmDb.crm_Leads.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Leads.findFirst
 >;
-const findOpp = prismadb.crm_Opportunities.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Opportunities.findFirst
+const findOpp = crmDb.crm_Opportunities.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Opportunities.findFirst
 >;
-const findContract = prismadb.crm_Contracts.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Contracts.findFirst
+const findContract = crmDb.crm_Contracts.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Contracts.findFirst
 >;
 
 beforeEach(() => jest.clearAllMocks());

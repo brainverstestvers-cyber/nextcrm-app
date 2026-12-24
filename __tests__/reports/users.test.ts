@@ -1,8 +1,8 @@
 jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "admin-1" } }),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -11,7 +11,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getActiveUsersByYear, getActiveUsersLifetime, getUserGrowth, getUsersByRole } from "@/actions/reports/users";
 import type { ReportFilters } from "@/actions/reports/types";
@@ -22,12 +22,12 @@ describe("users report actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getSession as jest.Mock).mockResolvedValue({ user: { id: "admin-1" } });
-    (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id: "admin-1", role: "admin" });
+    (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id: "admin-1", role: "admin" });
   });
 
   describe("getActiveUsersByYear", () => {
     it("returns active user count grouped by year", async () => {
-      (prismadb.users.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.users.findMany as jest.Mock).mockResolvedValue([
         { created_on: new Date("2023-05-10"), userStatus: "ACTIVE" },
         { created_on: new Date("2024-03-15"), userStatus: "ACTIVE" },
         { created_on: new Date("2024-08-20"), userStatus: "ACTIVE" },
@@ -44,7 +44,7 @@ describe("users report actions", () => {
 
   describe("getActiveUsersLifetime", () => {
     it("returns total count of active users", async () => {
-      (prismadb.users.count as jest.Mock).mockResolvedValue(42);
+      (crmDb.users.count as jest.Mock).mockResolvedValue(42);
       const result = await getActiveUsersLifetime();
       expect(result).toBe(42);
     });
@@ -52,7 +52,7 @@ describe("users report actions", () => {
 
   describe("getUserGrowth", () => {
     it("groups all users by creation month in date range", async () => {
-      (prismadb.users.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.users.findMany as jest.Mock).mockResolvedValue([
         { created_on: new Date("2025-01-10") },
         { created_on: new Date("2025-01-20") },
         { created_on: new Date("2025-03-15") },
@@ -67,7 +67,7 @@ describe("users report actions", () => {
 
   describe("getUsersByRole", () => {
     it("groups users by role", async () => {
-      (prismadb.users.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.users.findMany as jest.Mock).mockResolvedValue([
         { role: "admin" },
         { role: "member" },
         { role: "viewer" },

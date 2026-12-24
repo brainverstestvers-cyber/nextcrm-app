@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { emailTranslator } from "@/lib/email-i18n";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -38,22 +38,22 @@ async function guard(check: () => Promise<void>) {
 // Linking to a soft-deleted account or contact is refused like an out-of-scope one,
 // so the answer does not tell a deleted row from a foreign one.
 async function assertLinkableAccount(user: AuthzUser, accountId: string) {
-  const row = await prismadb.crm_Accounts.findFirst({ where: { id: accountId, deletedAt: null }, select: { id: true } });
+  const row = await crmDb.crm_Accounts.findFirst({ where: { id: accountId, deletedAt: null }, select: { id: true } });
   if (!row) throw new OpportunityError("forbidden");
   await guard(() => assertCanWriteAccount(user, accountId, PARTNER_EDIT));
 }
 
 async function assertLinkableContact(user: AuthzUser, contactId: string) {
-  const row = await prismadb.crm_Contacts.findFirst({ where: { id: contactId, deletedAt: null }, select: { id: true } });
+  const row = await crmDb.crm_Contacts.findFirst({ where: { id: contactId, deletedAt: null }, select: { id: true } });
   if (!row) throw new OpportunityError("forbidden");
   await guard(() => assertCanWriteContact(user, contactId, PARTNER_EDIT));
 }
 
 // Stages and types are rows in admin-managed lookup tables. A wrong id is notFound, not an FK error.
 async function assertOpportunityOptions(input: OpportunityInput) {
-  if (input.sales_stage && !(await prismadb.crm_Opportunities_Sales_Stages.findUnique({ where: { id: input.sales_stage } })))
+  if (input.sales_stage && !(await crmDb.crm_Opportunities_Sales_Stages.findUnique({ where: { id: input.sales_stage } })))
     throw new OpportunityError("notFound", "Sales stage");
-  if (input.type && !(await prismadb.crm_Opportunities_Type.findUnique({ where: { id: input.type } })))
+  if (input.type && !(await crmDb.crm_Opportunities_Type.findUnique({ where: { id: input.type } })))
     throw new OpportunityError("notFound", "Opportunity type");
 }
 
@@ -71,7 +71,7 @@ async function snapshotRate(currency: string | null | undefined) {
 }
 
 async function notifyAssignee(opportunity: { id: string; name: string | null }, assigneeId: string) {
-  const recipient = await prismadb.users.findFirst({ where: { id: assigneeId } });
+  const recipient = await crmDb.users.findFirst({ where: { id: assigneeId } });
   if (!recipient?.email) return;
   const name = opportunity.name ?? "";
   const url = `${process.env.NEXT_PUBLIC_APP_URL}/crm/opportunities/${opportunity.id}`;
@@ -107,7 +107,7 @@ export async function createOpportunity(user: AuthzUser, input: OpportunityCreat
   if (assignee !== user.id) await guard(() => assertAssignableUser(user, assignee));
   await assertOpportunityOptions(input);
   await assertStageAllowed(null, input.sales_stage, "NONE");
-  const opportunity = await prismadb.crm_Opportunities.create({
+  const opportunity = await crmDb.crm_Opportunities.create({
     data: {
       ...input,
       ...(await snapshotRate(input.currency)),
@@ -134,7 +134,7 @@ export async function createOpportunity(user: AuthzUser, input: OpportunityCreat
  */
 export async function updateOpportunity(user: AuthzUser, id: string, input: OpportunityInput) {
   await guard(() => assertCanWriteOpportunity(user, id, PARTNER_EDIT));
-  const before = await prismadb.crm_Opportunities.findUnique({ where: { id, deletedAt: null } });
+  const before = await crmDb.crm_Opportunities.findUnique({ where: { id, deletedAt: null } });
   const partner = user.role === "partner";
   const data = partner ? { ...input, assigned_to: undefined, account: input.account || undefined } : input;
   const { account, contact, campaign, assigned_to } = data;
@@ -147,7 +147,7 @@ export async function updateOpportunity(user: AuthzUser, id: string, input: Oppo
   const fromStage = before?.sales_stage ?? null;
   await assertStageAllowed(fromStage, data.sales_stage, before?.approval_status ?? "NONE");
   const stageMoved = Boolean(data.sales_stage) && data.sales_stage !== fromStage;
-  const opportunity = await prismadb.crm_Opportunities.update({
+  const opportunity = await crmDb.crm_Opportunities.update({
     where: { id },
     data: {
       ...data,
@@ -171,10 +171,10 @@ export async function updateOpportunity(user: AuthzUser, id: string, input: Oppo
  */
 export async function markOpportunityWon(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteOpportunity(user, id));
-  const before = await prismadb.crm_Opportunities.findUnique({ where: { id, deletedAt: null } });
+  const before = await crmDb.crm_Opportunities.findUnique({ where: { id, deletedAt: null } });
   // The conditions are in the where, so of two clicks at the same time one writes, and an approval request that arrives
   // in the meantime still stops it.
-  const opportunity = await prismadb.crm_Opportunities
+  const opportunity = await crmDb.crm_Opportunities
     .update({
       where: { id, deletedAt: null, status: "ACTIVE", approval_status: { in: ["NONE", "APPROVED"] } },
       data: { status: "CLOSED", close_date: new Date(), updatedBy: user.id },
@@ -184,7 +184,7 @@ export async function markOpportunityWon(user: AuthzUser, id: string) {
       throw e;
     });
   if (!opportunity) {
-    const current = await prismadb.crm_Opportunities.findUnique({ where: { id, deletedAt: null }, select: { status: true } });
+    const current = await crmDb.crm_Opportunities.findUnique({ where: { id, deletedAt: null }, select: { status: true } });
     // Won already: keep its date and its one audit row.
     if (current?.status === "CLOSED") return;
     if (current?.status === "ACTIVE") throw new OpportunityError("blocked", "A deal cannot be marked as won while its quote is waiting for approval or was rejected.");
@@ -198,7 +198,7 @@ export async function markOpportunityWon(user: AuthzUser, id: string) {
 /** Soft delete. Partners are refused (no PARTNER_EDIT). */
 export async function deleteOpportunity(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteOpportunity(user, id));
-  const opportunity = await prismadb.crm_Opportunities.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const opportunity = await crmDb.crm_Opportunities.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "opportunity", entityId: id, action: "deleted", changes: null, userId: user.id });
   return opportunity;
 }
@@ -207,7 +207,7 @@ export async function deleteOpportunity(user: AuthzUser, id: string) {
 // opportunity and restore it. Refused for a missing id and a live opportunity too.
 async function assertCanRestoreOpportunity(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteOpportunity(user, id, DELETED_ROW));
-  const row = await prismadb.crm_Opportunities.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_Opportunities.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new OpportunityError("forbidden");
 }
 
@@ -229,7 +229,7 @@ export async function canRestoreOpportunity(user: AuthzUser, id: string): Promis
 export async function restoreOpportunity(user: AuthzUser, id: string) {
   await assertCanRestoreOpportunity(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const opportunity = await prismadb.crm_Opportunities
+  const opportunity = await crmDb.crm_Opportunities
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new OpportunityError("forbidden") : e;

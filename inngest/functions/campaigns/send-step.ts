@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import resendHelper from "@/lib/resend";
 import { resolveMergeTags } from "@/lib/campaigns/merge-tags";
 import { renderCampaignEmail } from "@/lib/campaigns/render-email";
@@ -37,11 +37,11 @@ export const campaignSendStep = inngest.createFunction(
       // winner's own write still decides the final status. One whose request was made
       // (sent_at) may have been mailed: "unknown", which no resume sends again.
       await step.run("mark-send-failed", async () => {
-        await prismadb.crm_campaign_sends.updateMany({
+        await crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: "sending", sent_at: { not: null } },
           data: { status: "unknown", error_message },
         });
-        await prismadb.crm_campaign_sends.updateMany({
+        await crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: { in: ["queued", "sending"] }, sent_at: null },
           data: { status: "failed", error_message },
         });
@@ -56,7 +56,7 @@ export const campaignSendStep = inngest.createFunction(
     };
 
     const sendRecord = await step.run("load-send-record", async () => {
-      return prismadb.crm_campaign_sends.findUnique({
+      return crmDb.crm_campaign_sends.findUnique({
         where: { id: sendId },
         include: {
           campaign: { select: { status: true, deletedAt: true, from_name: true, reply_to: true } },
@@ -74,7 +74,7 @@ export const campaignSendStep = inngest.createFunction(
     if (skipReason) {
       // Only a queued one: what became of any other stays recorded.
       await step.run("mark-send-skipped", () =>
-        prismadb.crm_campaign_sends.updateMany({
+        crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: "queued" },
           data: { status: "skipped" },
         })
@@ -104,14 +104,14 @@ export const campaignSendStep = inngest.createFunction(
       if (await isWithheld(sendId)) return { withheld: true as const };
       // sent_at is set right before the request. With it, this is a retry of a request that
       // may have been accepted.
-      const { sent_at: asked } = await prismadb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendId }, select: { sent_at: true } });
+      const { sent_at: asked } = await crmDb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendId }, select: { sent_at: true } });
       const html = await renderCampaignEmail({
         contentHtml: resolveMergeTags(sendRecord.step.template.content_html, sendRecord.target, true),
         unsubscribeUrl,
       });
       const resend = await resendHelper();
       if (!asked) {
-        const { count } = await prismadb.crm_campaign_sends.updateMany({
+        const { count } = await crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: "sending" },
           data: { sent_at: new Date() },
         });
@@ -140,22 +140,22 @@ export const campaignSendStep = inngest.createFunction(
     await step.run("update-send-record", async () => {
       if ("withheld" in result) {
         // After an unanswered request it may have been mailed. One that failed before stays failed.
-        await prismadb.crm_campaign_sends.updateMany({
+        await crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: "sending", sent_at: { not: null } },
           data: { status: "unknown" },
         });
-        return prismadb.crm_campaign_sends.updateMany({
+        return crmDb.crm_campaign_sends.updateMany({
           where: { id: sendId, status: "sending", sent_at: null },
           data: { status: sendRecord.status === "failed" ? "failed" : "skipped" },
         });
       }
       if (result.error) {
-        return prismadb.crm_campaign_sends.update({
+        return crmDb.crm_campaign_sends.update({
           where: { id: sendId },
           data: { status: "failed", error_message: result.error.message, sent_at: null },
         });
       }
-      return prismadb.crm_campaign_sends.update({
+      return crmDb.crm_campaign_sends.update({
         where: { id: sendId },
         data: {
           status: "sent",

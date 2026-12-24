@@ -1,8 +1,8 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
-import { Language } from "@prisma/client";
+import { Language } from "@/lib/supabase/models";
 
 export const setLanguage = async (data: {
   userId: string;
@@ -22,7 +22,7 @@ export const setLanguage = async (data: {
   }
 
   try {
-    await prismadb.users.update({
+    await crmDb.users.update({
       data: { userLanguage: language as Language },
       where: { id: userId },
     });
