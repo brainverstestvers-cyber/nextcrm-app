@@ -70,8 +70,7 @@ export function DepartmentPicker({ allowed, email, admin, demo, studio }: Props)
       {(admin || studio) && <footer>
         {(admin || (demo && studio)) && <a className="admin-link" href="?view=admin"><UserRoundCheck aria-hidden /> Admin panel</a>}
         {studio && <a href="?view=studio"><Telescope aria-hidden /> Consultation desk</a>}
-        {admin && <><a href="?view=active"><Inbox aria-hidden /> All cases</a>
-          </>}
+        {admin && <a href="?view=active"><Inbox aria-hidden /> All cases</a>}
       </footer>}
     </section>
   </main>;

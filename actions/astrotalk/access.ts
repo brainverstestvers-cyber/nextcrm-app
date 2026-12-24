@@ -29,7 +29,7 @@ const sign = (text: string) => createHmac("sha256", process.env.CRM_PREVIEW_SECR
 
 async function demoDirectory() {
   const [body, mac] = ((await cookies()).get(demoKey)?.value || "").split(".");
-  const overrides: Record<string, string[]> = body && sign(body) === mac
+  const overrides: Record<string, Array<keyof typeof desks>> = body && sign(body) === mac
     ? JSON.parse(Buffer.from(body, "base64url").toString()) : {};
   return teamIds.map(id => ({ id, name: desks[id].name + " demo",
     email: (id === "people" ? "hr" : id) + "@astrotalk.test",

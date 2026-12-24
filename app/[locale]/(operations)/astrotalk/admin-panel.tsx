@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Search, UserPlus, ShieldCheck } from "lucide-react";
 import { manageAccess, type Directory } from "@/actions/astrotalk/access";
 import { desks, teamIds } from "@/lib/astrotalk/desks";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { Brand } from "./brand";
 import "./department-picker.css";
 import "./admin-panel.css";
@@ -13,13 +14,15 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
   const [query, search] = useState("");
   const [filter, setFilter] = useState("");
   const [selected, select] = useState(initial.employees[0]?.id || "");
-  const [teams, setTeams] = useState<string[]>(initial.employees[0]?.departments || []);
+  const [teams, setTeams] = useState<Array<keyof typeof desks>>(initial.employees[0]?.departments || []);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  const hydrated = useHydrated();
+  const busy = !hydrated || saving;
   const employee = data.employees.find(e => e.id === selected);
   const visible = data.employees.filter(e =>
     (e.name + " " + e.email).toLowerCase().includes(query.trim().toLowerCase()) &&
-    (!filter || (filter === "none" ? !e.departments.length : e.departments.includes(filter))));
+    (!filter || (filter === "none" ? !e.departments.length : e.departments.some(id => id === filter))));
   const previous = employee?.departments ?? [];
   const removed = previous.filter(id => !teams.includes(id));
   const added = teams.filter(id => !previous.includes(id));
@@ -34,7 +37,7 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = employee?.email ?? String(form.get("email")).trim().toLowerCase();
-    if (removed.length && !window.confirm("Revoke " + removed.map(id => desks[id as keyof typeof desks].name).join(", ") +
+    if (removed.length && !window.confirm("Revoke " + removed.map(id => desks[id].name).join(", ") +
       " for " + email + "? Active assignments will return to the team queue.")) return;
     setBusy(true);
     setMessage("");
@@ -101,7 +104,7 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
             {!teams.length && <p>{employee ? "This employee will have no department access." : "Choose at least one department."}</p>}
             <div className="access-buttons">
               <button className="at-primary" disabled={busy || (!added.length && !removed.length)}>
-                <Check />{busy ? "Saving…" : employee ? "Save access" : "Create employee"}
+                <Check />{saving ? "Saving…" : employee ? "Save access" : "Create employee"}
               </button>
               <button type="button" disabled={busy} onClick={() => open(selected)}>Reset changes</button>
               {employee && <button type="button" disabled={busy} onClick={() => setTeams([])}>Clear all</button>}
