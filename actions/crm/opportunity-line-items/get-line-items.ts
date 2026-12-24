@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, assertCanReadOpportunity } from "@/lib/authz";
 
 // Read-scoped: the caller must be able to read the parent opportunity. Auth is
@@ -9,7 +9,7 @@ import { requireAuthenticated, assertCanReadOpportunity } from "@/lib/authz";
 export const getOpportunityLineItems = cache(async (opportunityId: string) => {
   const user = await requireAuthenticated();
   await assertCanReadOpportunity(user, opportunityId);
-  return prismadb.crm_OpportunityLineItems.findMany({
+  return crmDb.crm_OpportunityLineItems.findMany({
     where: { opportunityId },
     include: {
       product: {

@@ -6,7 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { isolate } from "@/i18n/isolate";
-import { crm_Opportunities } from "@prisma/client";
+import { crm_Opportunities } from "@/lib/supabase/models";
 import {
   CalendarDays,
   ClipboardList,
@@ -26,7 +26,7 @@ import {
 import { getTranslations } from "next-intl/server";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
 import { Clapperboard, Tags } from "lucide-react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import Link from "next/link";
 import { EnvelopeClosedIcon, LightningBoltIcon } from "@radix-ui/react-icons";
 import { LucideLandmark } from "lucide-react";
@@ -42,7 +42,7 @@ export async function BasicView({ data }: OppsViewProps) {
   const td = await getTranslations("CrmDetail");
   const tf = await getTranslations("CrmAccountForm");
   const tc = await getTranslations("Common");
-  const users = await prismadb.users.findMany();
+  const users = await crmDb.users.findMany();
   if (!data) return <div>{t("notFound")}</div>;
   return (
     <div className="pb-3 space-y-5">

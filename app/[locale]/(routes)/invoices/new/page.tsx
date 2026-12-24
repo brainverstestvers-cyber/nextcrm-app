@@ -1,6 +1,6 @@
 import Container from "@/app/[locale]/(routes)/components/ui/Container";
 import { getTranslations } from "next-intl/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { InvoiceForm } from "../components/invoice-form";
 import { requireAuthenticated } from "@/lib/authz";
 
@@ -10,24 +10,24 @@ export default async function NewInvoicePage() {
 
   const [products, taxRates, series, currencies, settings] =
     await Promise.all([
-      prismadb.crm_Products.findMany({
+      crmDb.crm_Products.findMany({
         select: { id: true, name: true },
         where: { status: "ACTIVE", deletedAt: null },
         orderBy: { name: "asc" },
       }),
-      prismadb.invoice_TaxRates.findMany({
+      crmDb.invoice_TaxRates.findMany({
         where: { active: true },
         orderBy: { rate: "desc" },
       }),
-      prismadb.invoice_Series.findMany({
+      crmDb.invoice_Series.findMany({
         where: { active: true },
         orderBy: { name: "asc" },
       }),
-      prismadb.currency.findMany({
+      crmDb.currency.findMany({
         where: { isEnabled: true },
         orderBy: { code: "asc" },
       }),
-      prismadb.invoice_Settings.findFirst(),
+      crmDb.invoice_Settings.findFirst(),
     ]);
 
   const formLabels = {

@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     systemServices: {
       findFirst: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
@@ -7,7 +7,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
 import {
   encryptResendKey,
@@ -15,8 +15,8 @@ import {
   getResendKeyStatus,
 } from "@/lib/resend";
 
-const findFirst = prismadb.systemServices.findFirst as jest.Mock;
-const update = prismadb.systemServices.update as jest.Mock;
+const findFirst = crmDb.systemServices.findFirst as jest.Mock;
+const update = crmDb.systemServices.update as jest.Mock;
 
 const ORIGINAL_ENV = process.env;
 

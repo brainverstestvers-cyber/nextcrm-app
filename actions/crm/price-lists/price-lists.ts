@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, assertCanWritePriceList, AuthenticationError, AuthorizationError } from "@/lib/authz";
 import { writeAuditLog } from "@/lib/audit-log";
 import { cleanRule, createsListCycle, ruleProblems, type RuleFields } from "@/lib/pricing/validate";
@@ -22,14 +22,14 @@ async function signedIn() {
 async function writer(listId: string | null): Promise<{ userId: string } | { error: string }> {
   const user = await signedIn();
   if (!user) return { error: "Unauthorized" };
-  const list = listId ? await prismadb.crm_PriceLists.findUnique({ where: { id: listId } }) : null;
+  const list = listId ? await crmDb.crm_PriceLists.findUnique({ where: { id: listId } }) : null;
   if (listId && !list) return { error: "Not found" };
   try { assertCanWritePriceList(user, list); } catch (e) { if (e instanceof AuthorizationError) return { error: "Forbidden" }; throw e; }
   return { userId: user.id };
 }
 
 async function enabledCurrency(code: string) {
-  return !!(await prismadb.currency.findFirst({ where: { code, isEnabled: true } }));
+  return !!(await crmDb.currency.findFirst({ where: { code, isEnabled: true } }));
 }
 
 export async function createPriceList(input: { name: string; currency: string }): Promise<Result<{ id: string }>> {
@@ -38,7 +38,7 @@ export async function createPriceList(input: { name: string; currency: string })
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) return { error: "invalid:name" };
   if (!(await enabledCurrency(parsed.data.currency))) return { error: "Currency is not enabled" };
-  const row = await prismadb.crm_PriceLists.create({ data: { ...parsed.data, createdBy: w.userId, updatedBy: w.userId } });
+  const row = await crmDb.crm_PriceLists.create({ data: { ...parsed.data, createdBy: w.userId, updatedBy: w.userId } });
   await writeAuditLog({ entityType: "price_list", entityId: row.id, action: "created", changes: null, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id: row.id } };
@@ -50,7 +50,7 @@ export async function updatePriceList(id: string, input: { name: string; currenc
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) return { error: "invalid:name" };
   if (!(await enabledCurrency(parsed.data.currency))) return { error: "Currency is not enabled" };
-  await prismadb.crm_PriceLists.update({ where: { id }, data: { ...parsed.data, isActive: !!input.isActive, updatedBy: w.userId } });
+  await crmDb.crm_PriceLists.update({ where: { id }, data: { ...parsed.data, isActive: !!input.isActive, updatedBy: w.userId } });
   await writeAuditLog({ entityType: "price_list", entityId: id, action: "updated", changes: null, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id } };
@@ -59,7 +59,7 @@ export async function updatePriceList(id: string, input: { name: string; currenc
 export async function archivePriceList(id: string): Promise<Result<{ id: string }>> {
   const w = await writer(id);
   if ("error" in w) return w;
-  await prismadb.crm_PriceLists.update({ where: { id }, data: { isActive: false, updatedBy: w.userId } });
+  await crmDb.crm_PriceLists.update({ where: { id }, data: { isActive: false, updatedBy: w.userId } });
   await writeAuditLog({ entityType: "price_list", entityId: id, action: "updated", changes: { isActive: { from: true, to: false } } as never, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id } };
@@ -69,12 +69,12 @@ export async function deletePriceList(id: string): Promise<Result<{ id: string }
   const w = await writer(id);
   if ("error" in w) return w;
   const [accounts, bases] = await Promise.all([
-    prismadb.crm_Accounts.count({ where: { pricelist_id: id } }),
-    prismadb.crm_PriceListRules.count({ where: { basePriceListId: id } }),
+    crmDb.crm_Accounts.count({ where: { pricelist_id: id } }),
+    crmDb.crm_PriceListRules.count({ where: { basePriceListId: id } }),
   ]);
-  const setting = await prismadb.crm_SystemSettings.findUnique({ where: { key: "default_pricelist_id" } });
+  const setting = await crmDb.crm_SystemSettings.findUnique({ where: { key: "default_pricelist_id" } });
   if (accounts > 0 || bases > 0 || setting?.value === id) return { error: "inUse" };
-  await prismadb.crm_PriceLists.delete({ where: { id } });
+  await crmDb.crm_PriceLists.delete({ where: { id } });
   await writeAuditLog({ entityType: "price_list", entityId: id, action: "deleted", changes: null, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id } };
@@ -84,35 +84,35 @@ export async function upsertPriceListRule(priceListId: string, ruleId: string | 
   const w = await writer(priceListId);
   if ("error" in w) return w;
   if (ruleId) {
-    const existing = await prismadb.crm_PriceListRules.findUnique({ where: { id: ruleId } });
+    const existing = await crmDb.crm_PriceListRules.findUnique({ where: { id: ruleId } });
     if (existing?.priceListId !== priceListId) return { error: "Not found" };
   }
   const problems = ruleProblems(input, priceListId);
   if (problems.length) return { error: `invalid:${problems.join(",")}` };
   const data = cleanRule(input);
   if (data.basePriceListId) {
-    const baseList = await prismadb.crm_PriceLists.findUnique({ where: { id: data.basePriceListId } });
+    const baseList = await crmDb.crm_PriceLists.findUnique({ where: { id: data.basePriceListId } });
     if (!baseList) return { error: "baseListNotFound" };
-    const edges = (await prismadb.crm_PriceListRules.findMany({
+    const edges = (await crmDb.crm_PriceListRules.findMany({
       where: { basePriceListId: { not: null }, ...(ruleId ? { id: { not: ruleId } } : {}) },
       select: { priceListId: true, basePriceListId: true },
     })) as { priceListId: string; basePriceListId: string }[];
     if (createsListCycle(priceListId, data.basePriceListId, edges)) return { error: "cycle" };
   }
   const row = ruleId
-    ? await prismadb.crm_PriceListRules.update({ where: { id: ruleId }, data })
-    : await prismadb.crm_PriceListRules.create({ data: { ...data, priceListId } });
+    ? await crmDb.crm_PriceListRules.update({ where: { id: ruleId }, data })
+    : await crmDb.crm_PriceListRules.create({ data: { ...data, priceListId } });
   await writeAuditLog({ entityType: "price_list_rule", entityId: row.id, action: ruleId ? "updated" : "created", changes: null, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id: row.id } };
 }
 
 export async function deletePriceListRule(ruleId: string): Promise<Result<{ id: string }>> {
-  const rule = await prismadb.crm_PriceListRules.findUnique({ where: { id: ruleId } });
+  const rule = await crmDb.crm_PriceListRules.findUnique({ where: { id: ruleId } });
   if (!rule) return { error: "Not found" };
   const w = await writer(rule.priceListId);
   if ("error" in w) return w;
-  await prismadb.crm_PriceListRules.delete({ where: { id: ruleId } });
+  await crmDb.crm_PriceListRules.delete({ where: { id: ruleId } });
   await writeAuditLog({ entityType: "price_list_rule", entityId: ruleId, action: "deleted", changes: null, userId: w.userId });
   revalidatePath(PATH, "page");
   return { data: { id: ruleId } };

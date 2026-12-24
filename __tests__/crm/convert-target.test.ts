@@ -15,7 +15,7 @@ jest.mock("@/lib/crm/contacts/service", () => {
 });
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { inngest } from "@/inngest/client";
 import { createContact } from "@/lib/crm/contacts/service";
@@ -29,13 +29,13 @@ const send = inngest.send as unknown as jest.Mock;
 const created: { accounts: string[]; contacts: string[] } = { accounts: [], contacts: [] };
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.owner, email: `o-${tag}@ctc.test`, name: `o-${tag}`, role: "user", userStatus: "ACTIVE" },
       { id: U.rep, email: `r-${tag}@ctc.test`, name: `r-${tag}`, role: "user", userStatus: "ACTIVE" },
     ],
   });
-  await prismadb.crm_Targets.createMany({
+  await crmDb.crm_Targets.createMany({
     data: Object.entries(T).map(([k, id]) => ({
       id,
       first_name: "Jana",
@@ -57,17 +57,17 @@ beforeEach(() => send.mockClear());
 
 afterAll(async () => {
   const ids = [...created.accounts, ...created.contacts];
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: ids } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: Object.values(T) } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: created.contacts } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: created.accounts } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: ids } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: Object.values(T) } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: created.contacts } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: created.accounts } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 const events = () => send.mock.calls.map(([e]) => `${e.name} ${e.data.record_id}`).sort();
 const audits = (ids: string[]) =>
-  prismadb.crm_AuditLog.findMany({ where: { entityId: { in: ids } }, select: { entityType: true, entityId: true, action: true, userId: true } });
+  crmDb.crm_AuditLog.findMany({ where: { entityId: { in: ids } }, select: { entityType: true, entityId: true, action: true, userId: true } });
 
 describe("convertTarget", () => {
   it("creates the account and the contact the way the services do: owner, audit rows, saved events", async () => {
@@ -78,17 +78,17 @@ describe("convertTarget", () => {
     created.accounts.push(res.accountId);
     created.contacts.push(res.contactId);
 
-    const account = await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: res.accountId } });
+    const account = await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: res.accountId } });
     expect(account).toMatchObject({
       name: `Co plain-${tag}`, email: `plain-${tag}@co.test`, billing_city: "Brno", billing_country: "CZ",
       employees: "42", status: "Active", assigned_to: U.owner, createdBy: U.owner, updatedBy: U.owner, partnerUserId: null,
     });
-    const contact = await prismadb.crm_Contacts.findUniqueOrThrow({ where: { id: res.contactId } });
+    const contact = await crmDb.crm_Contacts.findUniqueOrThrow({ where: { id: res.contactId } });
     expect(contact).toMatchObject({
       first_name: "Jana", last_name: `plain-${tag}`, position: "CTO", social_twitter: "@jana",
       accountsIDs: res.accountId, assigned_to: U.owner, createdBy: U.owner, updatedBy: U.owner,
     });
-    const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: T.plain } });
+    const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: T.plain } });
     expect(target).toMatchObject({ converted_account_id: res.accountId, converted_contact_id: res.contactId, updatedBy: U.owner });
     expect(target.converted_at).not.toBeNull();
 
@@ -113,7 +113,7 @@ describe("convertTarget", () => {
     created.accounts.push(res.accountId);
     created.contacts.push(res.contactId);
 
-    const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: T.afterFail } });
+    const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: T.afterFail } });
     expect(target).toMatchObject({ converted_account_id: res.accountId, converted_contact_id: res.contactId });
     expect(await audits([res.accountId, res.contactId])).toEqual(
       expect.arrayContaining([
@@ -140,18 +140,18 @@ describe("convertTarget", () => {
 
     expect(written?.accountsIDs).toBeTruthy();
     const ids = [written!.accountsIDs!, written!.id];
-    expect(await prismadb.crm_Accounts.findUnique({ where: { id: ids[0] } })).toBeNull();
-    expect(await prismadb.crm_Contacts.findUnique({ where: { id: ids[1] } })).toBeNull();
+    expect(await crmDb.crm_Accounts.findUnique({ where: { id: ids[0] } })).toBeNull();
+    expect(await crmDb.crm_Contacts.findUnique({ where: { id: ids[1] } })).toBeNull();
     expect(await audits(ids)).toEqual([]);
     expect(send).not.toHaveBeenCalled();
-    const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: T.failing } });
+    const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: T.failing } });
     expect(target).toMatchObject({ converted_at: null, converted_account_id: null, converted_contact_id: null });
   });
 
   it("refuses a caller who cannot write the target and leaves it unconverted", async () => {
     as("rep");
     expect(await convertTarget(T.denied)).toEqual({ error: "Forbidden" });
-    const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: T.denied } });
+    const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: T.denied } });
     expect(target.converted_at).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
@@ -159,7 +159,7 @@ describe("convertTarget", () => {
   it("refuses a soft-deleted target", async () => {
     as("owner");
     expect(await convertTarget(T.deleted)).toEqual({ error: "Target not found" });
-    const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: T.deleted } });
+    const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: T.deleted } });
     expect(target.converted_at).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
@@ -170,7 +170,7 @@ describe("convertTarget", () => {
     as("owner");
     const id = randomUUID();
     const company = `Solo-${tag}`;
-    await prismadb.crm_Targets.create({
+    await crmDb.crm_Targets.create({
       data: { id, first_name: "  ", last_name: "", company, company_email: `solo-${tag}@co.test`, created_by: U.owner },
     });
     try {
@@ -179,10 +179,10 @@ describe("convertTarget", () => {
       created.accounts.push(res.accountId);
       expect(res.contactId).toBeNull();
 
-      const account = await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: res.accountId } });
+      const account = await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: res.accountId } });
       expect(account).toMatchObject({ name: company, email: `solo-${tag}@co.test`, assigned_to: U.owner, createdBy: U.owner });
-      expect(await prismadb.crm_Contacts.findMany({ where: { OR: [{ last_name: company }, { accountsIDs: res.accountId }] } })).toEqual([]);
-      const target = await prismadb.crm_Targets.findUniqueOrThrow({ where: { id } });
+      expect(await crmDb.crm_Contacts.findMany({ where: { OR: [{ last_name: company }, { accountsIDs: res.accountId }] } })).toEqual([]);
+      const target = await crmDb.crm_Targets.findUniqueOrThrow({ where: { id } });
       expect(target).toMatchObject({ converted_account_id: res.accountId, converted_contact_id: null, updatedBy: U.owner });
       expect(target.converted_at).not.toBeNull();
       expect(events()).toEqual([`crm/account.saved ${res.accountId}`]);
@@ -190,10 +190,10 @@ describe("convertTarget", () => {
       // Idempotent: a converted account-only target answers the same ids and writes nothing more.
       send.mockClear();
       expect(await convertTarget(id)).toEqual({ accountId: res.accountId, contactId: null });
-      expect(await prismadb.crm_Accounts.findMany({ where: { name: company } })).toHaveLength(1);
+      expect(await crmDb.crm_Accounts.findMany({ where: { name: company } })).toHaveLength(1);
       expect(send).not.toHaveBeenCalled();
     } finally {
-      await prismadb.crm_Targets.delete({ where: { id } });
+      await crmDb.crm_Targets.delete({ where: { id } });
     }
   });
 
@@ -203,7 +203,7 @@ describe("convertTarget", () => {
     as("owner");
     const id = randomUUID();
     const company = `First-${tag}`;
-    await prismadb.crm_Targets.create({
+    await crmDb.crm_Targets.create({
       data: { id, first_name: " Jan ", last_name: "", company, created_by: U.owner },
     });
     try {
@@ -213,10 +213,10 @@ describe("convertTarget", () => {
       if (!res.contactId) throw new Error("expected a contact");
       created.contacts.push(res.contactId);
 
-      const contact = await prismadb.crm_Contacts.findUniqueOrThrow({ where: { id: res.contactId } });
+      const contact = await crmDb.crm_Contacts.findUniqueOrThrow({ where: { id: res.contactId } });
       expect(contact).toMatchObject({ first_name: null, last_name: "Jan", accountsIDs: res.accountId });
     } finally {
-      await prismadb.crm_Targets.delete({ where: { id } });
+      await crmDb.crm_Targets.delete({ where: { id } });
     }
   });
 });

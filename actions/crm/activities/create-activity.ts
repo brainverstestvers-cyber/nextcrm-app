@@ -5,7 +5,7 @@ import {
   requireAuthenticated,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { emitCalendarOutbound } from "@/lib/crm/calendar/outbound-emit";
 
@@ -40,7 +40,7 @@ export const createActivity = async (data: {
       throw e;
     }
 
-    const activity = await prismadb.$transaction(async (tx) => {
+    const activity = await crmDb.$transaction(async (tx) => {
       const created = await (tx as any).crm_Activities.create({
         data: {
           type: data.type,
@@ -72,7 +72,7 @@ export const createActivity = async (data: {
       await emitCalendarOutbound(activity.id, "upsert");
     }
 
-    const fullActivity = await (prismadb as any).crm_Activities.findUnique({
+    const fullActivity = await (crmDb as any).crm_Activities.findUnique({
       where: { id: activity.id },
       include: {
         created_by_user: { select: { id: true, name: true, avatar: true } },

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { contactReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { createContact, deleteContact, updateContact } from "@/lib/crm/contacts/service";
@@ -37,12 +37,12 @@ export const crmContactTools = [
     ) {
       const where = contactReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_Contacts.findMany({
+        crmDb.crm_Contacts.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Contacts.count({ where }),
+        crmDb.crm_Contacts.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -52,7 +52,7 @@ export const crmContactTools = [
     description: "Get a single CRM contact by ID (visible to the authenticated user)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const contact = await prismadb.crm_Contacts.findFirst({
+      const contact = await crmDb.crm_Contacts.findFirst({
         where: { id: args.id, ...contactReadScopeWhere(user) },
       });
       if (!contact) notFound("Contact");
@@ -86,12 +86,12 @@ export const crmContactTools = [
         ],
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Contacts.findMany({
+        crmDb.crm_Contacts.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Contacts.count({ where }),
+        crmDb.crm_Contacts.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

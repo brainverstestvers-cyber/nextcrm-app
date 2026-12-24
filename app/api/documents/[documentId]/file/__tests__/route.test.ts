@@ -1,13 +1,13 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     documents: { findFirst: jest.fn() },
   },
 }));
 // Raw row (stored URL as written), not the client-facing mapped one.
-jest.mock("@/lib/prisma-base", () => ({
-  prismaBase: { documents: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/base", () => ({
+  storeBase: { documents: { findUnique: jest.fn() } },
 }));
 jest.mock("@/lib/minio", () => ({
   MINIO_BUCKET: "nextcrm",
@@ -18,18 +18,18 @@ jest.mock("@/lib/minio", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
-import { prismaBase } from "@/lib/prisma-base";
+import { crmDb } from "@/lib/supabase/db";
+import { storeBase } from "@/lib/supabase/base";
 import { presignGet } from "@/lib/minio";
 import { GET } from "../route";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const scopeCheck = prismadb.documents.findFirst as jest.MockedFunction<
-  typeof prismadb.documents.findFirst
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const scopeCheck = crmDb.documents.findFirst as jest.MockedFunction<
+  typeof crmDb.documents.findFirst
 >;
-const fd = prismaBase.documents.findUnique as jest.MockedFunction<
-  typeof prismaBase.documents.findUnique
+const fd = storeBase.documents.findUnique as jest.MockedFunction<
+  typeof storeBase.documents.findUnique
 >;
 
 /** Object key the route asked S3 to sign (the external storage boundary). */

@@ -9,8 +9,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError: class AuthenticationError extends Error {},
   AuthorizationError: class AuthorizationError extends Error {},
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Opportunities: { update: jest.fn().mockResolvedValue({ id: "o-1" }) } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Opportunities: { update: jest.fn().mockResolvedValue({ id: "o-1" }) } },
 }));
 
 import {
@@ -18,12 +18,12 @@ import {
   assertCanWriteOpportunity,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { setInactiveOpportunity } from "@/actions/crm/opportunity/dashboard/set-inactive";
 
 const authed = requireAuthenticated as jest.Mock;
 const assertOpp = assertCanWriteOpportunity as jest.Mock;
-const oUpdate = prismadb.crm_Opportunities.update as jest.Mock;
+const oUpdate = crmDb.crm_Opportunities.update as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

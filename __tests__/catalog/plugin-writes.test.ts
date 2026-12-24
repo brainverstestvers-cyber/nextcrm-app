@@ -5,7 +5,7 @@ const db: Record<string, any> = {
   crm_PriceListRules: { deleteMany: jest.fn(), createMany: jest.fn() },
 };
 db.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(db));
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { replaceExternalPriceList, upsertExternalCategory, upsertExternalProduct } from "@/lib/catalog/plugin-writes";

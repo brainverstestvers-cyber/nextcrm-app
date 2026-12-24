@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { emailTranslator } from "@/lib/email-i18n";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import UpdatedTaskFromProject from "@/emails/UpdatedTaskFromProject";
 import { deliver } from "@/lib/deliver";
@@ -41,7 +41,7 @@ export const updateTask = async (data: {
     return { error: "Missing one of the task data" };
   }
 
-  const existing = await prismadb.tasks.findUnique({
+  const existing = await crmDb.tasks.findUnique({
     where: { id: taskId },
     select: {
       user: true,
@@ -61,7 +61,7 @@ export const updateTask = async (data: {
   }
 
   try {
-    const task = await prismadb.tasks.update({
+    const task = await crmDb.tasks.update({
       where: { id: taskId },
       data: {
         priority,
@@ -73,7 +73,7 @@ export const updateTask = async (data: {
       },
     });
 
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: parentBoardId },
       data: { updatedAt: new Date() },
     });
@@ -81,11 +81,11 @@ export const updateTask = async (data: {
     // Send email notification if assigning to a different user
     if (user !== session.user.id) {
       try {
-        const notifyRecipient = await prismadb.users.findUnique({
+        const notifyRecipient = await crmDb.users.findUnique({
           where: { id: user },
         });
 
-        const boardData = await prismadb.boards.findUnique({
+        const boardData = await crmDb.boards.findUnique({
           where: { id: parentBoardId },
         });
 

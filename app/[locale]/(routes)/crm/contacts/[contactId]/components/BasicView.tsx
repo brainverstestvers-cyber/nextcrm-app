@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import Link from "next/link";
 import { EnvelopeClosedIcon } from "@radix-ui/react-icons";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,7 @@ interface OppsViewProps {
 
 export async function BasicView({ data }: OppsViewProps) {
   //console.log(data, "data");
-  const users = await prismadb.users.findMany();
+  const users = await crmDb.users.findMany();
   const t = await getTranslations("CrmContactDetail");
   const td = await getTranslations("CrmDetail");
   const tf = await getTranslations("CrmContactForm");

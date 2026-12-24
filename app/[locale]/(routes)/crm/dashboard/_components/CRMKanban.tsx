@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { formatCurrency } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
@@ -33,7 +33,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   crm_Opportunities,
   crm_Opportunities_Sales_Stages,
-} from "@prisma/client";
+} from "@/lib/supabase/models";
 
 import { DotsHorizontalIcon, PlusCircledIcon } from "@radix-ui/react-icons";
 

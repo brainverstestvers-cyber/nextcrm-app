@@ -1,5 +1,5 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({ prismadb: {} }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: {} }));
 jest.mock("@/lib/orders/service", () => ({ listOrders: jest.fn(), loadOrder: jest.fn(), createOrder: jest.fn(), updateDraft: jest.fn() }));
 jest.mock("@/lib/orders/workflow", () => ({ submitOrder: jest.fn(), decideApproval: jest.fn(), changeStatus: jest.fn() }));
 

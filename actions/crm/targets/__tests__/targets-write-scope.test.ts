@@ -19,8 +19,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
 jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Targets: {
       update: jest.fn().mockResolvedValue({ id: "t-1" }),
       findUnique: jest.fn().mockResolvedValue({ id: "t-1", deletedAt: null }),
@@ -46,14 +46,14 @@ import {
   assertCanWriteTarget,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { updateTarget } from "@/actions/crm/targets/update-target";
 import { deleteTarget } from "@/actions/crm/targets/delete-target";
 import { convertTargetToDeal } from "@/actions/crm/targets/convert-target-to-deal";
 
 const authed = requireAuthenticated as jest.Mock;
 const assertTarget = assertCanWriteTarget as jest.Mock;
-const tUpdate = prismadb.crm_Targets.update as jest.Mock;
+const tUpdate = crmDb.crm_Targets.update as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

@@ -1,12 +1,12 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: { findMany: jest.fn(), count: jest.fn() },
     crm_Contacts: { findMany: jest.fn(), count: jest.fn() },
     crm_Opportunities: { count: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { getNewLeads, getLeadSources, getConversionRate, getNewContacts, getContactsByAccount } from "@/actions/reports/leads";
 import type { ReportFilters } from "@/actions/reports/types";
@@ -18,7 +18,7 @@ describe("leads report actions", () => {
 
   describe("getNewLeads", () => {
     it("groups leads by creation month", async () => {
-      (prismadb.crm_Leads.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Leads.findMany as jest.Mock).mockResolvedValue([
         { createdAt: new Date("2025-01-15") },
         { createdAt: new Date("2025-01-20") },
         { createdAt: new Date("2025-03-10") },
@@ -30,7 +30,7 @@ describe("leads report actions", () => {
 
   describe("getLeadSources", () => {
     it("groups leads by source name", async () => {
-      (prismadb.crm_Leads.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Leads.findMany as jest.Mock).mockResolvedValue([
         { lead_source: { name: "Website" } },
         { lead_source: { name: "Website" } },
         { lead_source: { name: "Referral" } },
@@ -42,8 +42,8 @@ describe("leads report actions", () => {
 
   describe("getConversionRate", () => {
     it("returns leads count, converted count, and rate", async () => {
-      (prismadb.crm_Leads.count as jest.Mock).mockResolvedValue(100);
-      (prismadb.crm_Opportunities.count as jest.Mock).mockResolvedValue(25);
+      (crmDb.crm_Leads.count as jest.Mock).mockResolvedValue(100);
+      (crmDb.crm_Opportunities.count as jest.Mock).mockResolvedValue(25);
       const result = await getConversionRate(baseFilters);
       expect(result).toEqual({ leads: 100, converted: 25, rate: 25 });
     });
@@ -51,7 +51,7 @@ describe("leads report actions", () => {
 
   describe("getNewContacts", () => {
     it("groups contacts by creation month", async () => {
-      (prismadb.crm_Contacts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Contacts.findMany as jest.Mock).mockResolvedValue([
         { created_on: new Date("2025-02-10") },
         { created_on: new Date("2025-02-15") },
       ]);
@@ -62,10 +62,10 @@ describe("leads report actions", () => {
 
   describe("scope application", () => {
     it("applies user scope to leads query", async () => {
-      (prismadb.crm_Leads.findMany as jest.Mock).mockResolvedValue([]);
+      (crmDb.crm_Leads.findMany as jest.Mock).mockResolvedValue([]);
       const scope = getReportScope({ id: "u4", role: "user" });
       await getNewLeads(baseFilters, scope);
-      const arg = (prismadb.crm_Leads.findMany as jest.Mock).mock.calls.at(-1)![0];
+      const arg = (crmDb.crm_Leads.findMany as jest.Mock).mock.calls.at(-1)![0];
       expect(arg.where.OR).toEqual(
         expect.arrayContaining([{ assigned_to: "u4" }, { createdBy: "u4" }]),
       );
@@ -74,7 +74,7 @@ describe("leads report actions", () => {
 
   describe("getContactsByAccount", () => {
     it("groups contacts by account name", async () => {
-      (prismadb.crm_Contacts.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Contacts.findMany as jest.Mock).mockResolvedValue([
         { assigned_accounts: { name: "Acme Corp" } },
         { assigned_accounts: { name: "Acme Corp" } },
         { assigned_accounts: null },

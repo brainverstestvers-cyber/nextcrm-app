@@ -28,7 +28,7 @@ const CRMTaskPage = async (props: TaskPageProps) => {
   const priorityText = (p: string | null) => taskPriorityText(tc, p);
   const params = await props.params;
   const { taskId } = params;
-  // getCrMTask already fetches CRM-scoped comments via the Prisma relation
+  // getCrMTask already fetches CRM-scoped comments via the SQL relation
   // on crm_Accounts_Tasks — do not call the Projects-module getTaskComments
   // from here, that's a cross-module boundary violation.
   const task: any = await getCrMTask(taskId);

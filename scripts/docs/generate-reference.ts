@@ -1,7 +1,7 @@
 // Generates the reference pages in apps/docs/content/docs/reference/ from the code.
 // Usage: pnpm docs:reference [--check]
 // Output is deterministic (sorted, no timestamps) so CI can regenerate and diff.
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -98,9 +98,9 @@ function mcpPage(): string {
 
 // ── Roles ───────────────────────────────────────────────────────────────
 function rolesPage(): string {
-  const entryPoints = execSync("git ls-files -- '*.ts' '*.tsx'", { encoding: "utf8" })
+  const entryPoints = execFileSync("git", ["ls-files","--cached","--others","--exclude-standard","--","*.ts","*.tsx"], {encoding:"utf8"})
     .split("\n")
-    .filter((f) => f && !f.includes("__tests__") && !f.startsWith("tests/"))
+    .filter((f) => f && existsSync(f) && !f.includes("__tests__") && !f.startsWith("tests/"))
     .filter((f) => !["lib/auth-server.ts", "lib/authz/session.ts"].includes(f))
     .filter((f) => /\bpartner:[ ]true\b/.test(readFileSync(f, "utf8")))
     .sort(byString);
@@ -132,29 +132,14 @@ function rolesPage(): string {
 
 // ── Environment variables ───────────────────────────────────────────────
 function envPage(): string {
-  const example = new Map<string, string>();
-  const lines = readFileSync(".env.example", "utf8").split("\n");
-  lines.forEach((line, i) => {
-    const m = line.match(/^([A-Z][A-Z0-9_]*)=(?:"[^"]*"|[^#\s]*)\s*(?:#\s*(.*))?$/);
-    if (!m) return;
-    let purpose = m[2]?.trim() ?? "";
-    if (!purpose) {
-      // The comment block above this line or above its group of variables.
-      let j = i - 1;
-      while (j >= 0 && /^[A-Z][A-Z0-9_]*=/.test(lines[j])) j--;
-      const block: string[] = [];
-      for (; j >= 0 && lines[j].startsWith("#"); j--) block.unshift(lines[j].replace(/^#\s?/, ""));
-      purpose = block.join(" ").trim();
-    }
-    example.set(m[1], purpose);
-  });
 
   const readIn = new Map<string, Set<string>>();
-  const files = execSync("git ls-files -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs'", { encoding: "utf8" })
+  const files = execFileSync("git", ["ls-files","--cached","--others","--exclude-standard","--","*.ts","*.tsx", "*.js","*.mjs","*.cjs"], {encoding:"utf8"})
     .split("\n")
-    .filter((f) => f && !/^(apps|docs|scripts|tests|e2e|__mocks__)\//.test(f))
+    .filter((f) => f && existsSync(f) && !/^(apps|docs|scripts|tests|e2e|__mocks__)\//.test(f))
     .filter((f) => !/(__tests__\/|\.test\.|\.spec\.|^jest\.|^playwright\.)/.test(f));
   for (const f of files) {
+    if (!existsSync(f)) continue;
     for (const m of Array.from(readFileSync(f, "utf8").matchAll(/process\.env(?:\.([A-Z][A-Z0-9_]*)|\[["']([A-Z][A-Z0-9_]*)["']\])/g))) {
       const name = m[1] ?? m[2];
       if (!readIn.has(name)) readIn.set(name, new Set());
@@ -162,22 +147,22 @@ function envPage(): string {
     }
   }
 
-  const names = Array.from(new Set(Array.from(example.keys()).concat(Array.from(readIn.keys())))).sort(byString);
+  const names = Array.from(new Set(Array.from(readIn.keys()))).sort(byString);
   const body = [
-    "Every variable listed in `.env.example` or read as `process.env.NAME` in the app code (tests, scripts and the docs app excluded). **Required** is \"yes\" when the `.env.example` comment says so and empty when it says nothing; **Purpose** is that comment. Variables read under a computed name are not listed. What each variable does and when you need it: [Configuration reference](/docs/admins/configuration).",
+    "Variables referenced in the application. Keep the private .env file out of version control.",
     "",
     `${names.length} variables.`,
     "",
-    "| Variable | Required | In `.env.example` | Purpose | Read in |",
-    "| --- | --- | --- | --- | --- |",
+    "| Variable | Read in |",
+    "| --- | --- |",
     ...names.map((name) => {
-      const purpose = example.get(name) ?? "";
+
       const where = Array.from(readIn.get(name) ?? []).sort(byString);
       const shown = where.slice(0, 3).map(code).join(", ") + (where.length > 3 ? ` +${where.length - 3} more` : "");
-      return `| ${code(name)} | ${/\brequired\b/i.test(purpose) ? "yes" : ""} | ${example.has(name) ? "yes" : "no"} | ${cell(purpose)} | ${shown} |`;
+      return `| ${code(name)} | ${shown} |`;
     }),
   ];
-  return page("Environment variables", "Every environment variable the app reads, from .env.example and the code.", body);
+  return page("Environment variables", "Every environment variable the app reads, from .env and the code.", body);
 }
 
 // ── Plugins ─────────────────────────────────────────────────────────────
@@ -190,7 +175,7 @@ async function pluginsPage(): Promise<string> {
     "The public plugins in `plugins/*`, the same set `scripts/plugins/generate-registry.mjs` puts into the registry. How plugins work: [Plugins](/docs/developers/plugins); installing and configuring them: [Plugins (admin)](/docs/admins/plugins).",
   ];
   for (const id of ids) {
-    const p = (await import(`@/plugins/${id}/plugin`)).default;
+    const p = require(`../../plugins/${id}/plugin`).default;
     body.push(
       "",
       `## ${cell(p.name)}`,

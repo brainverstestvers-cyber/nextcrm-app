@@ -1,4 +1,4 @@
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 import { getRegistry, type RegisteredPlugin } from "./registry";
 
 export interface PluginStateRow {
@@ -30,7 +30,7 @@ export function invalidatePluginCache(): void {
 
 export async function getPluginStates(): Promise<PluginStateRow[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.rows;
-  const rows = (await prismaBase.installedPlugin.findMany()) as PluginStateRow[];
+  const rows = (await storeBase.installedPlugin.findMany()) as PluginStateRow[];
   cache = { at: Date.now(), rows };
   return rows;
 }
@@ -46,7 +46,7 @@ export async function getEnabledPlugins(): Promise<RegisteredPlugin[]> {
 }
 
 export async function listPluginsForAdmin(): Promise<AdminPluginRow[]> {
-  // Lazy: lib/prisma reaches this module, so a static lib/authz import would form a cycle.
+  // Lazy: lib/supabase/db reaches this module, so a static lib/authz import would form a cycle.
   const { requireRole } = await import("@/lib/authz");
   await requireRole(["admin"]);
   const states = new Map((await getPluginStates()).map((r) => [r.id, r]));

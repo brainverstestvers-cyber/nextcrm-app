@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -22,7 +22,7 @@ export const getAccountsTasks = async (accountId: string) => {
     throw e;
   }
 
-  const data = await prismadb.crm_Accounts_Tasks.findMany({
+  const data = await crmDb.crm_Accounts_Tasks.findMany({
     where: {
       account: accountId,
       ...crmTaskReadScopeWhere(user),

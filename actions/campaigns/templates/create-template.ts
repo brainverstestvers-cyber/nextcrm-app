@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 
 // Strict: a server action takes whatever the client posts, the TypeScript type
@@ -31,7 +31,7 @@ export const createTemplate = async (data: {
   const parsed = createTemplateSchema.safeParse(data);
   if (!parsed.success) return { error: "Invalid input" };
 
-  return prismadb.crm_campaign_templates.create({
+  return crmDb.crm_campaign_templates.create({
     data: { ...parsed.data, created_by: user.id },
   });
 };

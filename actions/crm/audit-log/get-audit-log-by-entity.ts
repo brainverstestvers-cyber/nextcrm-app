@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadActivityForEntity,
@@ -28,7 +28,7 @@ export const getAuditLogByEntity = async (
 
   const take = 25;
 
-  const entries = await (prismadb as any).crm_AuditLog.findMany({
+  const entries = await (crmDb as any).crm_AuditLog.findMany({
     where: { entityType, entityId },
     orderBy: { createdAt: "desc" },
     take: take + 1,

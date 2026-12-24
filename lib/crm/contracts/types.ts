@@ -1,4 +1,4 @@
-import type { crm_Contracts_Status } from "@prisma/client";
+import type { crm_Contracts_Status } from "@/lib/supabase/models";
 
 /** Contract fields a caller may set: the contract form's and the MCP tools' fields. A key left out is not touched. */
 export interface ContractInput {

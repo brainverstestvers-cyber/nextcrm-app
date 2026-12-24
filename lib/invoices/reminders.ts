@@ -1,6 +1,6 @@
-import type { Prisma } from "@prisma/client";
+import type { SQL } from "@/lib/supabase/models";
 import { render } from "@react-email/render";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deliver } from "@/lib/deliver";
 import { InvoiceReminderEmail, reminderSubject } from "@/emails/InvoiceReminderEmail";
 import { invoicePdfLanguage } from "@/lib/invoices/pdf/i18n";
@@ -16,7 +16,7 @@ const UNPAID = {
   status: "OVERDUE",
   balanceDue: { gt: 0 },
   remindersPaused: false,
-} satisfies Prisma.InvoicesWhereInput;
+} satisfies SQL.Filter;
 
 /**
  * Who may be reminded. The balance does not include credit notes, so with one on the invoice we do not know what
@@ -27,7 +27,7 @@ const REMINDABLE = {
   pdfStorageKey: { not: null },
   account: { deletedAt: null },
   creditNotes: { none: { type: "CREDIT_NOTE", status: { notIn: ["DRAFT", "CANCELLED"] } } },
-} satisfies Prisma.InvoicesWhereInput;
+} satisfies SQL.Filter;
 
 /** The latest email of the invoice sent from the app. Its `to` is stored only once Resend took the mail. */
 const LAST_SENT = {
@@ -35,7 +35,7 @@ const LAST_SENT = {
   orderBy: { createdAt: "desc" },
   take: 1,
   select: { meta: true },
-} satisfies Prisma.Invoices$activityArgs;
+} satisfies SQL.Filter;
 
 /**
  * Where the reminder goes: to the address the invoice was last emailed to from the app, so that it reaches the same
@@ -43,7 +43,7 @@ const LAST_SENT = {
  */
 export function reminderRecipient(invoice: {
   account: { email: string | null };
-  activity: { meta: Prisma.JsonValue }[];
+  activity: { meta: SQL.JsonValue }[];
 }): string | null {
   const meta = invoice.activity[0]?.meta;
   const sentTo = meta && typeof meta === "object" && !Array.isArray(meta) ? meta.to : null;
@@ -56,13 +56,13 @@ export type DueReminder = { invoiceId: string; day: number; lastDay: number | nu
 
 /** The reminders due at `now`. An empty schedule, the default, means that reminders are off. */
 export async function findDueReminders(now: Date): Promise<{ due: DueReminder[]; noEmail: string[] }> {
-  const settings = await prismadb.invoice_Settings.findFirst({ select: { reminderDays: true } });
+  const settings = await crmDb.invoice_Settings.findFirst({ select: { reminderDays: true } });
   const schedule = settings?.reminderDays ?? [];
   if (schedule.length === 0) return { due: [], noEmail: [] };
 
   const oldest = startOfUtcDay(now);
   oldest.setUTCDate(oldest.getUTCDate() - Math.max(...schedule) - REMINDER_GRACE_DAYS);
-  const invoices = await prismadb.invoices.findMany({
+  const invoices = await crmDb.invoices.findMany({
     where: { ...REMINDABLE, dueDate: { gte: oldest } },
     select: {
       id: true, dueDate: true, lastReminderDay: true, account: { select: { email: true } }, activity: LAST_SENT,
@@ -87,7 +87,7 @@ export async function findDueReminders(now: Date): Promise<{ due: DueReminder[];
  * `lastReminderDay` this run has read. sendReminder checks the other conditions of REMINDABLE again.
  */
 export async function claimReminder({ invoiceId, day, lastDay }: DueReminder): Promise<boolean> {
-  const { count } = await prismadb.invoices.updateMany({
+  const { count } = await crmDb.invoices.updateMany({
     where: { ...UNPAID, id: invoiceId, lastReminderDay: lastDay },
     data: { lastReminderDay: day },
   });
@@ -96,7 +96,7 @@ export async function claimReminder({ invoiceId, day, lastDay }: DueReminder): P
 
 /** Gives the reminder back, so that the next run tries again. */
 export async function releaseReminder({ invoiceId, day, lastDay }: DueReminder): Promise<void> {
-  await prismadb.invoices.updateMany({
+  await crmDb.invoices.updateMany({
     where: { id: invoiceId, lastReminderDay: day },
     data: { lastReminderDay: lastDay },
   });
@@ -108,7 +108,7 @@ export async function releaseReminder({ invoiceId, day, lastDay }: DueReminder):
  * tries again within minutes under the same idempotency key, so Resend sends it at most once.
  */
 export async function sendReminder({ invoiceId, day }: DueReminder): Promise<{ to: string; balance: string } | null> {
-  const invoice = await prismadb.invoices.findFirst({
+  const invoice = await crmDb.invoices.findFirst({
     where: { ...REMINDABLE, id: invoiceId, lastReminderDay: day },
     select: {
       number: true, status: true, dueDate: true, balanceDue: true, currency: true,
@@ -120,7 +120,7 @@ export async function sendReminder({ invoiceId, day }: DueReminder): Promise<{ t
   const to = invoice && reminderRecipient(invoice);
   if (!invoice || !to) return null;
 
-  const settings = await prismadb.invoice_Settings.findFirst({ select: { companyName: true, companyEmail: true } });
+  const settings = await crmDb.invoice_Settings.findFirst({ select: { companyName: true, companyEmail: true } });
   const balance = invoice.balanceDue.toString();
   const texts = {
     number: invoice.number ?? "",
@@ -160,7 +160,7 @@ export async function sendReminder({ invoiceId, day }: DueReminder): Promise<{ t
 }
 
 export async function recordReminder({ invoiceId, day }: DueReminder, sent: { to: string; balance: string }) {
-  await prismadb.invoices.update({
+  await crmDb.invoices.update({
     where: { id: invoiceId },
     data: {
       reminderCount: { increment: 1 },

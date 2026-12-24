@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { AuthorizationError, assertCanWritePriceList } from "@/lib/authz";
 import { accountReadScopeWhere } from "@/lib/authz/scopes/crm";
@@ -10,14 +10,14 @@ import { cleanRule, createsListCycle, ruleProblems, type RuleFields } from "@/li
 import { paginationSchema, paginationArgs, listResponse, itemResponse, notFound, forbidden, validationError } from "../helpers";
 
 async function writableList(user: AuthzUser, id: string | null) {
-  const list = id ? await prismadb.crm_PriceLists.findUnique({ where: { id } }) : null;
+  const list = id ? await crmDb.crm_PriceLists.findUnique({ where: { id } }) : null;
   if (id && !list) notFound("PriceList");
   try { assertCanWritePriceList(user, list); } catch (e) { if (e instanceof AuthorizationError) forbidden(); throw e; }
   return list;
 }
 
 async function assertCurrency(code: string) {
-  if (!(await prismadb.currency.findFirst({ where: { code, isEnabled: true } }))) validationError("currency is not enabled");
+  if (!(await crmDb.currency.findFirst({ where: { code, isEnabled: true } }))) validationError("currency is not enabled");
 }
 
 const ruleSchema = z.object({
@@ -49,8 +49,8 @@ export const crmPriceListTools = [
     async handler(args: { includeArchived?: boolean; source?: "CRM" | "EXTERNAL"; limit: number; offset: number }) {
       const where = { ...(args.includeArchived ? {} : { isActive: true }), ...(args.source ? { source: args.source } : {}) };
       const [data, total] = await Promise.all([
-        prismadb.crm_PriceLists.findMany({ where, ...paginationArgs(args), orderBy: [{ name: "asc" }, { id: "asc" }] }),
-        prismadb.crm_PriceLists.count({ where }),
+        crmDb.crm_PriceLists.findMany({ where, ...paginationArgs(args), orderBy: [{ name: "asc" }, { id: "asc" }] }),
+        crmDb.crm_PriceLists.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -60,7 +60,7 @@ export const crmPriceListTools = [
     description: "Get a price list with its rules",
     schema: z.object({ id: z.string() }),
     async handler(args: { id: string }) {
-      const row = await prismadb.crm_PriceLists.findUnique({ where: { id: args.id }, include: { rules: true } });
+      const row = await crmDb.crm_PriceLists.findUnique({ where: { id: args.id }, include: { rules: true } });
       if (!row) notFound("PriceList");
       return itemResponse(row);
     },
@@ -72,7 +72,7 @@ export const crmPriceListTools = [
     async handler(args: { productId: string; quantity: number; date?: string; priceListId?: string; accountId?: string }, _userId: string, user: AuthzUser) {
       let priceListId = args.priceListId ?? null;
       if (!priceListId && args.accountId) {
-        const account = await prismadb.crm_Accounts.findFirst({ where: { id: args.accountId, ...accountReadScopeWhere(user) }, select: { id: true } });
+        const account = await crmDb.crm_Accounts.findFirst({ where: { id: args.accountId, ...accountReadScopeWhere(user) }, select: { id: true } });
         if (!account) notFound("Account");
         priceListId = await resolvePriceListId(args.accountId);
       }
@@ -93,7 +93,7 @@ export const crmPriceListTools = [
     async handler(args: { name: string; currency: string }, userId: string, user: AuthzUser) {
       await writableList(user, null);
       await assertCurrency(args.currency);
-      const row = await prismadb.crm_PriceLists.create({ data: { name: args.name, currency: args.currency, createdBy: userId, updatedBy: userId } });
+      const row = await crmDb.crm_PriceLists.create({ data: { name: args.name, currency: args.currency, createdBy: userId, updatedBy: userId } });
       await writeAuditLog({ entityType: "price_list", entityId: row.id, action: "created", changes: null, userId });
       return itemResponse(row);
     },
@@ -106,7 +106,7 @@ export const crmPriceListTools = [
       await writableList(user, args.id);
       if (args.currency) await assertCurrency(args.currency);
       const { id, ...data } = args;
-      const row = await prismadb.crm_PriceLists.update({ where: { id }, data: { ...data, updatedBy: userId } });
+      const row = await crmDb.crm_PriceLists.update({ where: { id }, data: { ...data, updatedBy: userId } });
       await writeAuditLog({ entityType: "price_list", entityId: id, action: "updated", changes: null, userId });
       return itemResponse(row);
     },
@@ -117,7 +117,7 @@ export const crmPriceListTools = [
     schema: z.object({ id: z.string() }),
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
       await writableList(user, args.id);
-      const row = await prismadb.crm_PriceLists.update({ where: { id: args.id }, data: { isActive: false, updatedBy: userId } });
+      const row = await crmDb.crm_PriceLists.update({ where: { id: args.id }, data: { isActive: false, updatedBy: userId } });
       await writeAuditLog({ entityType: "price_list", entityId: args.id, action: "updated", changes: null, userId });
       return itemResponse(row);
     },
@@ -129,22 +129,22 @@ export const crmPriceListTools = [
     async handler(args: z.infer<typeof ruleSchema>, userId: string, user: AuthzUser) {
       await writableList(user, args.priceListId);
       const { priceListId, ruleId, dateStart, dateEnd, ...rest } = args;
-      if (ruleId && (await prismadb.crm_PriceListRules.findUnique({ where: { id: ruleId } }))?.priceListId !== priceListId) notFound("PriceListRule");
+      if (ruleId && (await crmDb.crm_PriceListRules.findUnique({ where: { id: ruleId } }))?.priceListId !== priceListId) notFound("PriceListRule");
       const fields: RuleFields = { ...rest, dateStart: dateStart ? new Date(dateStart) : null, dateEnd: dateEnd ? new Date(dateEnd) : null };
       const problems = ruleProblems(fields, priceListId);
       if (problems.length) validationError(problems.join(","));
       const data = cleanRule(fields);
       if (data.basePriceListId) {
-        if (!(await prismadb.crm_PriceLists.findUnique({ where: { id: data.basePriceListId } }))) notFound("PriceList");
-        const edges = (await prismadb.crm_PriceListRules.findMany({
+        if (!(await crmDb.crm_PriceLists.findUnique({ where: { id: data.basePriceListId } }))) notFound("PriceList");
+        const edges = (await crmDb.crm_PriceListRules.findMany({
           where: { basePriceListId: { not: null }, ...(ruleId ? { id: { not: ruleId } } : {}) },
           select: { priceListId: true, basePriceListId: true },
         })) as { priceListId: string; basePriceListId: string }[];
         if (createsListCycle(priceListId, data.basePriceListId, edges)) validationError("cycle");
       }
       const row = ruleId
-        ? await prismadb.crm_PriceListRules.update({ where: { id: ruleId }, data })
-        : await prismadb.crm_PriceListRules.create({ data: { ...data, priceListId } });
+        ? await crmDb.crm_PriceListRules.update({ where: { id: ruleId }, data })
+        : await crmDb.crm_PriceListRules.create({ data: { ...data, priceListId } });
       await writeAuditLog({ entityType: "price_list_rule", entityId: row.id, action: ruleId ? "updated" : "created", changes: null, userId });
       return itemResponse(row);
     },
@@ -154,10 +154,10 @@ export const crmPriceListTools = [
     description: "Delete a price list rule (manager or admin; not external lists)",
     schema: z.object({ id: z.string() }),
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
-      const rule = await prismadb.crm_PriceListRules.findUnique({ where: { id: args.id } });
+      const rule = await crmDb.crm_PriceListRules.findUnique({ where: { id: args.id } });
       if (!rule) notFound("PriceListRule");
       await writableList(user, rule.priceListId);
-      await prismadb.crm_PriceListRules.delete({ where: { id: args.id } });
+      await crmDb.crm_PriceListRules.delete({ where: { id: args.id } });
       await writeAuditLog({ entityType: "price_list_rule", entityId: args.id, action: "deleted", changes: null, userId });
       return itemResponse({ id: args.id });
     },

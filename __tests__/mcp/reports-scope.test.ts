@@ -5,7 +5,7 @@ const mockSales = { getOppsByMonth: jest.fn().mockResolvedValue([]) };
 const mockUsers = { getUserGrowth: jest.fn().mockResolvedValue([]) };
 jest.mock("@/actions/reports/sales", () => mockSales);
 jest.mock("@/actions/reports/users", () => mockUsers);
-jest.mock("@/lib/prisma", () => ({ prismadb: {} }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: {} }));
 
 import { reportTools } from "@/lib/mcp/tools/reports";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";

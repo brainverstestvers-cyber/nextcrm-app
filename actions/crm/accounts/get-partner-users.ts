@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireRole } from "@/lib/authz";
 
 /** Active users with role partner, for the account Partner picker (admins and managers only). */
@@ -9,7 +9,7 @@ export const getPartnerUsers = async () => {
   } catch {
     return [];
   }
-  return prismadb.users.findMany({
+  return crmDb.users.findMany({
     where: { role: "partner", userStatus: "ACTIVE" },
     select: { id: true, name: true, email: true },
     orderBy: { name: "asc" },

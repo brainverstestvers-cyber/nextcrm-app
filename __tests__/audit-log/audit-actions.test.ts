@@ -1,4 +1,4 @@
-import { crm_AuditLog_Action } from "@prisma/client";
+import { crm_AuditLog_Action } from "@/lib/supabase/models";
 import type { AuditAction } from "@/lib/audit-log";
 
 // Every action writeAuditLog accepts must exist in the DB enum,

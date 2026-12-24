@@ -1,26 +1,26 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => {
-  const prismadb: Record<string, unknown> = {
+jest.mock("@/lib/supabase/db", () => {
+  const crmDb: Record<string, unknown> = {
     users: { findUnique: jest.fn(), update: jest.fn() },
     crm_Accounts: { findMany: jest.fn(), updateMany: jest.fn() },
   };
-  prismadb.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(prismadb));
-  return { prismadb };
+  crmDb.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(crmDb));
+  return { crmDb };
 });
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { setUserRole } from "../set-role";
 import { writeAuditLog } from "@/lib/audit-log";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const fu = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const upd = prismadb.users.update as jest.MockedFunction<
-  typeof prismadb.users.update
+const upd = crmDb.users.update as jest.MockedFunction<
+  typeof crmDb.users.update
 >;
 
 beforeEach(() => jest.clearAllMocks());
@@ -82,7 +82,7 @@ describe("setUserRole", () => {
   });
 
   describe("leaving the partner role", () => {
-    const accounts = prismadb.crm_Accounts as unknown as Record<string, jest.Mock>;
+    const accounts = crmDb.crm_Accounts as unknown as Record<string, jest.Mock>;
 
     // requireRole reads the actor, then the action reads the target's old role.
     function adminChanging(targetOldRole: string) {
@@ -99,7 +99,7 @@ describe("setUserRole", () => {
 
       const res = await setUserRole("p", "user");
       expect(res).toEqual({ data: expect.objectContaining({ id: "p" }) });
-      expect(prismadb.$transaction).toHaveBeenCalledTimes(1);
+      expect(crmDb.$transaction).toHaveBeenCalledTimes(1);
       expect(upd.mock.calls[0]![0]!.data).toEqual({ role: "user", partnerAccountId: null });
       expect(accounts.updateMany).toHaveBeenCalledWith({
         where: { partnerUserId: "p" },
@@ -123,7 +123,7 @@ describe("setUserRole", () => {
     it("leaves partner links alone for other role changes", async () => {
       adminChanging("user");
       await setUserRole("p", "manager");
-      expect(prismadb.$transaction).not.toHaveBeenCalled();
+      expect(crmDb.$transaction).not.toHaveBeenCalled();
       expect(accounts.updateMany).not.toHaveBeenCalled();
       expect(upd.mock.calls[0]![0]!.data).toEqual({ role: "manager" });
     });

@@ -18,7 +18,7 @@ import { CONTACT_PRESET_FIELDS } from "@/lib/enrichment/presets/contact-fields";
 import { fieldLabel, fieldLabelKey } from "@/lib/enrichment/presets/field-label";
 import { ALL_TARGET_PRESET_FIELDS } from "@/lib/enrichment/presets/target-fields";
 import { STAGE_KINDS } from "@/lib/crm/stage-kinds";
-import { ExchangeRateSource, Invoice_Status, crm_Activity_Type, crm_Enrichment_Status } from "@prisma/client";
+import { ExchangeRateSource, Invoice_Status, crm_Activity_Type, crm_Enrichment_Status } from "@/lib/supabase/models";
 import { REPORT_CATEGORIES } from "@/actions/reports/types";
 import { CHART_SERIES } from "@/components/reports/ReportChart";
 

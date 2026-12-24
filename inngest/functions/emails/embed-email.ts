@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   buildEmbeddingText,
   computeContentHash,
@@ -17,7 +17,7 @@ export const embedEmail = inngest.createFunction(
   async ({ event }: { event: { data: { emailId: string } } }) => {
     const { emailId } = event.data;
 
-    const email = await prismadb.email.findUnique({
+    const email = await crmDb.email.findUnique({
       where: { id: emailId },
       select: { id: true, subject: true, bodyText: true, fromEmail: true },
     });
@@ -28,7 +28,7 @@ export const embedEmail = inngest.createFunction(
 
     const newHash = computeContentHash(text);
 
-    const existing = await prismadb.emailEmbedding.findUnique({
+    const existing = await crmDb.emailEmbedding.findUnique({
       where: { emailId },
       select: { contentHash: true },
     });
@@ -37,7 +37,7 @@ export const embedEmail = inngest.createFunction(
     const embedding = await generateEmbedding(text);
     const vector = toVectorLiteral(embedding);
 
-    await prismadb.$executeRaw`
+    await crmDb.$executeRaw`
       INSERT INTO "EmailEmbedding" ("id", "emailId", "embedding", "contentHash", "embeddedAt")
       VALUES (gen_random_uuid(), ${emailId}::uuid, ${vector}::vector, ${newHash}, NOW())
       ON CONFLICT ("emailId")

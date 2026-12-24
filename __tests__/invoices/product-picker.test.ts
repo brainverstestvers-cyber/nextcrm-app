@@ -1,7 +1,7 @@
 /**
  * The invoice forms offer only active products that are not deleted. A product
  * deleted from the web app or over MCP keeps its status, so the picker query
- * must filter deletedAt itself. No DB: Prisma is a recording stub.
+ * must filter deletedAt itself. No DB: SQL is a recording stub.
  */
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn(async () => ({ user: { id: "u1", role: "user" } })) }));
 jest.mock("@/lib/auth-client", () => ({}));
@@ -11,8 +11,8 @@ jest.mock("@/app/[locale]/(routes)/invoices/data/get-invoices", () => ({
 }));
 
 const mockProductQueries: unknown[] = [];
-jest.mock("@/lib/prisma", () => ({
-  prismadb: new Proxy(
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: new Proxy(
     {},
     {
       get: (_t, model: string) =>

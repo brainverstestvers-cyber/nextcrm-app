@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { serializeDecimalsList } from "@/lib/serialize-decimals";
 import {
   requireAuthenticated,
@@ -33,22 +33,22 @@ export const getAllCrmData = cache(async () => {
     exchangeRates,
     productCategories,
   ] = await Promise.all([
-    prismadb.crm_Accounts.findMany({ where: accountReadScopeWhere(user) }),
-    prismadb.crm_Opportunities.findMany({ where: opportunityReadScopeWhere(user) }),
-    prismadb.crm_Leads.findMany({ where: leadReadScopeWhere(user) }),
-    prismadb.crm_Contacts.findMany({ where: contactReadScopeWhere(user) }),
-    prismadb.crm_Contracts.findMany({ where: contractReadScopeWhere(user) }),
-    prismadb.crm_Opportunities_Type.findMany({}),
-    prismadb.crm_Opportunities_Sales_Stages.findMany({}),
-    prismadb.crm_campaigns.findMany({ where: campaignReadScopeWhere(user) }),
-    prismadb.crm_Industry_Type.findMany({}),
-    prismadb.crm_Contact_Types.findMany({ orderBy: { name: "asc" } }),
-    prismadb.crm_Lead_Sources.findMany({ orderBy: { name: "asc" } }),
-    prismadb.crm_Lead_Statuses.findMany({ orderBy: { name: "asc" } }),
-    prismadb.crm_Lead_Types.findMany({ orderBy: { name: "asc" } }),
-    prismadb.currency.findMany({ where: { isEnabled: true }, orderBy: { code: "asc" } }),
-    prismadb.exchangeRate.findMany(),
-    prismadb.crm_ProductCategories.findMany({
+    crmDb.crm_Accounts.findMany({ where: accountReadScopeWhere(user) }),
+    crmDb.crm_Opportunities.findMany({ where: opportunityReadScopeWhere(user) }),
+    crmDb.crm_Leads.findMany({ where: leadReadScopeWhere(user) }),
+    crmDb.crm_Contacts.findMany({ where: contactReadScopeWhere(user) }),
+    crmDb.crm_Contracts.findMany({ where: contractReadScopeWhere(user) }),
+    crmDb.crm_Opportunities_Type.findMany({}),
+    crmDb.crm_Opportunities_Sales_Stages.findMany({}),
+    crmDb.crm_campaigns.findMany({ where: campaignReadScopeWhere(user) }),
+    crmDb.crm_Industry_Type.findMany({}),
+    crmDb.crm_Contact_Types.findMany({ orderBy: { name: "asc" } }),
+    crmDb.crm_Lead_Sources.findMany({ orderBy: { name: "asc" } }),
+    crmDb.crm_Lead_Statuses.findMany({ orderBy: { name: "asc" } }),
+    crmDb.crm_Lead_Types.findMany({ orderBy: { name: "asc" } }),
+    crmDb.currency.findMany({ where: { isEnabled: true }, orderBy: { code: "asc" } }),
+    crmDb.exchangeRate.findMany(),
+    crmDb.crm_ProductCategories.findMany({
       where: { isActive: true },
       orderBy: { order: "asc" },
     }),

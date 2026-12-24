@@ -26,10 +26,10 @@ const mockFind = (where: Row) => mockDeals.filter((d) => mockMatches(d, where));
 jest.mock("@/inngest/client", () => ({
   inngest: { createFunction: (_config: unknown, handler: unknown) => handler },
 }));
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const none = { count: async () => 0 };
   return {
-    prismadb: {
+    crmDb: {
       crm_Opportunities: {
         findMany: async ({ where }: { where: Row }) => mockFind(where),
         count: async ({ where }: { where: Row }) => mockFind(where).length,

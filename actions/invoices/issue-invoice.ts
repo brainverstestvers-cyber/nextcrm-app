@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { Decimal } from "decimal.js";
 import { computeInvoiceTotals } from "@/lib/invoices/totals";
@@ -27,7 +27,7 @@ export async function issueInvoice(raw: unknown) {
   const input = issueInvoiceSchema.parse(raw);
 
   // Read invoice and settings outside the transaction to avoid holding locks during network calls
-  const invoice = await prismadb.invoices.findUniqueOrThrow({
+  const invoice = await crmDb.invoices.findUniqueOrThrow({
     where: { id: input.invoiceId },
     include: {
       lineItems: { include: { taxRate: true } },
@@ -49,7 +49,7 @@ export async function issueInvoice(raw: unknown) {
     throw new Error("Invoice must have at least one line item");
   }
 
-  const settings = await prismadb.invoice_Settings.findFirst();
+  const settings = await crmDb.invoice_Settings.findFirst();
   if (!settings) {
     throw new Error("Invoice settings not configured. Please configure in Admin > Invoices.");
   }
@@ -73,7 +73,7 @@ export async function issueInvoice(raw: unknown) {
     };
   }
 
-  const issueInTransaction = () => prismadb.$transaction(
+  const issueInTransaction = () => crmDb.$transaction(
     async (tx) => {
       // Calendar dates are kept as UTC midnight of the day; today is the day in the app's time zone, and it also
       // decides the number's year and month
@@ -151,7 +151,7 @@ export async function issueInvoice(raw: unknown) {
     { isolationLevel: "Serializable" }
   ).catch(async (err) => {
     // Rolled back, with the number. The other run may have won the invoice, or only the series.
-    const { status, updatedAt } = await prismadb.invoices.findUniqueOrThrow({
+    const { status, updatedAt } = await crmDb.invoices.findUniqueOrThrow({
       where: { id: invoice.id },
       select: { status: true, updatedAt: true },
     });
@@ -183,7 +183,7 @@ export async function issueInvoice(raw: unknown) {
     const storageKey = await uploadInvoicePdf(result.id, pdfBuffer);
 
     // A regenerated PDF may be there already, and it is the newer one
-    await prismadb.invoices.updateMany({
+    await crmDb.invoices.updateMany({
       where: { id: result.id, pdfStorageKey: null },
       data: { pdfStorageKey: storageKey, pdfGeneratedAt: new Date() },
     });

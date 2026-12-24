@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 
@@ -21,9 +21,9 @@ export const createProject = async (data: {
   if (!description) return { error: "Missing project description" };
 
   try {
-    const boardsCount = await prismadb.boards.count();
+    const boardsCount = await crmDb.boards.count();
 
-    const newBoard = await prismadb.boards.create({
+    const newBoard = await crmDb.boards.create({
       data: {
         v: 0,
         user: user.id,
@@ -36,7 +36,7 @@ export const createProject = async (data: {
       },
     });
 
-    await prismadb.sections.create({
+    await crmDb.sections.create({
       data: {
         v: 0,
         board: newBoard.id,

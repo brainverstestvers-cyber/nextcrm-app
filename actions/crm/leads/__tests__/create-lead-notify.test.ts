@@ -6,8 +6,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError: class AuthenticationError extends Error {},
 }));
 jest.mock("@/lib/authz/assignable-user", () => ({ assertAssignableUser: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: { create: jest.fn().mockResolvedValue({ id: "l-1", firstName: null, lastName: "X" }) },
     users: { findFirst: jest.fn() },
   },
@@ -18,11 +18,11 @@ jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/sendmail", () => ({ __esModule: true, default: jest.fn() }));
 
 import { requireAuthenticated } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import sendEmail from "@/lib/sendmail";
 import { createLead } from "@/actions/crm/leads/create-lead";
 
-const findUser = prismadb.users.findFirst as jest.Mock;
+const findUser = crmDb.users.findFirst as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();

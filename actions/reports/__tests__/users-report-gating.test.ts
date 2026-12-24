@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: {
       findUnique: jest.fn(),
       groupBy: jest.fn(),
@@ -11,11 +11,11 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUsersByRole } from "../users";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -31,7 +31,7 @@ describe("users-report gating", () => {
   it("manager allowed", async () => {
     gs.mockResolvedValue({ user: { id: "m" } } as any);
     fu.mockResolvedValue({ id: "m", role: "manager" } as any);
-    (prismadb.users.groupBy as jest.Mock).mockResolvedValue([]);
+    (crmDb.users.groupBy as jest.Mock).mockResolvedValue([]);
     await expect(
       getUsersByRole({ dateFrom: new Date(), dateTo: new Date() }),
     ).resolves.toBeDefined();

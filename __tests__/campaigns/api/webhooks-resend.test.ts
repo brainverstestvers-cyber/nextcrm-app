@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_campaign_sends: {
       findFirst: jest.fn(),
       update: jest.fn(),
@@ -9,7 +9,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { createHmac } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { POST } from "@/app/api/campaigns/webhooks/resend/route";
 import { verifyResendSignature } from "@/lib/campaigns/resend-signature";
 
@@ -103,7 +103,7 @@ describe("Resend webhook handler", () => {
     // A real Resend event carries BOTH ids; `message_id` is the RFC 5322 header
     // (`<...@...>`) and must NOT be used for the lookup — only `email_id` matches
     // the stored `resend_message_id`.
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
       id: "send-1",
       clicked_at: null,
     });
@@ -120,12 +120,12 @@ describe("Resend webhook handler", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(prismadb.crm_campaign_sends.findFirst).toHaveBeenCalledWith(
+    expect(crmDb.crm_campaign_sends.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ resend_message_id: "re_abc123" }),
       })
     );
-    expect(prismadb.crm_campaign_sends.update).toHaveBeenCalledWith(
+    expect(crmDb.crm_campaign_sends.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "send-1" },
         data: { clicked_at: expect.any(Date) },
@@ -134,24 +134,24 @@ describe("Resend webhook handler", () => {
   });
 
   it("does not overwrite opened_at if already set", async () => {
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
       id: "send-1",
       opened_at: new Date("2026-03-10"),
     });
     // simulate: update is not called when opened_at is already set
-    expect(prismadb.crm_campaign_sends.update).not.toHaveBeenCalled();
+    expect(crmDb.crm_campaign_sends.update).not.toHaveBeenCalled();
   });
 
   it("sets opened_at when null", async () => {
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
       id: "send-1",
       opened_at: null,
     });
-    await (prismadb.crm_campaign_sends.update as jest.Mock)({
+    await (crmDb.crm_campaign_sends.update as jest.Mock)({
       where: { id: "send-1" },
       data: { opened_at: new Date() },
     });
-    expect(prismadb.crm_campaign_sends.update).toHaveBeenCalledWith(
+    expect(crmDb.crm_campaign_sends.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "send-1" } })
     );
   });

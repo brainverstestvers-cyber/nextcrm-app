@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { emailTranslator } from "@/lib/email-i18n";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { deliver } from "@/lib/deliver";
 import NewTaskFromCRMEmail from "@/emails/NewTaskFromCRM";
@@ -60,7 +60,7 @@ export const createTask = async (data: {
   }
 
   try {
-    const task = await prismadb.crm_Accounts_Tasks.create({
+    const task = await crmDb.crm_Accounts_Tasks.create({
       data: {
         v: 0,
         priority,
@@ -80,7 +80,7 @@ export const createTask = async (data: {
     // Notification to user who is not a task creator
     if (user !== session.user.id) {
       try {
-        const notifyRecipient = await prismadb.users.findUnique({
+        const notifyRecipient = await crmDb.users.findUnique({
           where: { id: user },
         });
 
@@ -107,7 +107,7 @@ export const createTask = async (data: {
 
     // Notification to account watchers
     try {
-      const accountWatchers = await prismadb.accountWatchers.findMany({
+      const accountWatchers = await crmDb.accountWatchers.findMany({
         where: {
           account_id: account,
           user_id: { not: session.user.id },

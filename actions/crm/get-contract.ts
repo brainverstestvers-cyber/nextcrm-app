@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadContract,
@@ -27,7 +27,7 @@ export const getContract = async (contractId: string) => {
     throw e;
   }
 
-  return prismadb.crm_Contracts.findUnique({
+  return crmDb.crm_Contracts.findUnique({
     where: { id: contractId, deletedAt: null },
     include: {
       assigned_account: { select: { id: true, name: true } },

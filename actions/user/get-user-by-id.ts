@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export async function getUserById(userId: string) {
   const session = await getSession({ partner: true });
@@ -9,7 +9,7 @@ export async function getUserById(userId: string) {
   // A partner's user directory is himself (partner-role spec).
   if (session.user.role === "partner" && userId !== session.user.id) return null;
 
-  const user = await prismadb.users.findFirst({
+  const user = await crmDb.users.findFirst({
     where: { id: userId, userStatus: "ACTIVE" },
     select: { id: true, name: true, avatar: true },
   });

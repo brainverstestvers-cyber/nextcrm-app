@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   paginationSchema,
   paginationArgs,
@@ -37,12 +37,12 @@ export const crmTargetTools = [
     async handler(args: { limit: number; offset: number }, _userId: string, user: AuthzUser) {
       const where = targetReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_Targets.findMany({
+        crmDb.crm_Targets.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Targets.count({ where }),
+        crmDb.crm_Targets.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -52,7 +52,7 @@ export const crmTargetTools = [
     description: "Get a single CRM target by ID",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const target = await prismadb.crm_Targets.findFirst({
+      const target = await crmDb.crm_Targets.findFirst({
         where: { id: args.id, ...targetReadScopeWhere(user) },
       });
       if (!target) notFound("Target");
@@ -78,12 +78,12 @@ export const crmTargetTools = [
         ],
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Targets.findMany({
+        crmDb.crm_Targets.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Targets.count({ where }),
+        crmDb.crm_Targets.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

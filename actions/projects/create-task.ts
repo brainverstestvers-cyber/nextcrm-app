@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { emailTranslator } from "@/lib/email-i18n";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import NewTaskFromProject from "@/emails/NewTaskFromProject";
 import { deliver } from "@/lib/deliver";
@@ -48,18 +48,18 @@ export const createTask = async (data: {
   }
 
   try {
-    const sectionId = await prismadb.sections.findFirst({
+    const sectionId = await crmDb.sections.findFirst({
       where: { board },
       orderBy: { position: "asc" },
     });
 
     if (!sectionId) return { error: "No section found" };
 
-    const tasksCount = await prismadb.tasks.count({
+    const tasksCount = await crmDb.tasks.count({
       where: { section: sectionId.id },
     });
 
-    const task = await prismadb.tasks.create({
+    const task = await crmDb.tasks.create({
       data: {
         v: 0,
         priority,
@@ -75,7 +75,7 @@ export const createTask = async (data: {
       },
     });
 
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: board },
       data: { updatedAt: new Date() },
     });
@@ -83,11 +83,11 @@ export const createTask = async (data: {
     // Send email notification if assigning to a different user
     if (user !== session.user.id) {
       try {
-        const notifyRecipient = await prismadb.users.findUnique({
+        const notifyRecipient = await crmDb.users.findUnique({
           where: { id: user },
         });
 
-        const boardData = await prismadb.boards.findUnique({
+        const boardData = await crmDb.boards.findUnique({
           where: { id: board },
         });
 

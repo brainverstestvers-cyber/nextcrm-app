@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/audit-log";
 import {
@@ -31,12 +31,12 @@ export async function setCaseStudyCandidate(
     throw e;
   }
 
-  const account = await prismadb.crm_Accounts.findFirst({
+  const account = await crmDb.crm_Accounts.findFirst({
     where: { id: accountId, deletedAt: null },
   });
   if (!account) return { error: "Account not found" };
 
-  await prismadb.crm_Accounts.update({
+  await crmDb.crm_Accounts.update({
     where: { id: accountId },
     data: {
       case_study_candidate: candidate,
@@ -76,14 +76,14 @@ export async function setCaseStudyApproved(
     throw e;
   }
 
-  const account = await prismadb.crm_Accounts.findFirst({
+  const account = await crmDb.crm_Accounts.findFirst({
     where: { id: accountId, deletedAt: null },
   });
   if (!account) return { error: "Account not found" };
   if (approved && !account.case_study_candidate)
     return { error: "Flag the account as a case-study candidate first." };
 
-  await prismadb.crm_Accounts.update({
+  await crmDb.crm_Accounts.update({
     where: { id: accountId },
     data: { case_study_approved: approved, updatedBy: approver.id },
   });

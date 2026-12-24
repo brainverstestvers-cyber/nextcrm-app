@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated } from "@/lib/authz";
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -8,7 +8,7 @@ export type PriceListRow = { id: string; name: string; currency: string; isActiv
 
 export async function getPriceLists(opts: { includeArchived?: boolean } = {}): Promise<PriceListRow[]> {
   await requireAuthenticated();
-  const rows = await prismadb.crm_PriceLists.findMany({
+  const rows = await crmDb.crm_PriceLists.findMany({
     where: opts.includeArchived ? {} : { isActive: true },
     orderBy: { name: "asc" },
     include: { _count: { select: { rules: true, baseFor: true } } },
@@ -18,7 +18,7 @@ export async function getPriceLists(opts: { includeArchived?: boolean } = {}): P
 
 export async function getPriceList(id: string) {
   await requireAuthenticated();
-  const row = await prismadb.crm_PriceLists.findUnique({
+  const row = await crmDb.crm_PriceLists.findUnique({
     where: { id },
     include: { _count: { select: { baseFor: true } }, rules: { include: { product: { select: { name: true } }, category: { select: { name: true } }, basePriceList: { select: { name: true } } } } },
   });
@@ -40,5 +40,5 @@ export type PriceListDetail = NonNullable<Awaited<ReturnType<typeof getPriceList
 
 export async function getPriceListOptions() {
   await requireAuthenticated();
-  return prismadb.crm_PriceLists.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } });
+  return crmDb.crm_PriceLists.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } });
 }

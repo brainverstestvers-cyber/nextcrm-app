@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { accountReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { createAccount, deleteAccount, updateAccount } from "@/lib/crm/accounts/service";
@@ -60,12 +60,12 @@ export const crmAccountTools = [
     ) {
       const where = accountReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_Accounts.findMany({
+        crmDb.crm_Accounts.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Accounts.count({ where }),
+        crmDb.crm_Accounts.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -75,7 +75,7 @@ export const crmAccountTools = [
     description: "Get a single CRM account by ID (visible to the authenticated user)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const account = await prismadb.crm_Accounts.findFirst({
+      const account = await crmDb.crm_Accounts.findFirst({
         where: { id: args.id, ...accountReadScopeWhere(user) },
       });
       if (!account) notFound("Account");
@@ -121,12 +121,12 @@ export const crmAccountTools = [
         ],
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Accounts.findMany({
+        crmDb.crm_Accounts.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Accounts.count({ where }),
+        crmDb.crm_Accounts.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

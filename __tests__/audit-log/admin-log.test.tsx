@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import { crm_AuditLog_Action } from "@prisma/client";
+import { crm_AuditLog_Action } from "@/lib/supabase/models";
 import en from "@/locales/en.json";
 
 // Jest compiles JSX in classic mode, so the component file needs React in scope.

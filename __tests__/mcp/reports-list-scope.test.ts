@@ -1,8 +1,8 @@
 // reports_list used to return every saved report config regardless of owner,
 // while the web report pages show users only their own and shared ones.
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Report_Config: {
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
@@ -10,7 +10,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { reportTools } from "@/lib/mcp/tools/reports";
 
 type Role = "user" | "manager" | "admin";
@@ -18,7 +18,7 @@ const list = (args: any, user: { id: string; role: Role }) => {
   const t = reportTools.find((x) => x.name === "reports_list")!;
   return (t.handler as any)({ limit: 20, offset: 0, ...args }, user.id, user);
 };
-const findMany = prismadb.crm_Report_Config.findMany as jest.Mock;
+const findMany = crmDb.crm_Report_Config.findMany as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
 

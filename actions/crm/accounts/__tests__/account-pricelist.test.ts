@@ -4,20 +4,20 @@ jest.mock("@/lib/authz", () => ({
 }));
 // The checks run in lib/crm/accounts/service.ts, which imports the leaf modules.
 jest.mock("@/lib/authz/scopes/crm", () => ({ PARTNER_EDIT: { partnerEdit: true }, assertCanWriteAccount: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Accounts: { update: jest.fn().mockResolvedValue({ id: "acc-1" }), findUnique: jest.fn().mockResolvedValue({ id: "acc-1", pricelist_id: "L" }), create: jest.fn().mockResolvedValue({ id: "acc-1" }) }, crm_PriceLists: { findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({ L: { id: "L", isActive: true }, M: { id: "M", isActive: true }, OLD: { id: "OLD", isActive: false } } as Record<string, unknown>)[where.id] ?? null) } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Accounts: { update: jest.fn().mockResolvedValue({ id: "acc-1" }), findUnique: jest.fn().mockResolvedValue({ id: "acc-1", pricelist_id: "L" }), create: jest.fn().mockResolvedValue({ id: "acc-1" }) }, crm_PriceLists: { findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({ L: { id: "L", isActive: true }, M: { id: "M", isActive: true }, OLD: { id: "OLD", isActive: false } } as Record<string, unknown>)[where.id] ?? null) } },
 }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn(() => null) }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/plugins/action-errors", () => ({ pluginRuleErrorMessage: jest.fn(async () => null) }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated } from "@/lib/authz";
 import { createAccount } from "@/actions/crm/accounts/create-account";
 import { updateAccount } from "@/actions/crm/accounts/update-account";
 
-const db = prismadb as unknown as { crm_Accounts: Record<string, jest.Mock> };
+const db = crmDb as unknown as { crm_Accounts: Record<string, jest.Mock> };
 const as = (role: string) => (requireAuthenticated as jest.Mock).mockResolvedValue({ id: "u1", role });
 
 beforeEach(() => jest.clearAllMocks());

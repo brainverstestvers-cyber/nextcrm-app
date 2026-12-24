@@ -15,15 +15,15 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   tryScopedUpdateContact: jest.fn(),
 }));
 jest.mock("@/lib/authz/assignable-user", () => ({ assertAssignableUser: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contacts: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     users: { findFirst: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import sendEmail from "@/lib/sendmail";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -33,7 +33,7 @@ import { AuthorizationError } from "@/lib/authz/errors";
 import * as svc from "@/lib/crm/contacts/service";
 import { ContactError } from "@/lib/crm/contacts/types";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "u1", role: "user" as const };
 const PARTNER = { id: "p1", role: "partner" as const };
 const ADMIN = { id: "a1", role: "admin" as const };
@@ -100,7 +100,7 @@ describe("createContact", () => {
 
   it("a linked account needs write access with the partner opt-in; a denied one writes nothing", async () => {
     await svc.createContact(USER, { last_name: "X", accountsIDs: "acc" });
-    expect(assertCanWriteAccount).toHaveBeenCalledWith(USER, "acc", { partnerEdit: true }, prismadb);
+    expect(assertCanWriteAccount).toHaveBeenCalledWith(USER, "acc", { partnerEdit: true }, crmDb);
     expect(created().accountsIDs).toBe("acc");
 
     jest.clearAllMocks();
@@ -183,7 +183,7 @@ describe("updateContact", () => {
 
     (assertCanWriteAccount as jest.Mock).mockRejectedValueOnce(new AuthorizationError());
     expect(await code(svc.updateContact(USER, "C", { accountsIDs: "foreign" }))).toBe("forbidden");
-    expect(assertCanWriteAccount).toHaveBeenCalledWith(USER, "foreign", { partnerEdit: true }, prismadb);
+    expect(assertCanWriteAccount).toHaveBeenCalledWith(USER, "foreign", { partnerEdit: true }, crmDb);
     expect(db.crm_Contacts.update).toHaveBeenCalledTimes(2);
   });
 

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadOpportunity,
@@ -27,7 +27,7 @@ export const getContactsByOpportunityId = async (opportunityId: string) => {
 
   // Defense in depth: parent-opportunity access + contact ownership scope +
   // existing junction filter combined.
-  const data = await prismadb.crm_Contacts.findMany({
+  const data = await crmDb.crm_Contacts.findMany({
     where: {
       ...contactReadScopeWhere(user),
       // Filter through ContactsToOpportunities junction table

@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireRole,
   AuthenticationError,
@@ -18,7 +18,7 @@ export async function deletePayment(paymentId: string) {
     throw e;
   }
 
-  return prismadb.$transaction(async (tx) => {
+  return crmDb.$transaction(async (tx) => {
     const payment = await tx.invoice_Payments.findUniqueOrThrow({
       where: { id: paymentId },
       select: { invoiceId: true, amount: true },

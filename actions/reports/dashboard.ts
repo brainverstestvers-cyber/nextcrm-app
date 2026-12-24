@@ -1,8 +1,8 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { ReportFilters, KPIData } from "./types";
 import { CAMPAIGN_NOT_DELETED, TASK_NOT_ON_DELETED_BOARD } from "./types";
 import { getExchangeRates, convertAmount } from "@/lib/currency";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 
@@ -54,84 +54,84 @@ export async function getDashboardKPIs(
     contractsPrev,
   ] = await Promise.all([
     // totalRevenue
-    prismadb.crm_Opportunities.findMany({
+    crmDb.crm_Opportunities.findMany({
       where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, status: "CLOSED", ...scope.opportunity },
       select: { budget: true, currency: true },
     }),
-    prismadb.crm_Opportunities.findMany({
+    crmDb.crm_Opportunities.findMany({
       where: { created_on: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, status: "CLOSED", ...scope.opportunity },
       select: { budget: true, currency: true },
     }),
     // pipelineValue
-    prismadb.crm_Opportunities.findMany({
+    crmDb.crm_Opportunities.findMany({
       where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, status: "ACTIVE", ...scope.opportunity },
       select: { budget: true, currency: true },
     }),
-    prismadb.crm_Opportunities.findMany({
+    crmDb.crm_Opportunities.findMany({
       where: { created_on: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, status: "ACTIVE", ...scope.opportunity },
       select: { budget: true, currency: true },
     }),
     // newLeads
-    prismadb.crm_Leads.count({
+    crmDb.crm_Leads.count({
       where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.lead },
     }),
-    prismadb.crm_Leads.count({
+    crmDb.crm_Leads.count({
       where: { createdAt: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, ...scope.lead },
     }),
     // conversionRate: closed opps count
-    prismadb.crm_Opportunities.count({
+    crmDb.crm_Opportunities.count({
       where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, status: "CLOSED", ...scope.opportunity },
     }),
-    prismadb.crm_Opportunities.count({
+    crmDb.crm_Opportunities.count({
       where: { created_on: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, status: "CLOSED", ...scope.opportunity },
     }),
     // newContacts (crm_Contacts has created_on)
-    prismadb.crm_Contacts.count({
+    crmDb.crm_Contacts.count({
       where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.contact },
     }),
-    prismadb.crm_Contacts.count({
+    crmDb.crm_Contacts.count({
       where: { created_on: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, ...scope.contact },
     }),
     // activeUsers (status = ACTIVE, not date-filtered) - global; manager/admin only typically read this KPI
-    prismadb.users.count({
+    crmDb.users.count({
       where: { userStatus: "ACTIVE" },
     }),
-    prismadb.users.count({
+    crmDb.users.count({
       where: { userStatus: "ACTIVE", created_on: { lte: prev.dateTo } },
     }),
     // tasks total
-    prismadb.tasks.count({
+    crmDb.tasks.count({
       where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, AND: [TASK_NOT_ON_DELETED_BOARD], ...scope.task },
     }),
-    prismadb.tasks.count({
+    crmDb.tasks.count({
       where: { createdAt: { gte: prev.dateFrom, lte: prev.dateTo }, AND: [TASK_NOT_ON_DELETED_BOARD], ...scope.task },
     }),
     // open tasks (ACTIVE = not completed)
-    prismadb.tasks.count({
+    crmDb.tasks.count({
       where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, taskStatus: "ACTIVE", AND: [TASK_NOT_ON_DELETED_BOARD], ...scope.task },
     }),
-    prismadb.tasks.count({
+    crmDb.tasks.count({
       where: { createdAt: { gte: prev.dateFrom, lte: prev.dateTo }, taskStatus: "ACTIVE", AND: [TASK_NOT_ON_DELETED_BOARD], ...scope.task },
     }),
     // campaignsSent: sends are scoped through their parent campaign
-    prismadb.crm_campaign_sends.count({
+    crmDb.crm_campaign_sends.count({
       where: { sent_at: { gte: filters.dateFrom, lte: filters.dateTo }, campaign: { AND: [scope.campaign, CAMPAIGN_NOT_DELETED] } },
     }),
-    prismadb.crm_campaign_sends.count({
+    crmDb.crm_campaign_sends.count({
       where: { sent_at: { gte: prev.dateFrom, lte: prev.dateTo }, campaign: { AND: [scope.campaign, CAMPAIGN_NOT_DELETED] } },
     }),
     // newAccounts
-    prismadb.crm_Accounts.count({
+    crmDb.crm_Accounts.count({
       where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.account },
     }),
-    prismadb.crm_Accounts.count({
+    crmDb.crm_Accounts.count({
       where: { createdAt: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, ...scope.account },
     }),
     // contractsExpiring
-    prismadb.crm_Contracts.count({
+    crmDb.crm_Contracts.count({
       where: { endDate: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.contract },
     }),
-    prismadb.crm_Contracts.count({
+    crmDb.crm_Contracts.count({
       where: { endDate: { gte: prev.dateFrom, lte: prev.dateTo }, deletedAt: null, ...scope.contract },
     }),
   ]);

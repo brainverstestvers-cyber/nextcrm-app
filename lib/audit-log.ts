@@ -1,5 +1,5 @@
 // lib/audit-log.ts
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export type AuditEntityType =
   | "account"
@@ -79,7 +79,7 @@ interface WriteAuditLogParams {
 
 export async function writeAuditLog(params: WriteAuditLogParams): Promise<void> {
   try {
-    await (prismadb as any).crm_AuditLog.create({
+    await (crmDb as any).crm_AuditLog.create({
       data: {
         entityType: params.entityType,
         entityId: params.entityId,

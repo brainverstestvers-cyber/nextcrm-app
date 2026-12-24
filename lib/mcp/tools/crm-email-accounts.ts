@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { paginationSchema, paginationArgs, listResponse } from "../helpers";
 
 export const crmEmailAccountTools = [
@@ -10,7 +10,7 @@ export const crmEmailAccountTools = [
     async handler(args: { limit: number; offset: number }, userId: string) {
       const where = { userId, isActive: true };
       const [data, total] = await Promise.all([
-        prismadb.emailAccount.findMany({
+        crmDb.emailAccount.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -32,7 +32,7 @@ export const crmEmailAccountTools = [
             // passwordEncrypted intentionally excluded for security
           },
         }),
-        prismadb.emailAccount.count({ where }),
+        crmDb.emailAccount.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

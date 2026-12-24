@@ -1,12 +1,12 @@
-import type { Prisma } from "@prisma/client";
-import { prismadb } from "@/lib/prisma";
+import type { SQL } from "@/lib/supabase/models";
+import { crmDb } from "@/lib/supabase/db";
 
 /** Sends that can still go out: not those of someone who opted out, which send-step withholds. */
 export const WAITING_SENDS = {
   status: { in: ["queued", "sending"] },
   unsubscribed_at: null,
   target: { do_not_email: false },
-} satisfies Prisma.crm_campaign_sendsWhereInput;
+} satisfies SQL.Filter;
 
 // A campaign is finished once step 0 is finished: no step-0 send is still
 // waiting to go out (queued, or sending: claimed by a run, mail in flight). A
@@ -18,7 +18,7 @@ export const WAITING_SENDS = {
 // Conditional write: only a "sending" campaign moves, so concurrent send-steps
 // are idempotent and a paused or deleted campaign is never overwritten.
 export async function markCampaignSentIfStep0Done(campaignId: string) {
-  const waiting = await prismadb.crm_campaign_sends.count({
+  const waiting = await crmDb.crm_campaign_sends.count({
     where: {
       campaign_id: campaignId,
       step: { order: 0 },
@@ -26,10 +26,10 @@ export async function markCampaignSentIfStep0Done(campaignId: string) {
     },
   });
   if (waiting > 0) return { marked: false };
-  const tried = await prismadb.crm_campaign_sends.count({
+  const tried = await crmDb.crm_campaign_sends.count({
     where: { campaign_id: campaignId, step: { order: 0 }, status: { notIn: ["queued", "skipped"] } },
   });
-  const { count } = await prismadb.crm_campaigns.updateMany({
+  const { count } = await crmDb.crm_campaigns.updateMany({
     where: { id: campaignId, status: "sending", deletedAt: null },
     data: { status: tried > 0 ? "sent" : "no_recipients", sent_at: new Date() },
   });

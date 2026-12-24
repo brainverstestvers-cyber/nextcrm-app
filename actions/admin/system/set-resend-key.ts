@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireRole } from "@/lib/authz";
 import { encryptResendKey } from "@/lib/resend";
 
@@ -29,11 +29,11 @@ export async function setResendKey(formData: FormData): Promise<void> {
   const serviceKey = encryptResendKey(parsed.serviceKey);
 
   if (!parsed.id) {
-    await prismadb.systemServices.create({
+    await crmDb.systemServices.create({
       data: { v: 0, name: "resend_smtp", serviceKey },
     });
   } else {
-    await prismadb.systemServices.update({
+    await crmDb.systemServices.update({
       where: { id: parsed.id },
       data: { serviceKey },
     });

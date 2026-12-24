@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -23,7 +23,7 @@ export const getDocumentsByAccountId = async (accountId: string) => {
   }
 
   // Query through DocumentsToAccounts junction table
-  const data = await prismadb.documents.findMany({
+  const data = await crmDb.documents.findMany({
     where: {
       accounts: {
         some: {

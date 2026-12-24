@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { isIdString } from "@/lib/authz/ids";
@@ -32,12 +32,12 @@ async function guardAccount(check: () => Promise<void>) {
 
 export async function pricingContextForAccount(accountId: string): Promise<PricingContext> {
   const priceListId = await resolvePriceListId(accountId);
-  const list = priceListId ? await prismadb.crm_PriceLists.findUnique({ where: { id: priceListId }, select: { currency: true } }) : null;
+  const list = priceListId ? await crmDb.crm_PriceLists.findUnique({ where: { id: priceListId }, select: { currency: true } }) : null;
   return { priceListId: list ? priceListId : null, currency: list?.currency ?? (await getDefaultCurrency()) };
 }
 
 export async function priceLine(ctx: PricingContext, input: LineInput, position: number, date: Date = new Date()) {
-  const product = await prismadb.crm_Products.findFirst({ where: { id: input.productId, deletedAt: null } });
+  const product = await crmDb.crm_Products.findFirst({ where: { id: input.productId, deletedAt: null } });
   if (!product || product.status !== "ACTIVE") throw new OrderError("productInactive");
   let quantity: Decimal;
   try { quantity = new Decimal(String(input.quantity)); } catch { throw new OrderError("invalid"); }
@@ -46,7 +46,7 @@ export async function priceLine(ctx: PricingContext, input: LineInput, position:
   let priceRuleId: string | null;
   try {
     const r = await getPrice({ priceListId: ctx.priceListId, productId: product.id, quantity, date });
-    const rate = r.currency === ctx.currency ? new Decimal(1) : rateLookup(await prismadb.exchangeRate.findMany())(r.currency, ctx.currency);
+    const rate = r.currency === ctx.currency ? new Decimal(1) : rateLookup(await crmDb.exchangeRate.findMany())(r.currency, ctx.currency);
     listPrice = round2(r.price.mul(rate));
     priceRuleId = r.ruleId;
   } catch (e) {
@@ -70,7 +70,7 @@ export type PricedLine = Awaited<ReturnType<typeof priceLine>>;
 
 async function assertContact(contactId: string | null | undefined, accountId: string) {
   if (!contactId) return;
-  const contact = await prismadb.crm_Contacts.findFirst({ where: { id: contactId }, select: { id: true, accountsIDs: true } });
+  const contact = await crmDb.crm_Contacts.findFirst({ where: { id: contactId }, select: { id: true, accountsIDs: true } });
   if (!contact) throw new OrderError("notFound");
   if (contact.accountsIDs !== accountId) throw new OrderError("contactNotOnAccount");
 }
@@ -110,20 +110,20 @@ function shippingFrom(account: Record<string, unknown>, input: HeaderInput) {
 export async function loadOrder(user: AuthzUser, id: string) {
   // A server action passes the client's value through; anything but a string id is an unknown order.
   if (!isIdString(id)) throw new OrderError("notFound");
-  const order = await prismadb.crm_Orders.findFirst({ where: { id, ...orderReadScopeWhere(user) }, include: DETAIL_INCLUDE });
+  const order = await crmDb.crm_Orders.findFirst({ where: { id, ...orderReadScopeWhere(user) }, include: DETAIL_INCLUDE });
   if (!order) throw new OrderError("notFound");
   return order;
 }
 
 export async function createOrder(user: AuthzUser, input: { accountId: string; lines: LineInput[] } & HeaderInput) {
   await guardAccount(() => assertCanWriteAccount(user, input.accountId));
-  const account = await prismadb.crm_Accounts.findFirst({ where: { id: input.accountId, deletedAt: null } });
+  const account = await crmDb.crm_Accounts.findFirst({ where: { id: input.accountId, deletedAt: null } });
   if (!account) throw new OrderError("notFound");
   await assertContact(input.contactId, account.id);
   const ctx = await pricingContextForAccount(account.id);
   const lines = await Promise.all(input.lines.map((l, i) => priceLine(ctx, l, i)));
   const header = headerData(input);
-  const order = await prismadb.$transaction(async (tx) => {
+  const order = await crmDb.$transaction(async (tx) => {
     const { number, seriesId } = await allocateNumber(tx, "order");
     try {
       return await tx.crm_Orders.create({
@@ -149,7 +149,7 @@ export async function createOrder(user: AuthzUser, input: { accountId: string; l
 
 /** Rewrites totals and lines of a DRAFT in one transaction; a non-DRAFT row means someone else moved it. */
 export async function saveDraft(order: { id: string }, lines: PricedLine[], userId: string, header: Record<string, unknown> = {}) {
-  await prismadb.$transaction(async (tx) => {
+  await crmDb.$transaction(async (tx) => {
     const res = await tx.crm_Orders.updateMany({ where: { id: order.id, status: "DRAFT" }, data: { ...header, ...orderTotals(lines), updatedBy: userId } });
     if (res.count === 0) throw new OrderError("changed");
     await tx.crm_OrderLines.deleteMany({ where: { orderId: order.id } });
@@ -178,7 +178,7 @@ export async function updateDraft(user: AuthzUser, id: string, input: HeaderInpu
 export async function deleteDraft(user: AuthzUser, id: string) {
   const order = await loadOrder(user, id);
   if (!can(order, "delete", toActor(user))) throw new OrderError("forbidden");
-  const res = await prismadb.crm_Orders.deleteMany({ where: { id: order.id, status: "DRAFT" } });
+  const res = await crmDb.crm_Orders.deleteMany({ where: { id: order.id, status: "DRAFT" } });
   if (res.count === 0) throw new OrderError("changed");
   await writeAuditLog({ entityType: "order", entityId: order.id, action: "deleted", changes: null, userId: user.id });
   return { id: order.id };
@@ -192,8 +192,8 @@ export async function listOrders(user: AuthzUser, args: { status?: string; accou
     ...(args.ownerId ? { ownerId: args.ownerId } : {}),
   };
   const [rows, total] = await Promise.all([
-    prismadb.crm_Orders.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: args.limit, skip: args.offset, include: { account: { select: { name: true } }, owner: { select: { name: true } } } }),
-    prismadb.crm_Orders.count({ where }),
+    crmDb.crm_Orders.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: args.limit, skip: args.offset, include: { account: { select: { name: true } }, owner: { select: { name: true } } } }),
+    crmDb.crm_Orders.count({ where }),
   ]);
   return { data: rows.map((r) => serializeOrder(r)), total };
 }

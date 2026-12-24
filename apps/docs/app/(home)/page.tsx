@@ -23,7 +23,7 @@ export default function HomePage() {
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-16">
       <h1 className="mb-3 text-3xl font-bold">NextCRM documentation</h1>
       <p className="mb-10 max-w-2xl text-fd-muted-foreground">
-        NextCRM is an open-source, AI-first CRM built on Next.js, Prisma and PostgreSQL. Pick the
+        NextCRM is an open-source, AI-first CRM built on Next.js, SQL and PostgreSQL. Pick the
         guide that fits what you need to do.
       </p>
       <div className="grid gap-4 md:grid-cols-3">

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { paginationSchema, paginationArgs, listResponse, itemResponse } from "../helpers";
 import type { ReportFilters } from "@/actions/reports/types";
 import type { AuthzUser } from "@/lib/authz";
@@ -29,12 +29,12 @@ export const reportTools = [
         }),
       };
       const [data, total] = await Promise.all([
-        prismadb.crm_Report_Config.findMany({
+        crmDb.crm_Report_Config.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.crm_Report_Config.count({ where }),
+        crmDb.crm_Report_Config.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

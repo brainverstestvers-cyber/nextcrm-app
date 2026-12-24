@@ -3,7 +3,7 @@ jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn(async () => ({ user:
 
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { consumeNextNumber } from "@/lib/invoices/numbering";
 import { POST } from "@/app/api/admin/invoices/series/route";
 import { PATCH } from "@/app/api/admin/invoices/series/[id]/route";
@@ -11,16 +11,16 @@ import { PATCH } from "@/app/api/admin/invoices/series/[id]/route";
 const NAME = `numbering-${randomUUID()}`;
 
 beforeAll(() => {
-  jest.spyOn(prismadb.users, "findUnique").mockResolvedValue({ id: "admin", role: "admin" } as never);
+  jest.spyOn(crmDb.users, "findUnique").mockResolvedValue({ id: "admin", role: "admin" } as never);
 });
 
 afterAll(async () => {
-  await prismadb.invoice_Series.deleteMany({ where: { name: NAME } });
-  await prismadb.$disconnect();
+  await crmDb.invoice_Series.deleteMany({ where: { name: NAME } });
+  await crmDb.$disconnect();
 });
 
 type SeriesData = { prefixTemplate: string; resetPolicy: string; counter?: number; currentYear?: number; currentMonth?: number };
-const addSeries = (data: SeriesData) => prismadb.invoice_Series.create({ data: { name: NAME, ...data } });
+const addSeries = (data: SeriesData) => crmDb.invoice_Series.create({ data: { name: NAME, ...data } });
 
 // Other suites issue INV-… invoices in the same database, and a taken number is skipped
 const TAG = `${randomUUID().slice(0, 8)}:`;
@@ -28,7 +28,7 @@ const addTagged = (data: SeriesData) => addSeries({ ...data, prefixTemplate: TAG
 
 /** The number an invoice issued at this moment (UTC) gets. */
 const issueAt = async (seriesId: string, at: string) =>
-  (await prismadb.$transaction((tx) => consumeNextNumber(tx, seriesId, new Date(at)), { isolationLevel: "Serializable" })).number.replace(TAG, "");
+  (await crmDb.$transaction((tx) => consumeNextNumber(tx, seriesId, new Date(at)), { isolationLevel: "Serializable" })).number.replace(TAG, "");
 
 const issueAll = async (seriesId: string, moments: string[]) => {
   const numbers: string[] = [];
@@ -86,7 +86,7 @@ describe("the next number of an invoice series", () => {
     expect(numbers.length).toBeGreaterThan(0);
     expect(new Set(numbers).size).toBe(numbers.length);
     // Whoever lost the race took no number: the next one follows on
-    const { counter } = await prismadb.invoice_Series.findUniqueOrThrow({ where: { id } });
+    const { counter } = await crmDb.invoice_Series.findUniqueOrThrow({ where: { id } });
     expect(await issueAt(id, "2027-01-01T00:00:01Z")).toBe(numbers.some((n) => n.startsWith("INV-2027")) ? `INV-2027-01-000${counter + 1}` : "INV-2027-01-0001");
   });
 
@@ -98,9 +98,9 @@ describe("the next number of an invoice series", () => {
         findUniqueOrThrow: async (args: { where: { id: string } }) => {
           jest.setSystemTime(new Date("2027-01-01T00:00:00.010Z"));
           await issueAt(id, "2027-01-01T00:00:00Z");
-          return prismadb.invoice_Series.findUniqueOrThrow(args);
+          return crmDb.invoice_Series.findUniqueOrThrow(args);
         },
-        update: prismadb.invoice_Series.update,
+        update: crmDb.invoice_Series.update,
       };
       const invoices = { findMany: async () => [] };
       expect((await consumeNextNumber({ invoice_Series: series, invoices } as never, id)).number).toBe(`${TAG}INV-2027-01-0002`);
@@ -137,7 +137,7 @@ describe("saving an invoice series", () => {
     const { id } = await addSeries({ prefixTemplate: "A-{####}", resetPolicy: "NEVER" });
     const res = await edit(id, { prefixTemplate, resetPolicy });
     expect([res.status, await res.json()]).toEqual([400, { error }]);
-    expect(await prismadb.invoice_Series.findUnique({ where: { id } })).toMatchObject({ prefixTemplate: "A-{####}", resetPolicy: "NEVER" });
+    expect(await crmDb.invoice_Series.findUnique({ where: { id } })).toMatchObject({ prefixTemplate: "A-{####}", resetPolicy: "NEVER" });
   });
 
   it("checks a changed reset policy against the stored template", async () => {
@@ -149,6 +149,6 @@ describe("saving an invoice series", () => {
     const { id } = await addSeries({ prefixTemplate: "INV-{YYYY}-", resetPolicy: "MONTHLY" });
     const res = await edit(id, { name: NAME, prefixTemplate: "INV-{YYYY}-", resetPolicy: "MONTHLY", isDefault: false, active: false });
     expect(res.status).toBe(200);
-    expect(await prismadb.invoice_Series.findUnique({ where: { id } })).toMatchObject({ active: false });
+    expect(await crmDb.invoice_Series.findUnique({ where: { id } })).toMatchObject({ active: false });
   });
 });

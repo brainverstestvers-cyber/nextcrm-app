@@ -5,7 +5,7 @@ import {
   filterAuthorizedDocumentIds,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   generateEmbedding,
   toVectorLiteral,
@@ -33,7 +33,7 @@ export async function searchDocuments(
 
   // Keyword search — scope OR (visibility/ownership) goes at top level;
   // user-supplied search OR moves into AND so it cannot replace the scope OR.
-  const kwResults = await prismadb.documents.findMany({
+  const kwResults = await crmDb.documents.findMany({
     where: {
       parent_document_id: null,
       ...documentReadScopeWhere(user),
@@ -62,7 +62,7 @@ export async function searchDocuments(
     const embedding = await generateEmbedding(query.trim());
     const vec = toVectorLiteral(embedding);
 
-    const rawResults = await prismadb.$queryRaw<
+    const rawResults = await crmDb.$queryRaw<
       { id: string; similarity: number }[]
     >`
       SELECT d.id, 1 - (e.embedding <=> ${vec}::vector) AS similarity
@@ -90,7 +90,7 @@ export async function searchDocuments(
 
   let extraDocs: typeof kwResults = [];
   if (semOnlyIds.length > 0) {
-    extraDocs = await prismadb.documents.findMany({
+    extraDocs = await crmDb.documents.findMany({
       where: { id: { in: semOnlyIds }, parent_document_id: null },
       select: {
         id: true,

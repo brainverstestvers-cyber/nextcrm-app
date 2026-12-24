@@ -4,19 +4,19 @@ jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn().mockResolvedValue(
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn().mockResolvedValue({ id: "a1", role: "admin" }) },
     // findFirst: delete's scope check, which finds the target for an admin.
     crm_Targets: { findFirst: jest.fn().mockResolvedValue({ id: "T" }), findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { restoreTarget } from "@/actions/crm/targets/restore-target";
 
-const t = prismadb.crm_Targets as unknown as Record<string, jest.Mock>;
+const t = crmDb.crm_Targets as unknown as Record<string, jest.Mock>;
 
 beforeEach(() => jest.clearAllMocks());
 

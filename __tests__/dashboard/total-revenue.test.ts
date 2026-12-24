@@ -10,7 +10,7 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getTotalRevenue } from "@/actions/dashboard/get-total-revenue";
 
@@ -36,7 +36,7 @@ async function invoice(data: {
   accountId?: string;
   by?: string;
 }) {
-  const row = await prismadb.invoices.create({
+  const row = await crmDb.invoices.create({
     data: {
       type: data.type ?? "INVOICE",
       status: data.status as never,
@@ -51,7 +51,7 @@ async function invoice(data: {
 }
 
 beforeAll(async () => {
-  const used = new Set((await prismadb.currency.findMany({ select: { code: true } })).map((c) => c.code));
+  const used = new Set((await crmDb.currency.findMany({ select: { code: true } })).map((c) => c.code));
   const fresh = () => {
     let c = code();
     while (used.has(c)) c = code();
@@ -60,11 +60,11 @@ beforeAll(async () => {
   };
   [MAIN, RATED, NORATE] = [fresh(), fresh(), fresh()];
   for (const c of [MAIN, RATED, NORATE]) {
-    await prismadb.currency.create({ data: { code: c, name: `${c}-${tag}`, symbol: "Q" } });
+    await crmDb.currency.create({ data: { code: c, name: `${c}-${tag}`, symbol: "Q" } });
   }
-  await prismadb.exchangeRate.create({ data: { fromCurrency: RATED, toCurrency: MAIN, rate: 2 } });
+  await crmDb.exchangeRate.create({ data: { fromCurrency: RATED, toCurrency: MAIN, rate: 2 } });
 
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.rep, email: `rep-${tag}@revenue.test`, name: `rep-${tag}`, role: "user", userStatus: "ACTIVE" },
       { id: U.other, email: `other-${tag}@revenue.test`, name: `other-${tag}`, role: "user", userStatus: "ACTIVE" },
@@ -72,10 +72,10 @@ beforeAll(async () => {
       { id: U.partner, email: `p-${tag}@revenue.test`, name: `p-${tag}`, role: "partner", userStatus: "ACTIVE" },
     ],
   });
-  await prismadb.crm_Accounts.create({
+  await crmDb.crm_Accounts.create({
     data: { id: ACC.rep, v: 0, name: `rep-${tag}`, assigned_to: U.rep, createdBy: U.rep },
   });
-  await prismadb.crm_Accounts.create({
+  await crmDb.crm_Accounts.create({
     data: {
       id: ACC.partner, v: 0, name: `partner-${tag}`, assigned_to: U.other, createdBy: U.other,
       partnerUserId: U.partner,
@@ -109,12 +109,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prismadb.invoices.deleteMany({ where: { id: { in: invoiceIds } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.exchangeRate.deleteMany({ where: { fromCurrency: RATED } });
-  await prismadb.currency.deleteMany({ where: { code: { in: [MAIN, RATED, NORATE] } } });
-  await prismadb.$disconnect();
+  await crmDb.invoices.deleteMany({ where: { id: { in: invoiceIds } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.exchangeRate.deleteMany({ where: { fromCurrency: RATED } });
+  await crmDb.currency.deleteMany({ where: { code: { in: [MAIN, RATED, NORATE] } } });
+  await crmDb.$disconnect();
 });
 
 describe("getTotalRevenue", () => {

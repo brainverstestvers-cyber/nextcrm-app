@@ -1,7 +1,7 @@
 import { AuthorizationError } from "./errors";
 
 // Server actions receive whatever the client posts, so an id typed `string`
-// can arrive as an object that Prisma reads as a filter. The scope helpers
+// can arrive as an object that SQL reads as a filter. The scope helpers
 // check the id with findFirst and the caller then reuses it in findMany or
 // deleteMany, so a filter would pass on one row and act on many. Every scope
 // helper therefore accepts only plain string ids.

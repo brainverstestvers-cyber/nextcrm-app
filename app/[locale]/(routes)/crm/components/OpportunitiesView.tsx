@@ -27,7 +27,7 @@ import { OpportunitiesDataTable } from "../opportunities/table-components/data-t
 
 import type { getAllCrmData } from "@/actions/crm/get-crm-data";
 import { useCurrency } from "@/context/currency-context";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 
 type CrmData = Awaited<ReturnType<typeof getAllCrmData>>;
 

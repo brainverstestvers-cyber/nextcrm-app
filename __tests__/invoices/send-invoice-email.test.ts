@@ -1,7 +1,7 @@
 const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     invoices: { findUniqueOrThrow: jest.fn(), updateMany: jest.fn() },
     invoice_Activity: { create: jest.fn() },
     $transaction: jest.fn(),
@@ -13,38 +13,38 @@ jest.mock("@/lib/invoices/storage", () => ({ getInvoicePdfStream: jest.fn(async 
 jest.mock("@/emails/InvoiceEmail", () => ({ InvoiceEmail: jest.fn(() => null) }));
 jest.mock("@react-email/render", () => ({ render: jest.fn(async () => "<p></p>") }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { sendInvoiceEmail } from "@/actions/invoices/send-invoice-email";
 
 const input = { invoiceId: "i1", to: "client@x.example" };
 const invoice = (status: string) =>
-  (prismadb.invoices.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+  (crmDb.invoices.findUniqueOrThrow as jest.Mock).mockResolvedValue({
     id: "i1", number: "2026-1", status, createdBy: "u1", pdfStorageKey: "k", account: { name: "Client" },
   });
 
-const action = () => (prismadb.invoice_Activity.create as jest.Mock).mock.calls[0][0].data.action;
+const action = () => (crmDb.invoice_Activity.create as jest.Mock).mock.calls[0][0].data.action;
 
 describe("sendInvoiceEmail", () => {
   let log: jest.SpyInstance;
   beforeEach(() => {
     jest.clearAllMocks();
-    (prismadb.$transaction as jest.Mock).mockImplementation((fn) => fn(prismadb));
+    (crmDb.$transaction as jest.Mock).mockImplementation((fn) => fn(crmDb));
     log = jest.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => log.mockRestore());
 
   it("marks an issued invoice as sent when the email went out", async () => {
     invoice("ISSUED");
-    (prismadb.invoices.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+    (crmDb.invoices.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
     send.mockResolvedValue({ data: { id: "m1" }, error: null });
     expect(await sendInvoiceEmail(input)).toEqual({ success: true });
-    expect(prismadb.invoices.updateMany).toHaveBeenCalledWith({ where: { id: "i1", status: "ISSUED" }, data: { status: "SENT" } });
+    expect(crmDb.invoices.updateMany).toHaveBeenCalledWith({ where: { id: "i1", status: "ISSUED" }, data: { status: "SENT" } });
     expect(action()).toBe("SENT");
   });
 
   it("keeps the status of an invoice paid during the send, and still records that the email went out", async () => {
     invoice("ISSUED");
-    (prismadb.invoices.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (crmDb.invoices.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
     send.mockResolvedValue({ data: { id: "m1" }, error: null });
     expect(await sendInvoiceEmail(input)).toEqual({ success: true });
     expect(action()).toBe("EMAIL_SENT");
@@ -54,8 +54,8 @@ describe("sendInvoiceEmail", () => {
     invoice(status);
     send.mockResolvedValue({ data: null, error: { name: "validation_error", statusCode: 422, message: "raw text" } });
     expect(await sendInvoiceEmail(input)).toEqual({ success: false });
-    expect(prismadb.invoices.updateMany).not.toHaveBeenCalled();
-    expect(prismadb.invoice_Activity.create).not.toHaveBeenCalled();
+    expect(crmDb.invoices.updateMany).not.toHaveBeenCalled();
+    expect(crmDb.invoice_Activity.create).not.toHaveBeenCalled();
     expect(log.mock.calls).toEqual([["[SEND_INVOICE_EMAIL] email not sent: validation_error"]]);
   });
 });

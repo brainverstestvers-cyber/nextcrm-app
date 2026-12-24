@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadActivityForEntity,
@@ -47,8 +47,8 @@ export const getActivitiesByEntity = async (
   }
   try {
     // Use `as any` for both models — same pattern as crm_AuditLog throughout the codebase
-    // (Prisma client cache may not include new models until IDE restarts)
-    const links = await (prismadb as any).crm_ActivityLinks.findMany({
+    // (SQL client cache may not include new models until IDE restarts)
+    const links = await (crmDb as any).crm_ActivityLinks.findMany({
       where: { entityType, entityId },
       select: { activityId: true },
     });
@@ -70,7 +70,7 @@ export const getActivitiesByEntity = async (
       });
     }
 
-    const activities = await (prismadb as any).crm_Activities.findMany({
+    const activities = await (crmDb as any).crm_Activities.findMany({
       where: { AND: andClauses },
       orderBy: [{ date: "desc" }, { id: "desc" }],
       take: PAGE_SIZE,

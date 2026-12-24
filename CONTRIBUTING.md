@@ -67,21 +67,19 @@ The full guide is at [docs.nextcrm.app → Local setup](https://docs.nextcrm.app
 
 4. **Set up environment variables**
 
+   Create a single `.env` file in the repo root (or copy `.env` for Docker setups):
+
    ```bash
-   cp .env.example .env
-   cp .env.local.example .env.local
+# Configure the private .env in the app root.
    ```
 
    On Windows, `cp` is not available. Use `Copy-Item` (PowerShell) or `copy` (Command Prompt) instead:
 
    ```powershell
-   Copy-Item .env.example .env
-   Copy-Item .env.local.example .env.local
+   Copy-Item .env .env
    ```
 
-   Edit both files with your configuration:
-   - `.env`: `DATABASE_URL` (the default points at the local Postgres on `localhost:5433`)
-   - `.env.local`: Configure authentication, file uploads, and other services
+   Configure all variables in `.env` (including `DATABASE_URL`, Supabase/auth keys, file uploads, and other services).
 
 5. **Start the database, apply migrations and seed**
 
@@ -90,7 +88,7 @@ The full guide is at [docs.nextcrm.app → Local setup](https://docs.nextcrm.app
    pnpm db:wait
    pnpm db:migrate   # applies the committed migrations (prisma migrate deploy)
    pnpm db:seed      # lookup data, test admin user, demo records
-   pnpm exec prisma generate
+
    ```
 
 6. **Reset the database when needed**
@@ -201,7 +199,7 @@ When modifying the database schema:
 
 1. Edit `prisma/schema.prisma`
 2. Create a migration: `pnpm exec prisma migrate dev --create-only --name <change>` and review the SQL
-3. Apply it with `pnpm db:migrate` and run `pnpm exec prisma generate`
+
 4. Commit the schema change and the new `prisma/migrations/` folder together
 
 Do not use `prisma db push`; every environment applies the committed migrations.

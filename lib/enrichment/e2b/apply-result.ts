@@ -52,7 +52,7 @@ export function filterByConfidence(
   );
 }
 
-/** Builds the Prisma where clause for contact upsert dedup. */
+/** Builds the SQL where clause for contact upsert dedup. */
 export function buildContactUpsertKey(
   targetId: string,
   contact: { email: string | null; linkedinUrl: string | null }

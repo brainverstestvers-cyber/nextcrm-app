@@ -1,8 +1,8 @@
-import { Prisma } from "@prisma/client";
+import { SQL } from "@/lib/supabase/models";
 import { formatNumber } from "@/lib/invoices/numbering";
 import { OrderError } from "./types";
 
-type RawClient = { $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T> };
+type RawClient = { $queryRaw: <T = unknown>(query: SQL.Sql) => Promise<T> };
 type Row = { id: string; template: string; counter: number; currentYear: number | null };
 
 /**
@@ -11,7 +11,7 @@ type Row = { id: string; template: string; counter: number; currentYear: number 
  */
 export async function allocateNumber(tx: RawClient, scope: string, now: Date = new Date()): Promise<{ number: string; seriesId: string }> {
   const year = now.getUTCFullYear();
-  const rows = await tx.$queryRaw<Row[]>(Prisma.sql`
+  const rows = await tx.$queryRaw<Row[]>(SQL.sql`
     UPDATE "NumberSeries"
     SET "counter" = CASE WHEN "resetPolicy" = 'YEARLY' AND "currentYear" IS DISTINCT FROM ${year} THEN 1 ELSE "counter" + 1 END,
         "currentYear" = ${year},

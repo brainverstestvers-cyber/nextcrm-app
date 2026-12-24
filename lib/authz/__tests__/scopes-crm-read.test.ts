@@ -1,13 +1,13 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contacts: { findFirst: jest.fn(), findMany: jest.fn() },
     crm_Targets: { findFirst: jest.fn(), findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   assertCanReadContact,
   assertCanWriteContact,
@@ -17,11 +17,11 @@ import {
   filterAuthorizedTargetIds,
 } from "../scopes/crm";
 
-const findContact = prismadb.crm_Contacts.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Contacts.findFirst
+const findContact = crmDb.crm_Contacts.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Contacts.findFirst
 >;
-const findTarget = prismadb.crm_Targets.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Targets.findFirst
+const findTarget = crmDb.crm_Targets.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Targets.findFirst
 >;
 
 beforeEach(() => jest.clearAllMocks());
@@ -156,27 +156,27 @@ describe("assertCanWriteTarget", () => {
 
 describe("filterAuthorizedContactIds", () => {
   it("admin: returns all input ids that exist (queries with deletedAt:null)", async () => {
-    (prismadb.crm_Contacts.findMany as jest.Mock) =
+    (crmDb.crm_Contacts.findMany as jest.Mock) =
       jest.fn().mockResolvedValue([{ id: "a" }, { id: "b" }]);
     const out = await filterAuthorizedContactIds(
       { id: "u", role: "admin" },
       ["a", "b", "c"],
     );
     expect(out).toEqual(["a", "b"]);
-    expect(prismadb.crm_Contacts.findMany).toHaveBeenCalledWith({
+    expect(crmDb.crm_Contacts.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["a", "b", "c"] }, deletedAt: null },
       select: { id: true },
     });
   });
 
   it("user: scoped where with OR clauses (D2 upgrade includes linked-account)", async () => {
-    (prismadb.crm_Contacts.findMany as jest.Mock) =
+    (crmDb.crm_Contacts.findMany as jest.Mock) =
       jest.fn().mockResolvedValue([{ id: "a" }]);
     await filterAuthorizedContactIds(
       { id: "u3", role: "user" },
       ["a", "b"],
     );
-    const arg = (prismadb.crm_Contacts.findMany as jest.Mock).mock.calls[0][0];
+    const arg = (crmDb.crm_Contacts.findMany as jest.Mock).mock.calls[0][0];
     expect(arg.where).toMatchObject({
       id: { in: ["a", "b"] },
       deletedAt: null,
@@ -198,7 +198,7 @@ describe("filterAuthorizedContactIds", () => {
 
   it("returns empty array when input is empty (no DB call)", async () => {
     const fn = jest.fn();
-    (prismadb.crm_Contacts.findMany as jest.Mock) = fn;
+    (crmDb.crm_Contacts.findMany as jest.Mock) = fn;
     const out = await filterAuthorizedContactIds(
       { id: "u", role: "user" },
       [],
@@ -210,10 +210,10 @@ describe("filterAuthorizedContactIds", () => {
 
 describe("filterAuthorizedTargetIds", () => {
   it("user: scoped to created_by", async () => {
-    (prismadb.crm_Targets.findMany as jest.Mock) =
+    (crmDb.crm_Targets.findMany as jest.Mock) =
       jest.fn().mockResolvedValue([{ id: "t1" }]);
     await filterAuthorizedTargetIds({ id: "u3", role: "user" }, ["t1", "t2"]);
-    expect(prismadb.crm_Targets.findMany).toHaveBeenCalledWith({
+    expect(crmDb.crm_Targets.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["t1", "t2"] }, deletedAt: null, created_by: "u3" },
       select: { id: true },
     });

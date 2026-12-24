@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteAccount,
@@ -29,7 +29,7 @@ export async function createInvoice(raw: unknown) {
     throw e;
   }
 
-  const taxRates = await prismadb.invoice_TaxRates.findMany({
+  const taxRates = await crmDb.invoice_TaxRates.findMany({
     where: {
       id: {
         in: input.lineItems
@@ -52,7 +52,7 @@ export async function createInvoice(raw: unknown) {
   }));
   const totals = computeInvoiceTotals(lineInputs);
 
-  const invoice = await prismadb.invoices.create({
+  const invoice = await crmDb.invoices.create({
     data: {
       type: input.type,
       status: "DRAFT",

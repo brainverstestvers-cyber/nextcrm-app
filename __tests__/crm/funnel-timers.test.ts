@@ -1,8 +1,8 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_FunnelSettings: { findFirst: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_FunnelSettings: { findFirst: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   cadenceSchedule,
   resolveLastClientActivity,
@@ -120,12 +120,12 @@ describe("settings overrides", () => {
 
 describe("getFunnelSettings", () => {
   it("returns defaults when no settings row exists", async () => {
-    (prismadb.crm_FunnelSettings.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_FunnelSettings.findFirst as jest.Mock).mockResolvedValue(null);
     expect(await getFunnelSettings()).toEqual(DEFAULT_FUNNEL_SETTINGS);
   });
 
   it("maps a stored row to camelCase settings", async () => {
-    (prismadb.crm_FunnelSettings.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_FunnelSettings.findFirst as jest.Mock).mockResolvedValue({
       kill_after_days: 30, recycle_after_days: 60,
       cadence_touch1_business_days: 2, cadence_touch2_offset_days: 5,
       cadence_touch3_offset_days: 7, cadence_touch4_offset_days: 10,

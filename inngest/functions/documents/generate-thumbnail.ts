@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { minioClient, MINIO_BUCKET, MINIO_PUBLIC_URL } from "@/lib/minio";
 import sharp from "sharp";
@@ -28,7 +28,7 @@ export const generateDocumentThumbnail = inngest.createFunction(
   async ({ event }) => {
     const { documentId } = event.data as { documentId: string };
 
-    const document = await prismadb.documents.findUnique({
+    const document = await crmDb.documents.findUnique({
       where: { id: documentId },
       select: { id: true, key: true, document_file_mimeType: true },
     });
@@ -59,7 +59,7 @@ export const generateDocumentThumbnail = inngest.createFunction(
 
     const thumbnailUrl = `${MINIO_PUBLIC_URL}/${MINIO_BUCKET}/${thumbnailKey}`;
 
-    await prismadb.documents.update({
+    await crmDb.documents.update({
       where: { id: documentId },
       data: { thumbnail_url: thumbnailUrl },
     });

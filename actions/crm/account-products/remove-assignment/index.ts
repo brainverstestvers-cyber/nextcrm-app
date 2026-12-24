@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteAccount,
@@ -18,7 +18,7 @@ export const removeAssignment = async (id: string) => {
     throw e;
   }
 
-  const existing = await prismadb.crm_AccountProducts.findUnique({
+  const existing = await crmDb.crm_AccountProducts.findUnique({
     where: { id },
     select: { accountId: true },
   });
@@ -34,7 +34,7 @@ export const removeAssignment = async (id: string) => {
   }
 
   try {
-    const assignment = await prismadb.crm_AccountProducts.update({
+    const assignment = await crmDb.crm_AccountProducts.update({
       where: { id },
       data: {
         status: "CANCELLED",

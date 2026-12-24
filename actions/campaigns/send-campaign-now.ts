@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import {
   requireRole,
@@ -26,7 +26,7 @@ export const sendCampaignNow = async (id: string) => {
     throw e;
   }
 
-  const existing = await prismadb.crm_campaigns.findUnique({ where: { id }, select: { status: true } });
+  const existing = await crmDb.crm_campaigns.findUnique({ where: { id }, select: { status: true } });
   if (!["draft", "scheduled"].includes(existing?.status ?? "")) {
     return { error: `Cannot send campaign in status: ${existing?.status}` };
   }
@@ -35,7 +35,7 @@ export const sendCampaignNow = async (id: string) => {
 
   const now = new Date();
   // Conditional write: of two simultaneous calls only one moves the campaign and emits.
-  const { count } = await prismadb.crm_campaigns.updateMany({
+  const { count } = await crmDb.crm_campaigns.updateMany({
     where: { id, status: { in: ["draft", "scheduled"] } },
     data: { status: "sending", scheduled_at: now },
   });

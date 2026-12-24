@@ -7,7 +7,7 @@
  * (a shifted window would keep the count if both edges were in one range).
  */
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { getNewContacts } from "@/actions/reports/leads";
 import { parseSearchParamsToFilters } from "@/actions/reports/types";
@@ -19,8 +19,8 @@ const contact = (created_on: string) => ({ id: randomUUID(), last_name: `dr-${ta
 const report = (query: string) => getNewContacts(parseSearchParamsToFilters(new URLSearchParams(query)), user());
 
 beforeAll(async () => {
-  await prismadb.users.create({ data: { id: U, email: `dr-${tag}@reports.test`, name: `dr-${tag}`, role: "user", userStatus: "ACTIVE" } });
-  await prismadb.crm_Contacts.createMany({
+  await crmDb.users.create({ data: { id: U, email: `dr-${tag}@reports.test`, name: `dr-${tag}`, role: "user", userStatus: "ACTIVE" } });
+  await crmDb.crm_Contacts.createMany({
     data: [
       // Winter (UTC+1), start of 10 Dec: 23:30 on 9 Dec (out) and 00:30 on 10 Dec (in), Prague time.
       contact("2003-12-09T22:30:00.000Z"),
@@ -35,9 +35,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_Contacts.deleteMany({ where: { createdBy: U } });
-  await prismadb.users.delete({ where: { id: U } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Contacts.deleteMany({ where: { createdBy: U } });
+  await crmDb.users.delete({ where: { id: U } });
+  await crmDb.$disconnect();
 });
 
 it("starts 10 to 20 December at midnight Prague time (winter)", async () => {

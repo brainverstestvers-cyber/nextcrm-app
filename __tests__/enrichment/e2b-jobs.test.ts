@@ -2,8 +2,8 @@ jest.mock("@/inngest/client", () => ({
   inngest: { createFunction: jest.fn((_config: unknown, handler: unknown) => handler) },
 }));
 jest.mock("@/lib/api-keys", () => ({ getApiKey: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: jest.requireActual("./fake-step").letAgentStart({
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: jest.requireActual("./fake-step").letAgentStart({
     crm_Target_Enrichment: { create: jest.fn(), update: jest.fn(), findFirst: jest.fn() },
     crm_Targets: { findUnique: jest.fn(), updateMany: jest.fn() },
     crm_Target_Contact: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
@@ -14,7 +14,7 @@ jest.mock("e2b", () => ({
   Sandbox: { create: jest.fn(async () => ({ files: { write: jest.fn() }, commands: { run }, kill: jest.fn(async () => {}) })) },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getApiKey } from "@/lib/api-keys";
 import { enrichTarget } from "@/inngest/functions/enrich-target";
 import { enrichTargetContact } from "@/inngest/functions/enrich-target-contact";
@@ -45,7 +45,7 @@ const agentSays = (output: unknown) => run.mockResolvedValue({ exitCode: 0, stdo
 const person = (i: number, over: Record<string, unknown> = {}) =>
   ({ name: `Person ${i}`, email: null, title: null, linkedinUrl: `https://www.linkedin.com/in/p${i}`, phone: null, source: "enriched", ...over });
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 let s: ReturnType<typeof fakeStep>;
 
 beforeEach(() => {

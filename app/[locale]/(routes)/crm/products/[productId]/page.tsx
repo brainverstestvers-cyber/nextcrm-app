@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { formatCurrency } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import Container from "@/app/[locale]/(routes)/components/ui/Container";
 import { Badge } from "@/components/ui/badge";
 import { requireAuthenticated } from "@/lib/authz";

@@ -4,8 +4,8 @@
 
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn(() => []) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() },
     crm_Lead_Statuses: { findMany: jest.fn(), findUnique: jest.fn() },
     crm_Lead_Sources: { findMany: jest.fn(), findUnique: jest.fn() },
@@ -17,10 +17,10 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   assertCanWriteLead: jest.fn(),
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmLeadTools } from "@/lib/mcp/tools/crm-leads";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "u1", role: "user" as const };
 const run = (name: string, args: unknown) =>
   (crmLeadTools.find((t) => t.name === name)!.handler as any)(args, USER.id, USER);

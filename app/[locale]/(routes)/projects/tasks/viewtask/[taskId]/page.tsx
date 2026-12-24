@@ -23,7 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Calendar, Shield, User } from "lucide-react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getBoards } from "@/actions/projects/get-boards";
 import { getSession } from "@/lib/auth-server";
 import { getTranslations } from "next-intl/server";
@@ -56,7 +56,7 @@ const TaskPage = async (props: TaskPageProps) => {
     getBoards(user?.id!),
   ]);
   const creatorUser = task?.createdBy
-    ? await prismadb.users.findFirst({
+    ? await crmDb.users.findFirst({
         where: { id: task.createdBy },
         select: { name: true },
       })

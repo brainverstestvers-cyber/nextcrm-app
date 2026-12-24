@@ -1,5 +1,5 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({ prismadb: { users: { findUnique: jest.fn() } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { users: { findUnique: jest.fn() } } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next-intl/server", () => ({ getLocale: jest.fn(async () => "en") }));
 jest.mock("@/lib/plugins/lifecycle", () => ({ installPlugin: jest.fn(), savePluginSettings: jest.fn(), setPluginEnabled: jest.fn(), uninstallPlugin: jest.fn() }));
@@ -10,7 +10,7 @@ jest.mock("@/lib/plugins/context", () => ({ createPluginContext: jest.fn(async (
 jest.mock("@/lib/plugins/log", () => ({ writePluginLog: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getPluginState } from "@/lib/plugins/state";
 import { findPlugin } from "@/lib/plugins/registry";
 import { writePluginLog } from "@/lib/plugins/log";
@@ -20,7 +20,7 @@ import { runPluginAdminActionAction, savePluginSettingsAction } from "@/app/[loc
 
 const as = (role: string) => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
-  ((prismadb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
+  ((crmDb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
 };
 const handler = jest.fn(async () => "Connected");
 beforeEach(() => {

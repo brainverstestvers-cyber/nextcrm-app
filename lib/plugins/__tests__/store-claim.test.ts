@@ -2,7 +2,7 @@ import { createTestContext } from "@nextcrm/plugin-sdk/testing";
 import { SDK_VERSION } from "@nextcrm/plugin-sdk";
 
 const mockQueryRaw = jest.fn();
-jest.mock("@/lib/prisma-base", () => ({ prismaBase: { $queryRaw: (...a: unknown[]) => mockQueryRaw(...a) } }));
+jest.mock("@/lib/supabase/base", () => ({ storeBase: { $queryRaw: (...a: unknown[]) => mockQueryRaw(...a) } }));
 
 import { createStore } from "@/lib/plugins/store";
 

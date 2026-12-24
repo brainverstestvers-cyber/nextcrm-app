@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteOpportunity,
@@ -27,7 +27,7 @@ export async function setInactiveOpportunity(id: string) {
   }
 
   try {
-    const result = await prismadb.crm_Opportunities.update({
+    const result = await crmDb.crm_Opportunities.update({
       where: {
         id,
       },

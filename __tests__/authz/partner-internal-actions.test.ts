@@ -7,7 +7,7 @@
  * authorized by "signed in" alone refuse a partner without reading or writing.
  */
 const mockCalls: string[] = [];
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const model = (modelName: string) =>
     new Proxy({} as Record<string, jest.Mock>, {
       get: (target, name: string) =>
@@ -20,7 +20,7 @@ jest.mock("@/lib/prisma", () => {
         })),
     });
   const models: Record<string, unknown> = {};
-  return { prismadb: new Proxy(models, { get: (t, n: string) => (t[n] ??= model(n)) }) };
+  return { crmDb: new Proxy(models, { get: (t, n: string) => (t[n] ??= model(n)) }) };
 });
 jest.mock("@/lib/auth", () => ({
   auth: { api: { getSession: jest.fn(async () => ({ user: { id: "p1", role: "partner", userStatus: "ACTIVE" } })) } },

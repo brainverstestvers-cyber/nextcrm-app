@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 const BATCH_SIZE = 512;
 
@@ -7,10 +7,10 @@ export const embedBackfill = inngest.createFunction(
   { id: "embed-backfill", name: "Embed Backfill All CRM Records", triggers: [{ event: "crm/backfill.requested" }] },
   async () => {
     const [accounts, contacts, leads, opportunities] = await Promise.all([
-      prismadb.crm_Accounts.findMany({ select: { id: true } }),
-      prismadb.crm_Contacts.findMany({ select: { id: true } }),
-      prismadb.crm_Leads.findMany({ select: { id: true } }),
-      prismadb.crm_Opportunities.findMany({ select: { id: true } }),
+      crmDb.crm_Accounts.findMany({ select: { id: true } }),
+      crmDb.crm_Contacts.findMany({ select: { id: true } }),
+      crmDb.crm_Leads.findMany({ select: { id: true } }),
+      crmDb.crm_Opportunities.findMany({ select: { id: true } }),
     ]);
 
     const events = [

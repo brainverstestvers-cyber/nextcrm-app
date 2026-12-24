@@ -3,8 +3,8 @@ jest.mock("@/inngest/client", () => ({
 }));
 jest.mock("@/lib/email-crypto", () => ({ decrypt: jest.fn() }));
 jest.mock("@/inngest/lib/imap-utils", () => ({ fetchBodyByUid: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     email: { findUnique: jest.fn(), update: jest.fn() },
     emailAccount: { findUnique: jest.fn() },
     crm_Contacts: { findMany: jest.fn() },
@@ -14,11 +14,11 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { emailLinkCrm } from "@/inngest/functions/emails/link-crm";
 
 type Handler = (ctx: { event: { data: Record<string, unknown> }; step: unknown }) => Promise<unknown>;
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const step = { run: async (_id: string, fn: () => unknown) => fn(), sendEvent: jest.fn() };
 const runJob = () => (emailLinkCrm as unknown as Handler)({ event: { data: { emailId: "m1" } }, step });
 

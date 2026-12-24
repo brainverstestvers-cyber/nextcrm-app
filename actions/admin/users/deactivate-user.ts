@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { revokeAllApiTokens } from "@/lib/api-tokens";
 import {
@@ -22,12 +22,12 @@ export const deactivateUser = async (userId: string) => {
   if (userId === actor.id) return { error: "Cannot deactivate yourself" };
 
   try {
-    const user = await prismadb.users.update({
+    const user = await crmDb.users.update({
       where: { id: userId },
       data: { userStatus: "INACTIVE" },
     });
     // End every way back in: browser sessions and API tokens.
-    await prismadb.session.deleteMany({ where: { userId } });
+    await crmDb.session.deleteMany({ where: { userId } });
     await revokeAllApiTokens(userId);
     revalidatePath("/[locale]/(routes)/admin", "page");
     return { data: user };

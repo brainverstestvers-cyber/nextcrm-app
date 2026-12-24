@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { SCOPED_ROLES } from "@/lib/authz/roles";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -21,7 +21,7 @@ async function guard(check: () => Promise<void>) {
 // assertCanWriteTarget ignores deletedAt, so writes check it here. A soft-deleted target is refused like an
 // out-of-scope one, so the answer does not tell a deleted row from a foreign one.
 async function liveTarget(id: string) {
-  const row = await prismadb.crm_Targets.findUnique({ where: { id, deletedAt: null } });
+  const row = await crmDb.crm_Targets.findUnique({ where: { id, deletedAt: null } });
   if (!row) throw new TargetError("forbidden");
   return row;
 }
@@ -41,7 +41,7 @@ function emitSaved(targetId: string) {
 export async function createTarget(user: AuthzUser, input: TargetInput) {
   if (!SCOPED_ROLES.has(user.role)) throw new TargetError("forbidden");
   const { last_name, ...rest } = fields(input);
-  const target = await prismadb.crm_Targets.create({ data: { last_name: last_name ?? "", ...rest, created_by: user.id } });
+  const target = await crmDb.crm_Targets.create({ data: { last_name: last_name ?? "", ...rest, created_by: user.id } });
   await writeAuditLog({ entityType: "target", entityId: target.id, action: "created", changes: null, userId: user.id });
   emitSaved(target.id);
   return target;
@@ -53,7 +53,7 @@ export async function updateTarget(user: AuthzUser, id: string, input: TargetInp
   const before = await liveTarget(id);
   const data = fields(input);
   await assertTargetEditable(user, id, data as Record<string, unknown>);
-  const target = await prismadb.crm_Targets.update({ where: { id }, data: { ...data, updatedBy: user.id } });
+  const target = await crmDb.crm_Targets.update({ where: { id }, data: { ...data, updatedBy: user.id } });
   const changes = diffObjects(before as Record<string, unknown>, target as Record<string, unknown>);
   await writeAuditLog({ entityType: "target", entityId: id, action: "updated", changes, userId: user.id });
   emitSaved(id);
@@ -64,7 +64,7 @@ export async function updateTarget(user: AuthzUser, id: string, input: TargetInp
 export async function deleteTarget(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteTarget(user, id));
   await liveTarget(id);
-  const target = await prismadb.crm_Targets.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const target = await crmDb.crm_Targets.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "target", entityId: id, action: "deleted", changes: null, userId: user.id });
   return target;
 }
@@ -74,7 +74,7 @@ export async function deleteTarget(user: AuthzUser, id: string) {
 // sending or paused campaign uses a list the target is in: it would get a recipient nobody approved.
 async function assertCanRestoreTarget(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteTarget(user, id));
-  const row = await prismadb.crm_Targets.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_Targets.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new TargetError("forbidden");
   await assertTargetRestorable(user, id);
 }
@@ -97,7 +97,7 @@ export async function canRestoreTarget(user: AuthzUser, id: string): Promise<boo
 export async function restoreTarget(user: AuthzUser, id: string) {
   await assertCanRestoreTarget(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const target = await prismadb.crm_Targets
+  const target = await crmDb.crm_Targets
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new TargetError("forbidden") : e;

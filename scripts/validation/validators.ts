@@ -65,7 +65,7 @@ export async function validateRowCounts(
  * Get count from MongoDB table
  */
 async function getMongoCount(mongoDb: any, tableName: string): Promise<number> {
-  // Prisma model names need to be accessed correctly
+  // SQL model names need to be accessed correctly
   const modelName = tableName as keyof typeof mongoDb;
   if (typeof mongoDb[modelName]?.count === 'function') {
     return await mongoDb[modelName].count();

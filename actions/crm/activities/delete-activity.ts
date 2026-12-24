@@ -5,7 +5,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { emitCalendarOutbound } from "@/lib/crm/calendar/outbound-emit";
 
@@ -38,11 +38,11 @@ export const deleteActivity = async (activityId: string) => {
 
   try {
     // Fetch links BEFORE deleting so we can revalidate after cascade
-    const links = await (prismadb as any).crm_ActivityLinks.findMany({
+    const links = await (crmDb as any).crm_ActivityLinks.findMany({
       where: { activityId },
     });
 
-    const deleted = await (prismadb as any).crm_Activities.update({
+    const deleted = await (crmDb as any).crm_Activities.update({
       where: { id: activityId },
       data: { deletedAt: new Date(), deletedBy: user.id },
     });

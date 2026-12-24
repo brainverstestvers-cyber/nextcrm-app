@@ -6,7 +6,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 
 export async function bulkLinkToAccount(documentIds: string[], accountId: string) {
@@ -35,7 +35,7 @@ export async function bulkLinkToAccount(documentIds: string[], accountId: string
     throw new Error("Forbidden");
   }
 
-  await prismadb.documentsToAccounts.createMany({
+  await crmDb.documentsToAccounts.createMany({
     data: documentIds.map((document_id) => ({ document_id, account_id: accountId })),
     skipDuplicates: true,
   });

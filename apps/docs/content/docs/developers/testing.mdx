@@ -24,7 +24,7 @@ Configuration is in `jest.config.ts`:
 
 - `ts-jest` preset, Node test environment.
 - Test files: any `*.test.ts` or `*.test.tsx` inside a `__tests__` folder. They live next to the code (`lib/plugins/__tests__/`, `actions/crm/accounts/__tests__/`, `lib/mcp/__tests__/`, ...) and in the root `__tests__/`.
-- `jest.env.setup.ts` loads `.env` and then `.env.local`.
+- `jest.env.setup.ts` loads `.env` and then `.env`.
 - Path aliases: `@/` maps to the repo root, and `@nextcrm/plugin-sdk` and `@nextcrm/plugin-sdk/testing` map to the SDK sources.
 - The `e2b` package is replaced by `__mocks__/e2b.ts`.
 

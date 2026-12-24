@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { isQualifiedStage } from "@/lib/crm/stage-kind";
 
 // Spec §3.5 hard gate (2026-07-19 decision): a deal may only ENTER a stage
@@ -14,7 +14,7 @@ export async function qualifiedEntryBlockReason(opts: {
   if (!toStage || toStage === fromStage) return null;
   if (approvalStatus === "APPROVED") return null;
 
-  const target = await prismadb.crm_Opportunities_Sales_Stages.findUnique({
+  const target = await crmDb.crm_Opportunities_Sales_Stages.findUnique({
     where: { id: toStage },
     select: { stage_kind: true },
   });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteTarget,
@@ -37,7 +37,7 @@ export async function POST(
     return new NextResponse("name or email required", { status: 400 });
   }
 
-  const contact = await prismadb.crm_Target_Contact.create({
+  const contact = await crmDb.crm_Target_Contact.create({
     data: {
       targetId,
       name: name ?? null,

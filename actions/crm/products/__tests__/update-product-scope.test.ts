@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Products: {
       findUnique: jest.fn(),
@@ -16,13 +16,13 @@ jest.mock("@/lib/audit-log", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { updateProduct } from "../update-product";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const findProd = prismadb.crm_Products.findUnique as jest.MockedFunction<typeof prismadb.crm_Products.findUnique>;
-const upd = prismadb.crm_Products.update as jest.MockedFunction<typeof prismadb.crm_Products.update>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const findProd = crmDb.crm_Products.findUnique as jest.MockedFunction<typeof crmDb.crm_Products.findUnique>;
+const upd = crmDb.crm_Products.update as jest.MockedFunction<typeof crmDb.crm_Products.update>;
 
 const validInput = { id: "p1", name: "Widget v2" };
 

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadBoard,
@@ -22,14 +22,14 @@ export const getKanbanData = async (boardId: string) => {
     throw e;
   }
 
-  const board = await prismadb.boards.findUnique({
+  const board = await crmDb.boards.findUnique({
     where: {
       id: boardId,
     },
   });
 
   //Select sections from board with boardId, tasks are included
-  let sections = await prismadb.sections.findMany({
+  let sections = await crmDb.sections.findMany({
     where: {
       board: boardId,
     },

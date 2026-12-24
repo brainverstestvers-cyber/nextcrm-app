@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 
 async function requireSession() {
@@ -13,7 +13,7 @@ async function requireSession() {
 export async function triggerSync(accountId: string) {
   const userId = await requireSession();
 
-  const account = await prismadb.emailAccount.findFirst({
+  const account = await crmDb.emailAccount.findFirst({
     where: { id: accountId, userId },
     select: { id: true },
   });

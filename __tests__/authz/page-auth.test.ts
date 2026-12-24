@@ -1,7 +1,7 @@
 /**
  * Pages that read data check the caller themselves instead of relying on the
  * layout (layouts and pages render in parallel, so a layout redirect does not
- * stop the page's own queries). No DB: Prisma is a recording stub.
+ * stop the page's own queries). No DB: SQL is a recording stub.
  *
  * A request whose session cookie does not resolve to a session reaches the
  * page as getSession() === null.
@@ -14,7 +14,7 @@ jest.mock("next-intl/server", () => ({
 
 const mockCalls: string[] = [];
 let mockRole: string | null = null;
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const db = new Proxy(
     {},
     {
@@ -35,10 +35,10 @@ jest.mock("@/lib/prisma", () => {
         ),
     }
   );
-  return { prismadb: db };
+  return { crmDb: db };
 });
-jest.mock("@/lib/prisma-base", () => ({
-  prismaBase: {
+jest.mock("@/lib/supabase/base", () => ({
+  storeBase: {
     installedPlugin: {
       findMany: async () => {
         mockCalls.push("installedPlugin.findMany");

@@ -11,8 +11,8 @@ jest.mock("@/lib/authz", () => ({
   boardReadScopeWhere: jest.fn(() => ({ deletedAt: null, __scope: "read" })),
   AuthorizationError: jest.requireActual("@/lib/authz/errors").AuthorizationError,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     boards: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -24,7 +24,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { assertCanWriteBoard, AuthorizationError } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { projectTools } from "@/lib/mcp/tools/projects";
 
 const USER = { id: "u1", role: "user" } as const;
@@ -42,14 +42,14 @@ describe("projects_update_board", () => {
     assertWrite.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_update_board", { id: "b-victim", title: "x" })).rejects.toThrow("NOT_FOUND");
     expect(assertWrite).toHaveBeenCalledWith(USER, "b-victim");
-    expect(prismadb.boards.update).not.toHaveBeenCalled();
+    expect(crmDb.boards.update).not.toHaveBeenCalled();
   });
 
   it("updates for an owner", async () => {
     assertWrite.mockResolvedValue(undefined);
-    (prismadb.boards.update as jest.Mock).mockResolvedValue({ id: "b-1" });
+    (crmDb.boards.update as jest.Mock).mockResolvedValue({ id: "b-1" });
     await call("projects_update_board", { id: "b-1", title: "x" });
-    expect(prismadb.boards.update).toHaveBeenCalled();
+    expect(crmDb.boards.update).toHaveBeenCalled();
   });
 });
 
@@ -57,47 +57,47 @@ describe("projects_delete_board", () => {
   it("denies a non-owner and does not soft-delete", async () => {
     assertWrite.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_delete_board", { id: "b-victim" })).rejects.toThrow("NOT_FOUND");
-    expect(prismadb.boards.update).not.toHaveBeenCalled();
+    expect(crmDb.boards.update).not.toHaveBeenCalled();
   });
 
   it("soft-deletes for an owner", async () => {
     assertWrite.mockResolvedValue(undefined);
-    (prismadb.boards.update as jest.Mock).mockResolvedValue({ id: "b-1", deletedAt: new Date() });
+    (crmDb.boards.update as jest.Mock).mockResolvedValue({ id: "b-1", deletedAt: new Date() });
     await call("projects_delete_board", { id: "b-1" });
     expect(assertWrite).toHaveBeenCalledWith(USER, "b-1");
-    expect(prismadb.boards.update).toHaveBeenCalled();
+    expect(crmDb.boards.update).toHaveBeenCalled();
   });
 });
 
 describe("projects_list_boards", () => {
   it("filters by boardReadScopeWhere", async () => {
-    (prismadb.boards.findMany as jest.Mock).mockResolvedValue([]);
-    (prismadb.boards.count as jest.Mock).mockResolvedValue(0);
+    (crmDb.boards.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.boards.count as jest.Mock).mockResolvedValue(0);
     await call("projects_list_boards", { limit: 20, offset: 0 });
-    const arg = (prismadb.boards.findMany as jest.Mock).mock.calls[0][0];
+    const arg = (crmDb.boards.findMany as jest.Mock).mock.calls[0][0];
     expect(arg.where).toMatchObject({ __scope: "read" });
   });
 });
 
 describe("projects_get_board", () => {
   it("scopes the findFirst by boardReadScopeWhere", async () => {
-    (prismadb.boards.findFirst as jest.Mock).mockResolvedValue({ id: "b-1" });
+    (crmDb.boards.findFirst as jest.Mock).mockResolvedValue({ id: "b-1" });
     await call("projects_get_board", { id: "b-1" });
-    const arg = (prismadb.boards.findFirst as jest.Mock).mock.calls[0][0];
+    const arg = (crmDb.boards.findFirst as jest.Mock).mock.calls[0][0];
     expect(arg.where).toMatchObject({ id: "b-1", __scope: "read" });
   });
 
   it("returns NOT_FOUND when the board is out of scope", async () => {
-    (prismadb.boards.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.boards.findFirst as jest.Mock).mockResolvedValue(null);
     await expect(call("projects_get_board", { id: "b-victim" })).rejects.toThrow("NOT_FOUND");
   });
 });
 
 describe("projects_create_board", () => {
   it("stamps the caller as owner", async () => {
-    (prismadb.boards.create as jest.Mock).mockResolvedValue({ id: "b-new" });
+    (crmDb.boards.create as jest.Mock).mockResolvedValue({ id: "b-new" });
     await call("projects_create_board", { title: "T", description: "D" });
-    const data = (prismadb.boards.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.boards.create as jest.Mock).mock.calls[0][0].data;
     expect(data.user).toBe("u1");
     expect(data.createdBy).toBe("u1");
     expect(data.updatedBy).toBe("u1");

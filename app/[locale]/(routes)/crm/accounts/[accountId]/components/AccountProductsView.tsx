@@ -27,7 +27,7 @@ import AssignProductForm from "./AssignProductForm";
 import { removeAssignment } from "@/actions/crm/account-products/remove-assignment";
 import { listErrorText } from "@/lib/list-action-error";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { formatCurrency } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
 

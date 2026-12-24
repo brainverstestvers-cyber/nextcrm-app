@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Contacts: {
       findFirst: jest.fn(),
@@ -20,24 +20,24 @@ jest.mock("@/lib/api-keys", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { POST, DELETE } from "../route";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedFindUser = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedFindUser = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const mockedFindContactScope = prismadb.crm_Contacts.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Contacts.findFirst
+const mockedFindContactScope = crmDb.crm_Contacts.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Contacts.findFirst
 >;
-const mockedFindContact = prismadb.crm_Contacts.findUnique as jest.MockedFunction<
-  typeof prismadb.crm_Contacts.findUnique
+const mockedFindContact = crmDb.crm_Contacts.findUnique as jest.MockedFunction<
+  typeof crmDb.crm_Contacts.findUnique
 >;
-const mockedFindEnrichment = prismadb.crm_Contact_Enrichment.findUnique as jest.MockedFunction<
-  typeof prismadb.crm_Contact_Enrichment.findUnique
+const mockedFindEnrichment = crmDb.crm_Contact_Enrichment.findUnique as jest.MockedFunction<
+  typeof crmDb.crm_Contact_Enrichment.findUnique
 >;
-const mockedCreateEnrichment = prismadb.crm_Contact_Enrichment.create as jest.MockedFunction<
-  typeof prismadb.crm_Contact_Enrichment.create
+const mockedCreateEnrichment = crmDb.crm_Contact_Enrichment.create as jest.MockedFunction<
+  typeof crmDb.crm_Contact_Enrichment.create
 >;
 
 function makePostReq(body: unknown) {

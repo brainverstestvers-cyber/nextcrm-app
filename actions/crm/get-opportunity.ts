@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadOpportunity,
@@ -26,7 +26,7 @@ export const getOpportunity = async (opportunityId: string) => {
     throw e;
   }
 
-  const data = await prismadb.crm_Opportunities.findFirst({
+  const data = await crmDb.crm_Opportunities.findFirst({
     where: {
       id: opportunityId,
       deletedAt: null,

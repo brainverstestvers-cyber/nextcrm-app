@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { SCOPED_ROLES } from "@/lib/authz/roles";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -21,7 +21,7 @@ async function guard(check: () => Promise<void>) {
 
 // assertCanWriteTargetList already requires deletedAt null; this re-read gives the row for the audit diff.
 async function liveList(id: string) {
-  const row = await prismadb.crm_TargetLists.findUnique({ where: { id, deletedAt: null } });
+  const row = await crmDb.crm_TargetLists.findUnique({ where: { id, deletedAt: null } });
   if (!row) throw new TargetListError("forbidden");
   return row;
 }
@@ -39,7 +39,7 @@ function emitSaved(listId: string) {
 
 // The members of the list among `targetIds`.
 async function members(listId: string, targetIds: string[]) {
-  const rows = await prismadb.targetsToTargetLists.findMany({
+  const rows = await crmDb.targetsToTargetLists.findMany({
     where: { target_list_id: listId, target_id: { in: targetIds } },
     select: { target_id: true },
   });
@@ -50,7 +50,7 @@ async function members(listId: string, targetIds: string[]) {
 export async function createTargetList(user: AuthzUser, input: TargetListInput & { name: string }, targetIds: string[] = []) {
   if (!SCOPED_ROLES.has(user.role)) throw new TargetListError("forbidden");
   const authorized = targetIds.length > 0 ? await filterAuthorizedTargetIds(user, targetIds) : [];
-  const list = await prismadb.crm_TargetLists.create({
+  const list = await crmDb.crm_TargetLists.create({
     data: {
       ...(fields(input) as TargetListInput & { name: string }),
       created_by: user.id,
@@ -67,7 +67,7 @@ export async function updateTargetList(user: AuthzUser, id: string, input: Targe
   await guard(() => assertCanWriteTargetList(user, id));
   const before = await liveList(id);
   if (input.status === false && before.status !== false) await assertTargetListEditable(user, id);
-  const list = await prismadb.crm_TargetLists.update({ where: { id }, data: fields(input) });
+  const list = await crmDb.crm_TargetLists.update({ where: { id }, data: fields(input) });
   const changes = diffObjects(before as Record<string, unknown>, list as Record<string, unknown>);
   await writeAuditLog({ entityType: "target_list", entityId: id, action: "updated", changes, userId: user.id });
   emitSaved(id);
@@ -78,7 +78,7 @@ export async function updateTargetList(user: AuthzUser, id: string, input: Targe
 export async function deleteTargetList(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteTargetList(user, id));
   await assertTargetListEditable(user, id);
-  const list = await prismadb.crm_TargetLists.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const list = await crmDb.crm_TargetLists.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "target_list", entityId: id, action: "deleted", changes: null, userId: user.id });
   return list;
 }
@@ -92,7 +92,7 @@ export async function addTargetsToList(user: AuthzUser, listId: string, targetId
   await assertTargetListEditable(user, listId);
   const authorized = await filterAuthorizedTargetIds(user, targetIds);
   // Returns only the rows this call inserted, so a concurrent add of the same id is not audited twice.
-  const inserted = await prismadb.targetsToTargetLists.createManyAndReturn({
+  const inserted = await crmDb.targetsToTargetLists.createManyAndReturn({
     data: authorized.map((id) => ({ target_id: id, target_list_id: listId })),
     skipDuplicates: true,
     select: { target_id: true },
@@ -115,7 +115,7 @@ export async function removeTargetsFromList(user: AuthzUser, listId: string, tar
   await assertTargetListEditable(user, listId);
   const removed = await members(listId, targetIds);
   if (removed.length === 0) return { count: 0 };
-  const { count } = await prismadb.targetsToTargetLists.deleteMany({
+  const { count } = await crmDb.targetsToTargetLists.deleteMany({
     where: { target_list_id: listId, target_id: { in: removed } },
   });
   await writeAuditLog({
@@ -131,7 +131,7 @@ export async function removeTargetsFromList(user: AuthzUser, listId: string, tar
 async function assertCanRestoreTargetList(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteTargetList(user, id, DELETED_ROW));
   await assertTargetListEditable(user, id);
-  const row = await prismadb.crm_TargetLists.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_TargetLists.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new TargetListError("forbidden");
 }
 
@@ -153,7 +153,7 @@ export async function canRestoreTargetList(user: AuthzUser, id: string): Promise
 export async function restoreTargetList(user: AuthzUser, id: string) {
   await assertCanRestoreTargetList(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const list = await prismadb.crm_TargetLists
+  const list = await crmDb.crm_TargetLists
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new TargetListError("forbidden") : e;

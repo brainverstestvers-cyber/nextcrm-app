@@ -4,8 +4,8 @@ jest.mock("@/inngest/client", () => ({
   inngest: { createFunction: (config: Record<string, unknown>, handler: object) => { configs.push(config); return Object.assign(handler, { config }); } },
 }));
 jest.mock("@/lib/api-keys", () => ({ getApiKey: jest.fn(async () => "sk-test") }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Target_Enrichment: { update: jest.fn(), findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null) },
     crm_Targets: { findUnique: jest.fn(async () => ({ id: "t1", company: "Acme", email: null, industry: "Toys", city: null })), findFirst: jest.fn(async () => ({ company: "Acme", email: null, industry: "Toys", city: null })), updateMany: jest.fn() },
     crm_Target_Contact: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn(async () => ({ count: 1 })) },
@@ -13,14 +13,14 @@ jest.mock("@/lib/prisma", () => ({
 }));
 jest.mock("e2b", () => ({ Sandbox: { create: jest.fn() } }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { enrichTarget } from "@/inngest/functions/enrich-target";
 import { enrichTargetContact } from "@/inngest/functions/enrich-target-contact";
 
 const invoke = jest.fn(async (..._args: unknown[]) => ({ stopped: "SKIPPED", reason: "" }));
 const start = (job: unknown, data: object) =>
   (job as (ctx: unknown) => Promise<unknown>)({ event: { data: { triggeredBy: "u1", ...data } }, step: { run: (_id: string, fn: () => unknown) => fn(), sendEvent: jest.fn(), invoke } });
-const contact = (over: object) => (prismadb.crm_Target_Contact.findUnique as jest.Mock).mockResolvedValue({
+const contact = (over: object) => (crmDb.crm_Target_Contact.findUnique as jest.Mock).mockResolvedValue({
   id: "c1", name: "Eva", email: null, title: null, linkedinUrl: null, phone: null, target: { id: "t1", company: "Acme", company_website: null, email: null }, ...over,
 });
 type Call = { function: { config: Record<string, unknown> }; data: Record<string, unknown> };

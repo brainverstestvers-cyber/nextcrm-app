@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { canRestoreOpportunity } from "@/lib/crm/opportunities/service";
 import { findArchivedRecord } from "@/lib/crm/archived-record";
@@ -15,7 +15,7 @@ export const getArchivedOpportunity = async (opportunityId: string) => {
   return findArchivedRecord(user, opportunityId, {
     canRestore: canRestoreOpportunity,
     load: (id) =>
-      prismadb.crm_Opportunities.findUnique({
+      crmDb.crm_Opportunities.findUnique({
         where: { id },
         include: {
           assigned_to_user: { select: { name: true } },

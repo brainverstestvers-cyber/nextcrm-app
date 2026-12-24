@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { userDirectoryWhere } from "@/lib/authz/scopes/users";
 
@@ -6,7 +6,7 @@ import { userDirectoryWhere } from "@/lib/authz/scopes/users";
 export const getActiveUsersCount = async () => {
   try {
     const user = await requireAuthenticated({ partner: true });
-    return await prismadb.users.count({ where: { userStatus: "ACTIVE", ...userDirectoryWhere(user) } });
+    return await crmDb.users.count({ where: { userStatus: "ACTIVE", ...userDirectoryWhere(user) } });
   } catch (e) {
     if (e instanceof AuthenticationError) return 0;
     throw e;

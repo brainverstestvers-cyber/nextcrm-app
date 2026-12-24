@@ -1,6 +1,6 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -24,7 +24,7 @@ export const deleteTask = async (data: { id: string; section?: string }) => {
   const { id } = data;
   if (!id) return { error: "Missing task ID" };
 
-  const existing = await prismadb.tasks.findUnique({
+  const existing = await crmDb.tasks.findUnique({
     where: { id },
     select: {
       id: true,
@@ -43,29 +43,29 @@ export const deleteTask = async (data: { id: string; section?: string }) => {
   }
 
   try {
-    const currentTask = await prismadb.tasks.findUnique({
+    const currentTask = await crmDb.tasks.findUnique({
       where: { id },
     });
 
     // Delete all task comments first (foreign key constraint)
-    await prismadb.tasksComments.deleteMany({
+    await crmDb.tasksComments.deleteMany({
       where: { task: id },
     });
 
-    await prismadb.tasks.delete({
+    await crmDb.tasks.delete({
       where: { id },
     });
 
     if (currentTask) {
       // Reorder remaining tasks in the section
-      const tasks = await prismadb.tasks.findMany({
+      const tasks = await crmDb.tasks.findMany({
         where: { section: currentTask.section },
         orderBy: { position: "asc" },
       });
 
       for (const key in tasks) {
         const position = parseInt(key);
-        await prismadb.tasks.update({
+        await crmDb.tasks.update({
           where: { id: tasks[key].id },
           data: {
             updatedBy: session.user.id,

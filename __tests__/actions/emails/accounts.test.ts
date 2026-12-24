@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     emailAccount: {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: "acc-1", label: "Work" }),
@@ -23,11 +23,11 @@ import {
   setEmailAccountActive,
   testEmailConnection,
 } from "@/actions/emails/accounts";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { encrypt } from "@/lib/email-crypto";
 
 const mockGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockFindFirst = prismadb.emailAccount.findFirst as jest.MockedFunction<typeof prismadb.emailAccount.findFirst>;
+const mockFindFirst = crmDb.emailAccount.findFirst as jest.MockedFunction<typeof crmDb.emailAccount.findFirst>;
 
 const AUTHED_SESSION = { user: { id: "user-123" } } as any;
 
@@ -44,7 +44,7 @@ describe("getEmailAccounts", () => {
   it("returns accounts for authenticated user", async () => {
     mockGetSession.mockResolvedValue(AUTHED_SESSION);
     const result = await getEmailAccounts();
-    expect(prismadb.emailAccount.findMany).toHaveBeenCalledWith(
+    expect(crmDb.emailAccount.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "user-123" } })
     );
     expect(result).toEqual([]);
@@ -73,7 +73,7 @@ describe("createEmailAccount", () => {
     mockGetSession.mockResolvedValue(AUTHED_SESSION);
     await createEmailAccount(input);
     expect(encrypt).toHaveBeenCalledWith("secret");
-    expect(prismadb.emailAccount.create).toHaveBeenCalledWith(
+    expect(crmDb.emailAccount.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           userId: "user-123",
@@ -97,7 +97,7 @@ describe("createEmailAccount", () => {
     await expect(
       createEmailAccount({ ...input, imapPort: 5432 })
     ).rejects.toThrow("Unsupported IMAP port");
-    expect(prismadb.emailAccount.create).not.toHaveBeenCalled();
+    expect(crmDb.emailAccount.create).not.toHaveBeenCalled();
   });
 
   it("rejects a non-mail SMTP port (SSRF port-scan hardening)", async () => {
@@ -105,7 +105,7 @@ describe("createEmailAccount", () => {
     await expect(
       createEmailAccount({ ...input, smtpPort: 9000 })
     ).rejects.toThrow("Unsupported SMTP port");
-    expect(prismadb.emailAccount.create).not.toHaveBeenCalled();
+    expect(crmDb.emailAccount.create).not.toHaveBeenCalled();
   });
 });
 
@@ -125,7 +125,7 @@ describe("deleteEmailAccount", () => {
     mockGetSession.mockResolvedValue(AUTHED_SESSION);
     mockFindFirst.mockResolvedValue({ id: "acc-1" } as any);
     await deleteEmailAccount("acc-1");
-    expect(prismadb.emailAccount.delete).toHaveBeenCalledWith({ where: { id: "acc-1" } });
+    expect(crmDb.emailAccount.delete).toHaveBeenCalledWith({ where: { id: "acc-1" } });
   });
 });
 
@@ -145,7 +145,7 @@ describe("setEmailAccountActive", () => {
     mockGetSession.mockResolvedValue(AUTHED_SESSION);
     mockFindFirst.mockResolvedValue({ id: "acc-1" } as any);
     await setEmailAccountActive("acc-1", false);
-    expect(prismadb.emailAccount.update).toHaveBeenCalledWith({
+    expect(crmDb.emailAccount.update).toHaveBeenCalledWith({
       where: { id: "acc-1" },
       data: { isActive: false },
     });

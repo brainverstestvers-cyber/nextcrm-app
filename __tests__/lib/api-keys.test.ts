@@ -3,12 +3,12 @@
  * Priority: ENV variable → SYSTEM key in DB → USER key in DB → null
  */
 import { getApiKey } from "@/lib/api-keys";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
 
-// Mock prismadb to avoid real DB calls
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+// Mock crmDb to avoid real DB calls
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     apiKeys: {
       findFirst: jest.fn(),
     },
@@ -21,7 +21,7 @@ jest.mock("@/lib/email-crypto", () => ({
   decrypt: jest.fn((s: string) => s.replace("enc:", "")),
 }));
 
-const mockFindFirst = prismadb.apiKeys.findFirst as jest.Mock;
+const mockFindFirst = crmDb.apiKeys.findFirst as jest.Mock;
 
 const TEST_USER_ID = "user-123";
 

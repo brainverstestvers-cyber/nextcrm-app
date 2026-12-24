@@ -1,9 +1,9 @@
 import { AuthorizationError } from "./errors";
 import { assertIdString } from "./ids";
 import type { AuthzUser } from "./session";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
-// Users.id is a uuid column: any other string would make Prisma throw.
+// Users.id is a uuid column: any other string would make SQL throw.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Reassignment targets must be a real, active user, so work is not parked on a
@@ -16,7 +16,7 @@ export async function assertAssignableUser(
   assertIdString(assigneeId);
   if (!UUID.test(assigneeId)) throw new AuthorizationError();
   if (user.role === "partner" && assigneeId !== user.id) throw new AuthorizationError();
-  const row = await prismadb.users.findFirst({
+  const row = await crmDb.users.findFirst({
     where: { id: assigneeId, userStatus: "ACTIVE" },
     select: { id: true },
   });

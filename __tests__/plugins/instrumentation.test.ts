@@ -5,6 +5,7 @@ import { register } from "@/instrumentation";
 
 it("does not block boot on plugin upgrades (M1)", async () => {
   process.env.NEXT_RUNTIME = "nodejs";
+  process.env.DATABASE_URL="postgresql://localhost/test";
   delete process.env.SKIP_ENV_VALIDATION;
   const done = jest.fn();
   await register().then(done);   // resolves although the upgrade promise is still pending

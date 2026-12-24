@@ -8,8 +8,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError: class AuthenticationError extends Error {},
   AuthorizationError: class AuthorizationError extends Error {},
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Targets: { findFirst: jest.fn() },
     crm_campaign_sends: { findFirst: jest.fn() },
     crm_Opportunities_Sales_Stages: { findFirst: jest.fn() },
@@ -25,7 +25,7 @@ jest.mock("@/actions/crm/targets/convert-target", () => ({
   convertTarget: jest.fn(),
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { getSession } from "@/lib/auth-server";
 import {
@@ -53,24 +53,24 @@ describe("convertTargetToDeal", () => {
   it("propagates conversion errors without creating an opportunity", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ error: "Target not found" });
     expect(await convertTargetToDeal("t1")).toEqual({ error: "Target not found" });
-    expect(prismadb.crm_Opportunities.create).not.toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.create).not.toHaveBeenCalled();
   });
 
   it("creates an opportunity at the entry stage with campaign attribution", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ accountId: "a1", contactId: "c1" });
-    (prismadb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
       id: "t1",
       company: "Acme",
       last_name: "Doe",
     });
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue({
       campaign_id: "camp-1",
     });
-    (prismadb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue({
       id: "stage-presale",
     });
-    (prismadb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities.create as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities.create as jest.Mock).mockResolvedValue({
       id: "opp-1",
       sales_stage: "stage-presale",
     });
@@ -78,7 +78,7 @@ describe("convertTargetToDeal", () => {
     const res = await convertTargetToDeal("t1");
 
     expect(res).toEqual({ accountId: "a1", contactId: "c1", opportunityId: "opp-1" });
-    const data = (prismadb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
     expect(data.account).toBe("a1");
     expect(data.contact).toBe("c1");
     expect(data.campaign).toBe("camp-1");
@@ -93,64 +93,64 @@ describe("convertTargetToDeal", () => {
 
   it("creates the opportunity on the account alone for an account-only conversion (no contact)", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ accountId: "a1", contactId: null });
-    (prismadb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({ id: "t1", company: "Acme", last_name: "" });
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-2", sales_stage: null });
+    (crmDb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({ id: "t1", company: "Acme", last_name: "" });
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-2", sales_stage: null });
 
     const res = await convertTargetToDeal("t1");
 
     expect(res).toEqual({ accountId: "a1", contactId: null, opportunityId: "opp-2" });
     // The duplicate check matches an opportunity with no contact, not any contact (null, never undefined).
-    expect((prismadb.crm_Opportunities.findFirst as jest.Mock).mock.calls[0][0].where).toMatchObject({ account: "a1", contact: null });
-    const data = (prismadb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
+    expect((crmDb.crm_Opportunities.findFirst as jest.Mock).mock.calls[0][0].where).toMatchObject({ account: "a1", contact: null });
+    const data = (crmDb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
     expect(data.account).toBe("a1");
     expect(data.contact).toBeNull();
   });
 
   it("works without any campaign send or configured stage", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ accountId: "a1", contactId: "c1" });
-    (prismadb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
       id: "t1",
       company: null,
       last_name: "Doe",
     });
-    (prismadb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-2" });
+    (crmDb.crm_campaign_sends.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities_Sales_Stages.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Opportunities.create as jest.Mock).mockResolvedValue({ id: "opp-2" });
 
     const res = await convertTargetToDeal("t1");
 
     expect(res).toEqual({ accountId: "a1", contactId: "c1", opportunityId: "opp-2" });
-    const data = (prismadb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.create as jest.Mock).mock.calls[0][0].data;
     expect(data.campaign).toBeUndefined();
     expect(data.sales_stage).toBeUndefined();
   });
 
   it("returns the existing opportunity instead of creating a duplicate", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ accountId: "a1", contactId: "c1" });
-    (prismadb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Targets.findFirst as jest.Mock).mockResolvedValue({
       id: "t1",
       company: "Acme",
       last_name: "Doe",
     });
-    (prismadb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue({ id: "opp-existing" });
+    (crmDb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue({ id: "opp-existing" });
 
     const res = await convertTargetToDeal("t1");
 
     expect(res).toEqual({ accountId: "a1", contactId: "c1", opportunityId: "opp-existing" });
-    expect(prismadb.crm_Opportunities.create).not.toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.create).not.toHaveBeenCalled();
   });
 
   it("returns a generic error instead of throwing when a lookup rejects", async () => {
     (convertTarget as jest.Mock).mockResolvedValue({ accountId: "a1", contactId: "c1" });
-    (prismadb.crm_Targets.findFirst as jest.Mock).mockRejectedValue(new Error("db down"));
+    (crmDb.crm_Targets.findFirst as jest.Mock).mockRejectedValue(new Error("db down"));
 
     await expect(convertTargetToDeal("t1")).resolves.toEqual({
       error: "Failed to create opportunity from target",
     });
-    expect(prismadb.crm_Opportunities.create).not.toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.create).not.toHaveBeenCalled();
   });
 });

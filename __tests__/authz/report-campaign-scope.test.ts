@@ -12,7 +12,7 @@
  * one exact instant only this suite uses.
  */
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { getCampaignPerformance, getTargetListGrowth } from "@/actions/reports/campaigns";
 import { getActivitiesByType } from "@/actions/reports/activity";
@@ -35,16 +35,16 @@ const CONTRACT_TITLE = `contract-${tag}`;
 const END = new Date(Date.UTC(2001, 7, 1) + Math.floor(Math.random() * 86_400_000));
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.A, email: `a-${tag}@n3.test`, name: `a-${tag}`, role: "user", userStatus: "ACTIVE" },
       { id: U.B, email: `b-${tag}@n3.test`, name: `b-${tag}`, role: "user", userStatus: "ACTIVE" },
     ],
   });
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: P, email: `p-${tag}@n3.test`, name: `p-${tag}`, role: "partner", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_Accounts.createMany({
+  await crmDb.crm_Accounts.createMany({
     data: [
       { id: ACC.P, v: 0, name: `pacc-${tag}`, partnerUserId: P },
       { id: ACC.other, v: 0, name: `oacc-${tag}` },
@@ -52,7 +52,7 @@ beforeAll(async () => {
   });
   // A sees 2 (assigned, created), B sees 2 (created, assigned), P sees 1 (on
   // PACC), an admin sees 4. The soft-deleted one counts for nobody.
-  await prismadb.crm_Contracts.createMany({
+  await crmDb.crm_Contracts.createMany({
     data: [
       { assigned_to: U.A, createdBy: U.B },
       { createdBy: U.A },
@@ -61,21 +61,21 @@ beforeAll(async () => {
       { assigned_to: U.A, createdBy: U.A, account: ACC.P, deletedAt: new Date() },
     ].map((c) => ({ ...c, v: 0, title: CONTRACT_TITLE, value: 1, endDate: END })),
   });
-  await prismadb.crm_campaign_templates.create({
+  await crmDb.crm_campaign_templates.create({
     data: { id: TEMPLATE, name: `t-${tag}`, content_html: "<p>x</p>", content_json: {} },
   });
-  await prismadb.crm_Targets.createMany({ data: TARGETS.map((id) => ({ id, last_name: `target-${tag}` })) });
+  await crmDb.crm_Targets.createMany({ data: TARGETS.map((id) => ({ id, last_name: `target-${tag}` })) });
   // A: 1 send, opened. B: 2 sends, one opened and clicked.
   const sends = { A: [{ opened: true, clicked: false }], B: [{ opened: true, clicked: true }, { opened: false, clicked: false }] };
   for (const k of ["A", "B"] as const) {
-    await prismadb.crm_campaigns.create({
+    await crmDb.crm_campaigns.create({
       data: { id: CAMPAIGN[k], v: 0, name: `${k}-${tag}`, status: "sent", created_by: U[k] },
     });
-    const step = await prismadb.crm_campaign_steps.create({
+    const step = await crmDb.crm_campaign_steps.create({
       data: { campaign_id: CAMPAIGN[k], order: 1, template_id: TEMPLATE, subject: "s" },
     });
     for (const [i, s] of Array.from(sends[k].entries())) {
-      await prismadb.crm_campaign_sends.create({
+      await crmDb.crm_campaign_sends.create({
         data: {
           campaign_id: CAMPAIGN[k], step_id: step.id, target_id: TARGETS[i], email: `${k}@n3.test`, status: "sent",
           sent_at: new Date("2001-06-01"),
@@ -86,14 +86,14 @@ beforeAll(async () => {
     }
   }
   for (const k of ["A", "B"] as const) {
-    await prismadb.crm_TargetLists.create({
+    await crmDb.crm_TargetLists.create({
       data: {
         id: LIST[k], name: `list-${k}-${tag}`, created_by: U[k], created_on: new Date("2001-06-01"),
         targets: { create: (k === "A" ? TARGETS.slice(0, 1) : TARGETS).map((target_id) => ({ target_id })) },
       },
     });
   }
-  await prismadb.crm_Activities.createMany({
+  await crmDb.crm_Activities.createMany({
     data: [
       { type: "call" as const, createdBy: U.A },
       { type: "note" as const, createdBy: U.B },
@@ -104,17 +104,17 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const ids = Object.values(CAMPAIGN);
-  await prismadb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: ids } } });
-  await prismadb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: ids } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: ids } } });
-  await prismadb.crm_Activities.deleteMany({ where: { title: ACTIVITY_TITLE } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(LIST) } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: TARGETS } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: TEMPLATE } });
-  await prismadb.crm_Contracts.deleteMany({ where: { title: CONTRACT_TITLE } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: [...Object.values(U), P] } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: ids } } });
+  await crmDb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: ids } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: ids } } });
+  await crmDb.crm_Activities.deleteMany({ where: { title: ACTIVITY_TITLE } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: Object.values(LIST) } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: TARGETS } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: TEMPLATE } });
+  await crmDb.crm_Contracts.deleteMany({ where: { title: CONTRACT_TITLE } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: [...Object.values(U), P] } } });
+  await crmDb.$disconnect();
 });
 
 describe("getCampaignPerformance", () => {

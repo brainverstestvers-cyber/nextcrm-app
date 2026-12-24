@@ -1,0 +1,49 @@
+# Astrotalk CRM
+
+## Sign-in and access
+
+Run `pnpm dev` and open [the workspace](http://localhost:3000/en/astrotalk). The local demo runs only in development. Use `hr@astrotalk.test`, `finance@astrotalk.test`, or `demo@astrotalk.test` with the value of CRM_PREVIEW_PASSWORD. Other demo addresses use the department ID at astrotalk.test. CRM_PREVIEW_SECRET signs the one-hour cookie. Sample records are kept in tab storage. Use fictional data only.
+
+Real staff use Supabase Auth. An administrator adds the employee in Staff access. The employee verifies the same email and activates their account. Assign exactly one membership for one department. Assigning more grants access to each listed department. Only administrators can view all departments. A team member cannot change their permissions through the URL. The department board uses the same case and event tables as the team queue. Removing a membership releases outstanding assignments and revokes access.
+
+| Department ID | Workspace | Measure |
+|---|---|---|
+| support | Support queue | Disputed value |
+| astrologers | Partner pipeline | Hours onboarded |
+| quality | Review queue | Average quality score |
+| finance | Reconciliation | Open exposure |
+| store | Order desk | In transit value |
+| sales | Sales pipeline | Open pipeline |
+| marketing | Campaign calendar | Planned spend |
+| product | Product backlog | Reported impact |
+| engineering | Incident desk | Reported impact |
+| data | Reporting requests | Rows reviewed |
+| people | Hiring pipeline | Positions filled |
+| leadership | Initiative tracker | Mean progress |
+
+Performance reflects current records. On-time completion includes only successful closures. Average time is elapsed time from creation to successful closure. Cancelled and declined items are excluded. Each record has a single owner and a priority target of 4, 24 or 72 hours. These are starting assumptions for department leads to adjust. No money moves, messages are sent or candidates are hired by changing an internal status.
+
+## Database and deployment
+
+Use a single untracked `.env` in the root. Keep the server variables out of browser builds. Never publish the file.
+
+- NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and NEXT_PUBLIC_APP_URL configure employee access.
+- DATABASE_URL is the server-only Supabase Postgres Session pooler URL. Use the connection string from the project's Connect panel. This is needed for the original modules and the production consultation desk.
+- BETTER_AUTH_SECRET and BETTER_AUTH_URL support existing logins. Preserve existing encryption keys for mail and API integrations.
+- The application uses Supabase Postgres through the pg pool in `lib/supabase/base.ts`. The operations screens use Supabase Auth, row-level security and scoped RPCs. Existing NextCRM services continue to check their original permissions and use the shared SQL query layer, catalog, model types and plugin write hooks. They retain their separate login. The server driver has elevated access and must only be called from authorized server code.
+
+The [project dashboard](https://supabase.com/dashboard/project/oksccqkgwgsnkktdnlgx) is in Mumbai. Versioned migrations live in `supabase/migrations`. Use the Supabase CLI or `node scripts/supabase/migrate.mjs` on a verified target. The baseline is for fresh projects. Never replay the baseline over an existing CRM. `supabase/history` preserves old upgrade SQL for historical tests only. These migrations do not import a separate company's production records.
+
+## Checks
+
+Run `node scripts/supabase/migration-inventory.mjs --check`, `pnpm exec tsc -p tsconfig.astrotalk.json`, and `pnpm exec jest --runInBand actions/astrotalk lib/supabase`. With the local server running, use `node scripts/supabase/desk-smoke.mjs` with SMOKE_BROWSER_CHANNEL set to an installed Playwright browser channel. Rollback-only SQL checks are under `supabase/tests`. Run full original module integration suites against an isolated test database before deployment.
+
+The consultation workspace handles manual chart details, booking, commission calculation, remedy tracking and draft invoices. Live payment, shipping and calendar integrations, chart computation, automated reminders and AI reporting require separate setup or implementation.
+
+## Recruitment and the daily helper
+
+HR staff can create vacancies and import CSV or XLSX files under Recruitment. Job code must match the external job ID used when creating a LinkedIn job. Use Name and Email columns or First name, Last name and Email. Preview and correct invalid rows. A spreadsheet may contain only applicant details. Attach submitted PDF or DOCX files separately. The first upload creates the private hr-resumes bucket. Staff download links expire after 60 seconds. SUPABASE_SECRET_KEY belongs only on the application server. Keep it separate from the public publishable key.
+
+For approved LinkedIn Apply Connect installations set LINKEDIN_APPLICATION_ID and LINKEDIN_CLIENT_SECRET for the child app. Supply https://YOUR-HOST/api/webhooks/linkedin as jobApplicationWebhookUrl on each onsite application job. Use the same origin for NEXT_PUBLIC_APP_URL. This endpoint validates signed events, stores applications once per vacancy and email, and retrieves submitted PDF or DOCX files up to 5 MB from supported LinkedIn media domains. Verify with partner test events before publishing a job. See [LinkedIn delivery requirements](https://learn.microsoft.com/en-us/linkedin/talent/apply-connect/receive-applications) and [Recruiter exports](https://www.linkedin.com/help/recruiter/answer/a7462754).
+
+Open Today & AI helper for a local checklist, due reminders, handover text and calendar files. The optional OpenAI integration uses a configured employee key or OPENAI_API_KEY. It receives counts and procedures only and has no permission to change records. Demo sessions make no model calls.

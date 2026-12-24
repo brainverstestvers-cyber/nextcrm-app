@@ -22,7 +22,7 @@
  * import { junctionTableHelpers } from '@/lib/junction-helpers';
  *
  * // Connect documents on create
- * const account = await prisma.crm_Accounts.create({
+ * const account = await crmDb.crm_Accounts.create({
  *   data: {
  *     name: 'Acme Corp',
  *     documents: junctionTableHelpers.connectDocuments(documentIds)
@@ -30,7 +30,7 @@
  * });
  *
  * // Update documents (replace all)
- * await prisma.crm_Accounts.update({
+ * await crmDb.crm_Accounts.update({
  *   where: { id },
  *   data: {
  *     documents: junctionTableHelpers.updateDocuments(newDocumentIds)
@@ -38,7 +38,7 @@
  * });
  *
  * // Query entities with documents
- * const accounts = await prisma.crm_Accounts.findMany({
+ * const accounts = await crmDb.crm_Accounts.findMany({
  *   where: junctionTableHelpers.hasDocument(documentId)
  * });
  * ```
@@ -57,11 +57,11 @@ export const junctionTableHelpers = {
    * Creates new junction table entries linking the entity to the specified documents.
    *
    * @param documentIds - Array of document IDs to connect
-   * @returns Prisma create input for document junction tables, or undefined if empty
+   * @returns SQL create input for document junction tables, or undefined if empty
    *
    * @example
    * ```typescript
-   * const account = await prisma.crm_Accounts.create({
+   * const account = await crmDb.crm_Accounts.create({
    *   data: {
    *     name: 'Acme Corp',
    *     documents: junctionTableHelpers.connectDocuments(['doc-uuid-1', 'doc-uuid-2'])
@@ -83,11 +83,11 @@ export const junctionTableHelpers = {
    * Deletes all existing junction table entries and creates new ones.
    *
    * @param newDocumentIds - Array of document IDs to set
-   * @returns Prisma update input for document junction tables
+   * @returns SQL update input for document junction tables
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     documents: junctionTableHelpers.updateDocuments(['doc-uuid-3', 'doc-uuid-4'])
@@ -109,11 +109,11 @@ export const junctionTableHelpers = {
    * without affecting existing document associations.
    *
    * @param documentIds - Array of document IDs to add
-   * @returns Prisma create input for document junction tables, or undefined if empty
+   * @returns SQL create input for document junction tables, or undefined if empty
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     documents: junctionTableHelpers.addDocuments(['doc-uuid-5'])
@@ -135,11 +135,11 @@ export const junctionTableHelpers = {
    * while keeping other documents linked.
    *
    * @param documentIds - Array of document IDs to remove
-   * @returns Prisma delete input for document junction tables, or undefined if empty
+   * @returns SQL delete input for document junction tables, or undefined if empty
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     documents: junctionTableHelpers.removeDocuments(['doc-uuid-2'])
@@ -161,11 +161,11 @@ export const junctionTableHelpers = {
    * Creates new watcher junction table entries.
    *
    * @param userIds - Array of user IDs to connect as watchers
-   * @returns Prisma create input for watcher junction tables, or undefined if empty
+   * @returns SQL create input for watcher junction tables, or undefined if empty
    *
    * @example
    * ```typescript
-   * const account = await prisma.crm_Accounts.create({
+   * const account = await crmDb.crm_Accounts.create({
    *   data: {
    *     name: 'Acme Corp',
    *     watchers: junctionTableHelpers.connectWatchers([userId])
@@ -187,11 +187,11 @@ export const junctionTableHelpers = {
    * Deletes all existing watcher entries and creates new ones.
    *
    * @param newUserIds - Array of user IDs to set as watchers
-   * @returns Prisma update input for watcher junction tables
+   * @returns SQL update input for watcher junction tables
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     watchers: junctionTableHelpers.updateWatchers([userId1, userId2])
@@ -213,11 +213,11 @@ export const junctionTableHelpers = {
    * Creates a single new watcher junction table entry.
    *
    * @param userId - User ID to add as watcher
-   * @returns Prisma create input for watcher junction tables
+   * @returns SQL create input for watcher junction tables
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     watchers: junctionTableHelpers.addWatcher(userId)
@@ -239,11 +239,11 @@ export const junctionTableHelpers = {
    *
    * @param accountId - Account ID
    * @param userId - User ID to remove from watchers
-   * @returns Prisma delete input for AccountWatchers junction table
+   * @returns SQL delete input for AccountWatchers junction table
    *
    * @example
    * ```typescript
-   * await prisma.crm_Accounts.update({
+   * await crmDb.crm_Accounts.update({
    *   where: { id: accountId },
    *   data: {
    *     watchers: junctionTableHelpers.removeAccountWatcher(accountId, userId)
@@ -270,11 +270,11 @@ export const junctionTableHelpers = {
    *
    * @param boardId - Board ID
    * @param userId - User ID to remove from watchers
-   * @returns Prisma delete input for BoardWatchers junction table
+   * @returns SQL delete input for BoardWatchers junction table
    *
    * @example
    * ```typescript
-   * await prisma.boards.update({
+   * await crmDb.boards.update({
    *   where: { id: boardId },
    *   data: {
    *     watchers: junctionTableHelpers.removeBoardWatcher(boardId, userId)
@@ -300,11 +300,11 @@ export const junctionTableHelpers = {
    * Creates new ContactsToOpportunities junction table entries.
    *
    * @param contactIds - Array of contact IDs to connect
-   * @returns Prisma create input for ContactsToOpportunities junction table, or undefined if empty
+   * @returns SQL create input for ContactsToOpportunities junction table, or undefined if empty
    *
    * @example
    * ```typescript
-   * const opportunity = await prisma.crm_Opportunities.create({
+   * const opportunity = await crmDb.crm_Opportunities.create({
    *   data: {
    *     name: 'New Deal',
    *     contacts: junctionTableHelpers.connectContactsToOpportunity(['contact-uuid-1', 'contact-uuid-2'])
@@ -326,11 +326,11 @@ export const junctionTableHelpers = {
    * Deletes all existing ContactsToOpportunities entries and creates new ones.
    *
    * @param newContactIds - Array of contact IDs to set
-   * @returns Prisma update input for ContactsToOpportunities junction table
+   * @returns SQL update input for ContactsToOpportunities junction table
    *
    * @example
    * ```typescript
-   * await prisma.crm_Opportunities.update({
+   * await crmDb.crm_Opportunities.update({
    *   where: { id: opportunityId },
    *   data: {
    *     contacts: junctionTableHelpers.updateContactsForOpportunity(['contact-uuid-3', 'contact-uuid-4'])
@@ -351,11 +351,11 @@ export const junctionTableHelpers = {
    * Use in where clauses to find entities linked to a specific document.
    *
    * @param documentId - Document ID to filter by
-   * @returns Prisma where condition for document junction tables
+   * @returns SQL where condition for document junction tables
    *
    * @example
    * ```typescript
-   * const accounts = await prisma.crm_Accounts.findMany({
+   * const accounts = await crmDb.crm_Accounts.findMany({
    *   where: junctionTableHelpers.hasDocument(documentId)
    * });
    * ```
@@ -376,11 +376,11 @@ export const junctionTableHelpers = {
    * Use in where clauses to find entities linked to any of the specified documents.
    *
    * @param documentIds - Array of document IDs to filter by
-   * @returns Prisma where condition for document junction tables
+   * @returns SQL where condition for document junction tables
    *
    * @example
    * ```typescript
-   * const accounts = await prisma.crm_Accounts.findMany({
+   * const accounts = await crmDb.crm_Accounts.findMany({
    *   where: junctionTableHelpers.hasAnyDocument([documentId1, documentId2])
    * });
    * ```
@@ -403,11 +403,11 @@ export const junctionTableHelpers = {
    * Use in where clauses to find accounts or boards watched by a user.
    *
    * @param userId - User ID to filter by
-   * @returns Prisma where condition for watcher junction tables
+   * @returns SQL where condition for watcher junction tables
    *
    * @example
    * ```typescript
-   * const accountsWatching = await prisma.crm_Accounts.findMany({
+   * const accountsWatching = await crmDb.crm_Accounts.findMany({
    *   where: junctionTableHelpers.watchedByUser(userId)
    * });
    * ```
@@ -428,11 +428,11 @@ export const junctionTableHelpers = {
    * Use in include clauses to get watcher junction table entries with user information.
    * Returns a standard set of user fields (id, name, email, avatar).
    *
-   * @returns Prisma include for watchers with user data
+   * @returns SQL include for watchers with user data
    *
    * @example
    * ```typescript
-   * const account = await prisma.crm_Accounts.findUnique({
+   * const account = await crmDb.crm_Accounts.findUnique({
    *   where: { id: accountId },
    *   include: junctionTableHelpers.includeWatchersWithUsers()
    * });
@@ -462,11 +462,11 @@ export const junctionTableHelpers = {
    * Use in include clauses to get document junction table entries with document information.
    * Returns document metadata and the user who created it.
    *
-   * @returns Prisma include for documents
+   * @returns SQL include for documents
    *
    * @example
    * ```typescript
-   * const account = await prisma.crm_Accounts.findUnique({
+   * const account = await crmDb.crm_Accounts.findUnique({
    *   where: { id: accountId },
    *   include: junctionTableHelpers.includeDocuments()
    * });
@@ -510,7 +510,7 @@ export const junctionTableHelpers = {
  *
  * @example
  * ```typescript
- * const account = await prisma.crm_Accounts.findUnique({
+ * const account = await crmDb.crm_Accounts.findUnique({
  *   where: { id },
  *   include: junctionTableHelpers.includeWatchersWithUsers()
  * });
@@ -533,7 +533,7 @@ export function extractWatcherUsers(watchers: any[]) {
  *
  * @example
  * ```typescript
- * const account = await prisma.crm_Accounts.findUnique({
+ * const account = await crmDb.crm_Accounts.findUnique({
  *   where: { id },
  *   include: junctionTableHelpers.includeDocuments()
  * });
@@ -556,7 +556,7 @@ export function extractDocuments(documentJunctions: any[]) {
  *
  * @example
  * ```typescript
- * const opportunity = await prisma.crm_Opportunities.findUnique({
+ * const opportunity = await crmDb.crm_Opportunities.findUnique({
  *   where: { id },
  *   include: {
  *     contacts: {
@@ -583,7 +583,7 @@ export function extractContacts(contactJunctions: any[]) {
  *
  * @example
  * ```typescript
- * const contact = await prisma.crm_Contacts.findUnique({
+ * const contact = await crmDb.crm_Contacts.findUnique({
  *   where: { id },
  *   include: {
  *     opportunities: {

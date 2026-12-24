@@ -5,17 +5,17 @@
 
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn(async () => undefined) } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(async () => undefined), diffObjects: jest.fn(() => []) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Products: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Products: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import * as svc from "@/lib/crm/products/service";
 import { ProductError } from "@/lib/crm/products/types";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "u1", role: "user" as const };
 const ADMIN = { id: "a1", role: "admin" as const };
 const MANAGER = { id: "m1", role: "manager" as const };
@@ -27,7 +27,7 @@ const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => (e instanceof Pr
 const created = () => db.crm_Products.create.mock.calls[0][0].data;
 const updated = () => db.crm_Products.update.mock.calls[0][0].data;
 const events = () => (inngest.send as jest.Mock).mock.calls.map(([e]) => e);
-const prismaError = (code: string) => Object.assign(new Error(code), { code });
+const crmDbError = (code: string) => Object.assign(new Error(code), { code });
 const writeWhere = () => db.crm_Products.update.mock.calls[0][0].where;
 const sentAfterWrite = () =>
   (inngest.send as jest.Mock).mock.invocationCallOrder[0] > db.crm_Products.update.mock.invocationCallOrder[0];
@@ -165,7 +165,7 @@ describe("conditional writes", () => {
   });
 
   it("a row that changed after the check gives the check's error and no audit row", async () => {
-    db.crm_Products.update.mockRejectedValue(prismaError("P2025"));
+    db.crm_Products.update.mockRejectedValue(crmDbError("P2025"));
     await expect(code(svc.updateProduct(MANAGER, "P", { name: "x" }))).resolves.toBe("not_found");
     await expect(code(svc.deleteProduct(MANAGER, "P"))).resolves.toBe("not_found");
     db.crm_Products.findUnique.mockResolvedValueOnce({ ...STORED, deletedAt: new Date() });
@@ -175,9 +175,9 @@ describe("conditional writes", () => {
   });
 
   it("a SKU taken between the check and the write is sku_taken, with the form's message", async () => {
-    db.crm_Products.create.mockRejectedValue(prismaError("P2002"));
+    db.crm_Products.create.mockRejectedValue(crmDbError("P2002"));
     await expect(svc.createProduct(MANAGER, { ...NEW, sku: "W-9" })).rejects.toMatchObject({ code: "sku_taken", message: 'A product with SKU "W-9" already exists' });
-    db.crm_Products.update.mockRejectedValue(prismaError("P2002"));
+    db.crm_Products.update.mockRejectedValue(crmDbError("P2002"));
     await expect(code(svc.updateProduct(MANAGER, "P", { sku: "W-9" }))).resolves.toBe("sku_taken");
     expect(writeAuditLog).not.toHaveBeenCalled();
   });

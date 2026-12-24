@@ -1,8 +1,8 @@
 import { formatInAppTimeZone } from "@/i18n/time-zone";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 
 export async function PluginLogTable({ pluginId }: { pluginId: string }) {
-  const rows = await prismaBase.pluginLog.findMany({ where: { pluginId }, orderBy: { createdAt: "desc" }, take: 200 });
+  const rows = await storeBase.pluginLog.findMany({ where: { pluginId }, orderBy: { createdAt: "desc" }, take: 200 });
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">

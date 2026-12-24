@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), update: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
   },
@@ -9,14 +9,14 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { setPartnerAccount } from "../set-partner-account";
 import { writeAuditLog } from "@/lib/audit-log";
 
 const gs = getSession as jest.Mock;
-const findUser = prismadb.users.findUnique as jest.Mock;
-const upd = prismadb.users.update as jest.Mock;
-const findAccount = prismadb.crm_Accounts.findFirst as jest.Mock;
+const findUser = crmDb.users.findUnique as jest.Mock;
+const upd = crmDb.users.update as jest.Mock;
+const findAccount = crmDb.crm_Accounts.findFirst as jest.Mock;
 
 const ACC = "22222222-2222-2222-2222-222222222222";
 

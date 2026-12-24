@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -37,14 +37,14 @@ export async function convertTargetToDeal(
   if ("error" in converted) return converted;
 
   try {
-    const target = await prismadb.crm_Targets.findFirst({
+    const target = await crmDb.crm_Targets.findFirst({
       where: { id: targetId, deletedAt: null },
     });
     if (!target) return { error: "Target not found" };
 
     // Idempotency: if an opportunity already exists for this account/contact
     // (e.g. the button was clicked twice), return it instead of duplicating.
-    const existing = await prismadb.crm_Opportunities.findFirst({
+    const existing = await crmDb.crm_Opportunities.findFirst({
       where: {
         account: converted.accountId,
         contact: converted.contactId,
@@ -56,18 +56,18 @@ export async function convertTargetToDeal(
 
     // Campaign attribution: the campaign that last emailed this target, if any,
     // skipping deleted campaigns. Credits it even when another user owns it.
-    const lastSend = await prismadb.crm_campaign_sends.findFirst({
+    const lastSend = await crmDb.crm_campaign_sends.findFirst({
       where: { target_id: targetId, sent_at: { not: null }, campaign: { AND: [CAMPAIGN_NOT_DELETED] } },
       orderBy: { sent_at: "desc" },
       select: { campaign_id: true },
     });
 
     // Entry stage = lowest order (e.g. "Pre-Sale" configured as order 0).
-    const entryStage = await prismadb.crm_Opportunities_Sales_Stages.findFirst({
+    const entryStage = await crmDb.crm_Opportunities_Sales_Stages.findFirst({
       orderBy: { order: "asc" },
     });
 
-    const opportunity = await prismadb.crm_Opportunities.create({
+    const opportunity = await crmDb.crm_Opportunities.create({
       data: {
         name: `${target.company || target.last_name} — inbound`,
         account: converted.accountId,

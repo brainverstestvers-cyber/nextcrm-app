@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTask,
@@ -23,7 +23,7 @@ export const getTaskDocuments = async (taskId: string) => {
   }
 
   // Query documents through DocumentsToTasks junction table
-  const data = await prismadb.documents.findMany({
+  const data = await crmDb.documents.findMany({
     where: {
       tasks: {
         some: {

@@ -10,11 +10,11 @@ jest.mock("@/lib/currency", () => ({
   getDefaultCurrency: jest.fn(async () => "USD"),
   getSnapshotRate: jest.fn(async () => null),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Contracts: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Contracts: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { assertCanWriteAccount, assertCanWriteContract } from "@/lib/authz/scopes/crm";
@@ -24,7 +24,7 @@ import { AuthorizationError } from "@/lib/authz/errors";
 import * as svc from "@/lib/crm/contracts/service";
 import { ContractError } from "@/lib/crm/contracts/types";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "u1", role: "user" as const };
 const ADMIN = { id: "a1", role: "admin" as const };
 const MANAGER = { id: "m1", role: "manager" as const };

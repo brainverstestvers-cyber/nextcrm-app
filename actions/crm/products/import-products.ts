@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import Papa from "papaparse";
 import { writeAuditLog } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
@@ -38,9 +38,9 @@ export async function importProducts(
   }
 
   const [categories, currencies, existingSkus] = await Promise.all([
-    prismadb.crm_ProductCategories.findMany({ where: { isActive: true } }),
-    prismadb.currency.findMany({ where: { isEnabled: true } }),
-    prismadb.crm_Products.findMany({
+    crmDb.crm_ProductCategories.findMany({ where: { isActive: true } }),
+    crmDb.currency.findMany({ where: { isEnabled: true } }),
+    crmDb.crm_Products.findMany({
       where: { sku: { not: null } },
       select: { sku: true },
     }),
@@ -153,7 +153,7 @@ export async function importProducts(
   });
 
   if (valid.length > 0) {
-    await prismadb.crm_Products.createMany({
+    await crmDb.crm_Products.createMany({
       data: valid,
       skipDuplicates: true,
     });

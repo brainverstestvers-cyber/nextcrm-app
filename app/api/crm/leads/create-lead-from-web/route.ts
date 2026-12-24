@@ -22,7 +22,7 @@ export async function POST(req: Request) {
 
   const { firstName, lastName, account, job, email, phone, lead_source } = body;
 
-  //Validate auth with token from .env.local
+  //Validate auth with token from .env
   const token = headers.get("authorization");
 
   if (!token) {
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 
   if (!process.env.NEXTCRM_TOKEN) {
     return NextResponse.json(
-      { message: "NEXTCRM_TOKEN not defined in .env.local file" },
+      { message: "NEXTCRM_TOKEN not defined in .env file" },
       { status: 401 }
     );
   }

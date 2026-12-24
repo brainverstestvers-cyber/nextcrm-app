@@ -8,8 +8,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError,
   AuthorizationError,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: {
       update: jest.fn().mockResolvedValue({ id: "acc-1" }),
       findUnique: jest.fn().mockResolvedValue({ id: "acc-1" }),
@@ -24,14 +24,14 @@ jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jes
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/plugins/action-errors", () => ({ pluginRuleErrorMessage: jest.fn(async () => null) }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { createAccount } from "@/actions/crm/accounts/create-account";
 import { updateAccount } from "@/actions/crm/accounts/update-account";
 import { setAccountPartner } from "@/actions/crm/accounts/set-account-partner";
 import { getPartnerUsers } from "@/actions/crm/accounts/get-partner-users";
 
-const db = prismadb as unknown as { crm_Accounts: Record<string, jest.Mock>; users: Record<string, jest.Mock> };
+const db = crmDb as unknown as { crm_Accounts: Record<string, jest.Mock>; users: Record<string, jest.Mock> };
 
 beforeEach(() => {
   jest.clearAllMocks();

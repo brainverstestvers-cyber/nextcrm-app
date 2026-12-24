@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
+import { crmDb } from "@/lib/supabase/db";
+import type { SQL } from "@/lib/supabase/models";
 import { requireAuthenticated, isManagerOrAdmin, AuthorizationError } from "@/lib/authz";
 import { REPORT_CATEGORIES, type ReportCategory } from "./types";
 
@@ -19,7 +19,7 @@ export async function saveConfig(input: { name: string; category: ReportCategory
   const parsed = saveConfigSchema.safeParse(input);
   if (!parsed.success) throw new Error("Invalid input");
   const { name, category, filters, isShared } = parsed.data;
-  return prismadb.crm_Report_Config.create({
+  return crmDb.crm_Report_Config.create({
     data: {
       name,
       category,
@@ -32,14 +32,14 @@ export async function saveConfig(input: { name: string; category: ReportCategory
 
 export async function loadConfigs(category: ReportCategory) {
   const user = await requireAuthenticated();
-  const where: Prisma.crm_Report_ConfigWhereInput = isManagerOrAdmin(user)
+  const where: SQL.Filter = isManagerOrAdmin(user)
     ? { category }
     : { category, OR: [{ createdBy: user.id }, { isShared: true }] };
-  return prismadb.crm_Report_Config.findMany({ where, orderBy: { createdAt: "desc" } });
+  return crmDb.crm_Report_Config.findMany({ where, orderBy: { createdAt: "desc" } });
 }
 
 async function loadAndAuthorize(configId: string, user: { id: string; role: string }) {
-  const cfg = await prismadb.crm_Report_Config.findUnique({ where: { id: configId } });
+  const cfg = await crmDb.crm_Report_Config.findUnique({ where: { id: configId } });
   if (!cfg) throw new Error("Not found");
   if (user.role !== "admin" && user.role !== "manager" && cfg.createdBy !== user.id) {
     throw new AuthorizationError();
@@ -50,14 +50,14 @@ async function loadAndAuthorize(configId: string, user: { id: string; role: stri
 export async function deleteConfig(configId: string) {
   const user = await requireAuthenticated();
   await loadAndAuthorize(configId, user);
-  return prismadb.crm_Report_Config.delete({ where: { id: configId } });
+  return crmDb.crm_Report_Config.delete({ where: { id: configId } });
 }
 
 export async function duplicateConfig(configId: string, newName: string) {
   const user = await requireAuthenticated();
   const parsedName = configName.safeParse(newName);
   if (!parsedName.success) throw new Error("Invalid input");
-  const original = await prismadb.crm_Report_Config.findUnique({ where: { id: configId } });
+  const original = await crmDb.crm_Report_Config.findUnique({ where: { id: configId } });
   if (!original) throw new Error("Not found");
   // Read access: own OR shared OR manager/admin
   if (
@@ -67,11 +67,11 @@ export async function duplicateConfig(configId: string, newName: string) {
   ) {
     throw new AuthorizationError();
   }
-  return prismadb.crm_Report_Config.create({
+  return crmDb.crm_Report_Config.create({
     data: {
       name: parsedName.data,
       category: original.category,
-      filters: original.filters as Prisma.InputJsonValue,
+      filters: original.filters as SQL.InputJsonValue,
       isShared: false,
       createdBy: user.id,
     },
@@ -82,5 +82,5 @@ export async function toggleShare(configId: string, isShared: boolean) {
   const user = await requireAuthenticated();
   if (typeof isShared !== "boolean") throw new Error("Invalid input");
   await loadAndAuthorize(configId, user);
-  return prismadb.crm_Report_Config.update({ where: { id: configId }, data: { isShared } });
+  return crmDb.crm_Report_Config.update({ where: { id: configId }, data: { isShared } });
 }
