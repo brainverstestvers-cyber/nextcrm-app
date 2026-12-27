@@ -1,11 +1,14 @@
 import {desks,metrics,pickTeam,previewTeam,teamIds,workSchema, type Work} from "@/lib/astrotalk/desks";
 import {departments} from "@/lib/astrotalk/departments";
 
-it("limits routes to the signed-in employee's own teams",()=>{
+it("opens exactly one assigned team and reserves department switching for administrators",()=>{
  expect(pickTeam(["people"],"finance",false)).toBe("people");
  expect(pickTeam(["finance"],"people",false)).toBe("finance");
  expect(pickTeam([], "people",false)).toBeUndefined();
- expect(pickTeam(["people","sales"],"sales",false)).toBe("sales");
+ expect(pickTeam(["people","sales"],"sales",false)).toBeUndefined();
+ expect(pickTeam(["people","sales"],undefined,false)).toBeUndefined();
+ expect(pickTeam(["people","sales"],"sales",true)).toBe("sales");
+ expect(pickTeam(["people"],undefined,false)).toBe("people");
  expect(previewTeam("hr@astrotalk.test")).toBe("people");
  expect(previewTeam("hr@astrotalk.com")).toBeNull();
  expect(previewTeam("admin@astrotalk.test")).toBeNull();
