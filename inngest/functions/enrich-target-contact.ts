@@ -1,6 +1,6 @@
 import { inngest } from "@/inngest/client";
 import { runEnrichmentAgent } from "@/inngest/functions/run-enrichment-agent";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getApiKey } from "@/lib/api-keys";
 import { resolveCompanyDomain, withoutDuplicateLink } from "@/lib/enrichment/e2b/apply-result";
 import { agentAnswer, agentFailed, type AgentJob, type AgentStop } from "@/lib/enrichment/e2b/start-check";
@@ -16,7 +16,7 @@ export const enrichTargetContact = inngest.createFunction(
     onFailure: async ({ event, step }) => {
       const { contactId } = event.data.event.data as { contactId: string };
       await step.run("mark-failed", () =>
-        prismadb.crm_Target_Contact.updateMany({ where: { id: contactId, enrichStatus: "RUNNING" }, data: { enrichStatus: "FAILED" } })
+        crmDb.crm_Target_Contact.updateMany({ where: { id: contactId, enrichStatus: "RUNNING" }, data: { enrichStatus: "FAILED" } })
       );
     },
   },
@@ -27,7 +27,7 @@ export const enrichTargetContact = inngest.createFunction(
     };
 
     const contact = await step.run("load-contact", () =>
-      prismadb.crm_Target_Contact.findUnique({
+      crmDb.crm_Target_Contact.findUnique({
         where: { id: contactId },
         select: {
           id: true, name: true, email: true, title: true, linkedinUrl: true, phone: true,
@@ -42,7 +42,7 @@ export const enrichTargetContact = inngest.createFunction(
 
     const skipReason = await step.run("check-already-enriched", async () => {
       if (!contact.title || !contact.linkedinUrl) return null;
-      await prismadb.crm_Target_Contact.update({
+      await crmDb.crm_Target_Contact.update({
         where: { id: contactId },
         data: { enrichStatus: "COMPLETED", enrichedAt: new Date() },
       });
@@ -58,7 +58,7 @@ export const enrichTargetContact = inngest.createFunction(
 
     // Back to pending, or failed: both offer the Enrich button again. A person completed meanwhile stays completed.
     const stop = async ({ stopped, reason }: AgentStop) => {
-      await prismadb.crm_Target_Contact.updateMany({
+      await crmDb.crm_Target_Contact.updateMany({
         where: { id: contactId, enrichStatus: { not: "COMPLETED" } },
         data: { enrichStatus: stopped === "FAILED" ? "FAILED" : "PENDING" },
       });
@@ -69,7 +69,7 @@ export const enrichTargetContact = inngest.createFunction(
 
     // Running from here on, also while it waits: only one job at a time takes a person.
     const taken = await step.run("mark-running", async () => {
-      const { count } = await prismadb.crm_Target_Contact.updateMany({
+      const { count } = await crmDb.crm_Target_Contact.updateMany({
         where: { id: contactId, OR: [{ enrichStatus: { not: "RUNNING" } }, { updatedAt: { lt: leftBehindBefore() } }] },
         data: { enrichStatus: "RUNNING" },
       });
@@ -118,10 +118,10 @@ export const enrichTargetContact = inngest.createFunction(
         const value = personData?.[key];
         if (!value || !isFieldEmpty(contact[key])) continue;
         const save = (v: string | null | undefined) =>
-          prismadb.crm_Target_Contact.updateMany({ where: { ...where, [key]: contact[key] }, data: { [key]: v } });
+          crmDb.crm_Target_Contact.updateMany({ where: { ...where, [key]: contact[key] }, data: { [key]: v } });
         await (key === "linkedinUrl" ? withoutDuplicateLink(value, save) : save(value));
       }
-      const { count } = await prismadb.crm_Target_Contact.updateMany({ where, data: { enrichStatus: "COMPLETED", enrichedAt: new Date() } });
+      const { count } = await crmDb.crm_Target_Contact.updateMany({ where, data: { enrichStatus: "COMPLETED", enrichedAt: new Date() } });
       return count > 0;
     });
     if (!live) return stop({ stopped: "SKIPPED", reason: REASONS.targetArchived });

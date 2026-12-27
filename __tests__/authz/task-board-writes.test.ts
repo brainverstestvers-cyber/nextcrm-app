@@ -16,7 +16,7 @@ const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: async () => ({ emails: { send } }) }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { createTaskInBoard } from "@/actions/projects/create-task-in-board";
 import { updateKanbanPosition } from "@/actions/projects/update-kanban-position";
@@ -37,11 +37,11 @@ const CT = randomUUID();
 const DOC = { rep: randomUUID(), other: randomUUID() };
 
 const as = (who: keyof typeof U) => (getSession as jest.Mock).mockResolvedValue({ user: { id: U[who] } });
-const sectionOf = async (id: string) => (await prismadb.tasks.findUnique({ where: { id } }))?.section;
-const countIn = (section: string) => prismadb.tasks.count({ where: { section } });
+const sectionOf = async (id: string) => (await crmDb.tasks.findUnique({ where: { id } }))?.section;
+const countIn = (section: string) => crmDb.tasks.count({ where: { section } });
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: (["rep", "other", "gone"] as const).map((k) => ({
       id: U[k], email: `${k}-${tag}@task-board.test`, name: `${k}-${tag}`,
       role: "user", userStatus: k === "gone" ? "INACTIVE" : "ACTIVE",
@@ -49,22 +49,22 @@ beforeAll(async () => {
   });
   const owner = { R: U.rep, R2: U.rep, O: U.other };
   for (const k of ["R", "R2", "O"] as const) {
-    await prismadb.boards.create({
+    await crmDb.boards.create({
       data: { id: B[k], v: 0, title: `${k}-${tag}`, description: "x", user: owner[k], visibility: k === "O" ? "public" : "private" },
     });
-    await prismadb.sections.create({ data: { id: S[k], v: 0, board: B[k], title: `${k}-${tag}`, position: 0 } });
+    await crmDb.sections.create({ data: { id: S[k], v: 0, board: B[k], title: `${k}-${tag}`, position: 0 } });
   }
   const task = (id: string, section: string, user: string) =>
-    prismadb.tasks.create({ data: { id, v: 0, position: 0, priority: "low", title: `t-${tag}`, user, section } });
+    crmDb.tasks.create({ data: { id, v: 0, position: 0, priority: "low", title: `t-${tag}`, user, section } });
   await task(T.rep, S.R, U.rep);
   await task(T.assigned, S.O, U.rep);
   await task(T.other, S.O, U.other);
-  await prismadb.crm_Accounts.create({ data: { id: ACC, v: 0, name: `acc-${tag}`, assigned_to: U.rep, createdBy: U.rep } });
-  await prismadb.crm_Accounts_Tasks.create({
+  await crmDb.crm_Accounts.create({ data: { id: ACC, v: 0, name: `acc-${tag}`, assigned_to: U.rep, createdBy: U.rep } });
+  await crmDb.crm_Accounts_Tasks.create({
     data: { id: CT, v: 0, priority: "low", title: `ct-${tag}`, account: ACC, user: U.rep, createdBy: U.rep },
   });
   for (const k of ["rep", "other"] as const) {
-    await prismadb.documents.create({
+    await crmDb.documents.create({
       data: {
         id: DOC[k], document_name: `${k}-${tag}`, document_file_url: "x", document_file_mimeType: "application/pdf",
         created_by_user: U[k], assigned_user: U[k],
@@ -74,15 +74,15 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prismadb.documentsToCrmAccountsTasks.deleteMany({ where: { crm_accounts_task_id: CT } });
-  await prismadb.crm_Accounts_Tasks.deleteMany({ where: { account: ACC } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: ACC } });
-  await prismadb.tasks.deleteMany({ where: { section: { in: Object.values(S) } } });
-  await prismadb.sections.deleteMany({ where: { id: { in: Object.values(S) } } });
-  await prismadb.boards.deleteMany({ where: { id: { in: Object.values(B) } } });
-  await prismadb.documents.deleteMany({ where: { id: { in: Object.values(DOC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.documentsToCrmAccountsTasks.deleteMany({ where: { crm_accounts_task_id: CT } });
+  await crmDb.crm_Accounts_Tasks.deleteMany({ where: { account: ACC } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: ACC } });
+  await crmDb.tasks.deleteMany({ where: { section: { in: Object.values(S) } } });
+  await crmDb.sections.deleteMany({ where: { id: { in: Object.values(S) } } });
+  await crmDb.boards.deleteMany({ where: { id: { in: Object.values(B) } } });
+  await crmDb.documents.deleteMany({ where: { id: { in: Object.values(DOC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 const full = (extra: object) => ({ title: `t-${tag}`, priority: "low", content: "c", ...extra });
@@ -168,33 +168,33 @@ describe("task assignee and audit fields", () => {
     as("rep");
     const title = `t-${tag}-for-other`;
     expect(await createTaskInBoard({ boardId: B.R, section: S.R, ...full({ user: U.other, title }) })).toEqual({ success: true });
-    expect(await prismadb.tasks.findFirst({ where: { title } })).toMatchObject({ user: U.other, createdBy: U.rep, updatedBy: U.rep });
+    expect(await crmDb.tasks.findFirst({ where: { title } })).toMatchObject({ user: U.other, createdBy: U.rep, updatedBy: U.rep });
   });
 
   it("updateTask refuses an inactive assignee and changes nothing", async () => {
     as("rep");
     const r = await updateTask({ taskId: T.rep, ...full({ user: U.gone, title: "changed" }) } as never);
     expect(r).toEqual({ error: "Forbidden" });
-    expect(await prismadb.tasks.findUnique({ where: { id: T.rep } })).toMatchObject({ user: U.rep, title: `t-${tag}` });
+    expect(await crmDb.tasks.findUnique({ where: { id: T.rep } })).toMatchObject({ user: U.rep, title: `t-${tag}` });
   });
 
   it("updateTask records the caller as editor when assigning someone else", async () => {
     as("rep");
     expect(await updateTask({ taskId: T.rep, ...full({ user: U.other }) } as never)).toEqual({ success: true });
-    expect(await prismadb.tasks.findUnique({ where: { id: T.rep } })).toMatchObject({ user: U.other, updatedBy: U.rep });
+    expect(await crmDb.tasks.findUnique({ where: { id: T.rep } })).toMatchObject({ user: U.other, updatedBy: U.rep });
   });
 
   it("account createTask refuses an inactive assignee", async () => {
     as("rep");
-    const before = await prismadb.crm_Accounts_Tasks.count({ where: { account: ACC } });
+    const before = await crmDb.crm_Accounts_Tasks.count({ where: { account: ACC } });
     expect(await createAccountTask(full({ user: U.gone, account: ACC }) as never)).toEqual({ error: "Forbidden" });
-    expect(await prismadb.crm_Accounts_Tasks.count({ where: { account: ACC } })).toBe(before);
+    expect(await crmDb.crm_Accounts_Tasks.count({ where: { account: ACC } })).toBe(before);
   });
 });
 
 describe("CRM task documents", () => {
   const links = (documentId: string) =>
-    prismadb.documentsToCrmAccountsTasks.count({ where: { crm_accounts_task_id: CT, document_id: documentId } });
+    crmDb.documentsToCrmAccountsTasks.count({ where: { crm_accounts_task_id: CT, document_id: documentId } });
 
   it("refuses linking a document the caller cannot read", async () => {
     as("rep");
@@ -209,7 +209,7 @@ describe("CRM task documents", () => {
   });
 
   it("refuses unlinking a document the caller cannot read", async () => {
-    await prismadb.documentsToCrmAccountsTasks.create({ data: { crm_accounts_task_id: CT, document_id: DOC.other } });
+    await crmDb.documentsToCrmAccountsTasks.create({ data: { crm_accounts_task_id: CT, document_id: DOC.other } });
     as("rep");
     expect(await disconnectDocumentFromCrmTask({ documentId: DOC.other, taskId: CT })).toEqual({ error: "Forbidden" });
     expect(await links(DOC.other)).toBe(1);

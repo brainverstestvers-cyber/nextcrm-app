@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated } from "@/lib/authz";
 import { invoiceReadScopeWhere } from "@/lib/invoices/permissions";
 import { summarizeInvoiceAging } from "@/lib/invoices/aging";
@@ -6,7 +6,7 @@ import { OPEN_STATUSES, OVERDUE_TYPE } from "@/lib/invoices/overdue";
 
 export async function getInvoices() {
   const user = await requireAuthenticated();
-  return prismadb.invoices.findMany({
+  return crmDb.invoices.findMany({
     where: invoiceReadScopeWhere(user),
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -19,7 +19,7 @@ export async function getInvoices() {
 
 export async function getInvoiceById(id: string) {
   const user = await requireAuthenticated();
-  return prismadb.invoices.findFirst({
+  return crmDb.invoices.findFirst({
     where: { id, ...invoiceReadScopeWhere(user) },
     include: {
       lineItems: {
@@ -40,14 +40,14 @@ export async function getInvoiceById(id: string) {
 
 /** Whether the admin has set up payment reminders. */
 export async function areRemindersOn(): Promise<boolean> {
-  const settings = await prismadb.invoice_Settings.findFirst({ select: { reminderDays: true } });
+  const settings = await crmDb.invoice_Settings.findFirst({ select: { reminderDays: true } });
   return (settings?.reminderDays.length ?? 0) > 0;
 }
 
 
 export async function getInvoiceAging(now: Date) {
   const user = await requireAuthenticated();
-  const invoices = await prismadb.invoices.groupBy({
+  const invoices = await crmDb.invoices.groupBy({
     by: ["currency", "dueDate"],
     where: {
       AND: [

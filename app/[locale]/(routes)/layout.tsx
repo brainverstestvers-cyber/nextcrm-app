@@ -70,6 +70,7 @@ export default async function AppLayout({
 
   // Extract translations as plain object for client component
   const translations = {
+    astrotalk: dict("astrotalk"),
     dashboard: dict("dashboard"),
     crm: {
       title: dict("crm.title"),

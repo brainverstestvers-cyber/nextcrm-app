@@ -7,7 +7,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { InvoicesTable } from "@/app/[locale]/(routes)/invoices/components/invoices-table";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { markOverdueInvoices } from "@/lib/invoices/mark-overdue";
 import { addPayment } from "@/actions/invoices/add-payment";
 import { getUser } from "@/actions/get-user";
@@ -31,7 +31,7 @@ type Fixture = {
 };
 
 async function invoice({ status = "SENT", type = "INVOICE", due = YESTERDAY, total = 100, paid = 0 }: Fixture = {}) {
-  const { id } = await prismadb.invoices.create({
+  const { id } = await crmDb.invoices.create({
     data: {
       type, status: status as never, accountId, createdBy: userId, currency: "USD", dueDate: due && new Date(due),
       grandTotal: total, paidTotal: paid, balanceDue: total - paid,
@@ -41,23 +41,23 @@ async function invoice({ status = "SENT", type = "INVOICE", due = YESTERDAY, tot
 }
 
 const read = (id: string) =>
-  prismadb.invoices.findUniqueOrThrow({
+  crmDb.invoices.findUniqueOrThrow({
     where: { id },
     select: { status: true, activity: { select: { action: true, actorId: true, meta: true } } },
   });
 
 beforeAll(async () => {
-  await prismadb.currency.upsert({ where: { code: "USD" }, update: {}, create: { code: "USD", name: "US Dollar", symbol: "$" } });
-  await prismadb.users.create({ data: { id: userId, email: `${userId}@overdue.test`, role: "user" } });
-  await prismadb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Overdue Test Account" } });
+  await crmDb.currency.upsert({ where: { code: "USD" }, update: {}, create: { code: "USD", name: "US Dollar", symbol: "$" } });
+  await crmDb.users.create({ data: { id: userId, email: `${userId}@overdue.test`, role: "user" } });
+  await crmDb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Overdue Test Account" } });
   jest.mocked(getUser).mockResolvedValue({ id: userId, role: "user" } as never);
 });
 
 afterAll(async () => {
-  await prismadb.invoices.deleteMany({ where: { accountId } });
-  await prismadb.crm_Accounts.delete({ where: { id: accountId } });
-  await prismadb.users.delete({ where: { id: userId } });
-  await prismadb.$disconnect();
+  await crmDb.invoices.deleteMany({ where: { accountId } });
+  await crmDb.crm_Accounts.delete({ where: { id: accountId } });
+  await crmDb.users.delete({ where: { id: userId } });
+  await crmDb.$disconnect();
 });
 
 it.each(["ISSUED", "SENT", "PARTIALLY_PAID"])("marks a %s invoice due yesterday and records it without an actor", async (from) => {
@@ -109,13 +109,13 @@ it("records one change when it runs again and when two runs overlap", async () =
 it("does not overwrite a payment that is being recorded while it runs", async () => {
   const id = await invoice();
   let job!: Promise<number>;
-  await prismadb.$transaction(async (tx) => {
+  await crmDb.$transaction(async (tx) => {
     await tx.invoices.update({ where: { id }, data: { status: "PAID", paidTotal: 100, balanceDue: 0 } });
     const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
     job = markOverdueInvoices(NOW);
     // Commit only once the job waits for this row. Asked outside the transaction, where the view is not frozen.
     for (let waiting = false; !waiting; ) {
-      [{ waiting }] = await prismadb.$queryRaw<{ waiting: boolean }[]>`
+      [{ waiting }] = await crmDb.$queryRaw<{ waiting: boolean }[]>`
         SELECT count(*) > 0 AS waiting FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
     }
   }, { timeout: 20_000 });
@@ -148,7 +148,7 @@ it("the invoice list highlights exactly the invoices the job marks", async () =>
   ];
   const ids = await Promise.all(fixtures.map((fixture) => invoice(fixture)));
   // Read as the list page reads them, and shown at the time of the run.
-  const rows = JSON.parse(JSON.stringify(await prismadb.invoices.findMany({
+  const rows = JSON.parse(JSON.stringify(await crmDb.invoices.findMany({
     where: { id: { in: ids } },
     include: { account: { select: { id: true, name: true } }, series: { select: { id: true, name: true } } },
   })));
@@ -168,7 +168,7 @@ it("the invoice list highlights exactly the invoices the job marks", async () =>
   const red = html.split("<tr").filter((tr) => tr.includes("bg-red-50")).map((tr) => /\/invoices\/([0-9a-f-]+)/.exec(tr)![1]);
 
   await markOverdueInvoices(NOW);
-  const marked = await prismadb.invoices.findMany({ where: { id: { in: ids }, status: "OVERDUE" }, select: { id: true } });
+  const marked = await crmDb.invoices.findMany({ where: { id: { in: ids }, status: "OVERDUE" }, select: { id: true } });
 
   expect(red.sort()).toEqual(marked.map(({ id }) => id).sort());
   expect(red).toHaveLength(4); // a control: the fixtures hold both kinds of row

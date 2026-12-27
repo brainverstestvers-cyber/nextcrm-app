@@ -35,7 +35,7 @@ import { GET as unsubscribe } from "@/app/api/campaigns/unsubscribe/route";
 import { getSession } from "@/lib/auth-server";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import { renderCampaignEmail } from "@/lib/campaigns/render-email";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignProcessFollowUp } from "@/inngest/functions/campaigns/process-follow-up";
 import { campaignScheduleSend } from "@/inngest/functions/campaigns/schedule-send";
 import { campaignSendNow } from "@/inngest/functions/campaigns/send-now";
@@ -60,14 +60,14 @@ const listIds: string[] = [];
 const address = (name = "jane") => `${name}-${randomUUID().slice(0, 6)}@${domain}`;
 
 const insertTarget = (email = address(), data: { first_name?: string; do_not_email?: boolean } = {}) =>
-  prismadb.crm_Targets.create({ data: { last_name: "Doe", email, created_by: boss.id, ...data } }) as Promise<
+  crmDb.crm_Targets.create({ data: { last_name: "Doe", email, created_by: boss.id, ...data } }) as Promise<
     { id: string; email: string }
   >;
 
 async function insertList(campaignId: string, targetIds: string[]) {
   const id = randomUUID();
   listIds.push(id);
-  await prismadb.crm_TargetLists.create({
+  await crmDb.crm_TargetLists.create({
     data: {
       id,
       name: `ar-${tag}`,
@@ -83,11 +83,11 @@ async function insertList(campaignId: string, targetIds: string[]) {
 async function seedCampaign(status: string, ...lists: Array<Array<{ id: string }>>) {
   const campaignId = randomUUID();
   campaignIds.push(campaignId);
-  await prismadb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `ar-${tag}`, status, created_by: boss.id } });
-  await prismadb.crm_campaign_steps.create({
+  await crmDb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `ar-${tag}`, status, created_by: boss.id } });
+  await crmDb.crm_campaign_steps.create({
     data: { campaign_id: campaignId, order: 0, template_id: templateId, subject: "First" },
   });
-  const followUp = await prismadb.crm_campaign_steps.create({
+  const followUp = await crmDb.crm_campaign_steps.create({
     data: { campaign_id: campaignId, order: 1, template_id: templateId, subject: "Again", delay_days: 3 },
   });
   const ids: string[] = [];
@@ -146,7 +146,7 @@ const followUp = ({ campaignId, followUpId }: { campaignId: string; followUpId: 
 
 /** What campaigns_resume does: the campaign back to sending, then send-now. */
 async function resume(campaignId: string) {
-  await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
+  await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
   await runJob(campaignSendNow, { campaignId });
 }
 
@@ -157,22 +157,22 @@ const callTool = async (name: string, args: object, user: { id: string; role: st
 const mailedTo = () => mockResendSend.mock.calls.map(([mail]) => mail.to as string).sort();
 
 const campaignState = (id: string) =>
-  prismadb.crm_campaigns.findUniqueOrThrow({ where: { id }, select: { status: true, sent_at: true } });
+  crmDb.crm_campaigns.findUniqueOrThrow({ where: { id }, select: { status: true, sent_at: true } });
 
 const sendsOf = (campaignId: string) =>
-  prismadb.crm_campaign_sends.findMany({
+  crmDb.crm_campaign_sends.findMany({
     where: { campaign_id: campaignId },
     select: { target_id: true, email: true, status: true, error_message: true, step: { select: { order: true } } },
   });
 
 beforeAll(async () => {
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: boss.id, email: `boss@${domain}`, name: `boss-${tag}`, role: "manager", userStatus: "ACTIVE" },
   });
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: rep.id, email: `rep@${domain}`, name: `rep-${tag}`, role: "user", userStatus: "ACTIVE" },
   });
-  await prismadb.crm_campaign_templates.create({
+  await crmDb.crm_campaign_templates.create({
     data: { id: templateId, name: `ar-${tag}`, content_html: "<p>Hi {{first_name}}</p>", content_json: {} },
   });
 });
@@ -184,14 +184,14 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
-  await prismadb.crm_AuditLog.deleteMany({ where: { userId: { in: [boss.id, rep.id] } } });
-  await prismadb.crm_Targets.deleteMany({ where: { created_by: { in: [boss.id, rep.id] } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
-  await prismadb.users.deleteMany({ where: { id: { in: [boss.id, rep.id] } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { userId: { in: [boss.id, rep.id] } } });
+  await crmDb.crm_Targets.deleteMany({ where: { created_by: { in: [boss.id, rep.id] } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
+  await crmDb.users.deleteMany({ where: { id: { in: [boss.id, rep.id] } } });
+  await crmDb.$disconnect();
 });
 
 describe.each([
@@ -271,7 +271,7 @@ describe("a campaign stays locked for users until its last email is out", () => 
     ["scheduled", "scheduled", campaignScheduleSend],
   ])("%s: while a follow-up waits, and until its emails are out", async (_name, status, job) => {
     const seeded = await seedCampaign(status, [await insertTarget()]);
-    const step = () => prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: seeded.followUpId } });
+    const step = () => crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: seeded.followUpId } });
 
     const first = await dispatch(job, { campaignId: seeded.campaignId });
     expect((await step()).scheduled_at!.getTime()).toBeGreaterThan(Date.now() + 2.9 * 86_400_000);
@@ -337,18 +337,18 @@ describe("a campaign stays locked for users until its last email is out", () => 
       expect(await locked(seeded)).toBe(true);
       await fail(seeded);
       expect(await locked(seeded)).toBe(false);
-      expect(await prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: seeded.followUpId } })).toMatchObject({ scheduled_at: null, sent_at: null });
+      expect(await crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: seeded.followUpId } })).toMatchObject({ scheduled_at: null, sent_at: null });
     });
 
     it.each(["queued", "sending"])("stays locked while one of its emails is %s", async (status) => {
       const seeded = await firstEmailOut();
       const [event] = await followUp(seeded);
-      await prismadb.crm_campaign_steps.update({ where: { id: seeded.followUpId }, data: { sent_at: null } });
+      await crmDb.crm_campaign_steps.update({ where: { id: seeded.followUpId }, data: { sent_at: null } });
       const where = { id: event.data.sendId as string };
-      await prismadb.crm_campaign_sends.update({ where, data: { status } });
+      await crmDb.crm_campaign_sends.update({ where, data: { status } });
       await fail(seeded);
       expect(await locked(seeded)).toBe(true);
-      await prismadb.crm_campaign_sends.update({ where, data: { status: "unknown" } });
+      await crmDb.crm_campaign_sends.update({ where, data: { status: "unknown" } });
       expect(await locked(seeded)).toBe(false);
     });
   });
@@ -360,24 +360,24 @@ describe("a campaign stays locked for users until its last email is out", () => 
     const old = async (status: string, sent: number | null, stepDue: number | null, send?: { status: string; sent: number | null }) => {
       const target = await insertTarget();
       const seeded = await seedCampaign(status, [target]);
-      await prismadb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { sent_at: at(sent) } });
-      await prismadb.crm_campaign_steps.update({ where: { id: seeded.followUpId }, data: { scheduled_at: at(stepDue) } });
+      await crmDb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { sent_at: at(sent) } });
+      await crmDb.crm_campaign_steps.update({ where: { id: seeded.followUpId }, data: { scheduled_at: at(stepDue) } });
       if (send) await followUpSend(seeded, target, send);
       return seeded;
     };
     const followUpSend = ({ campaignId, followUpId }: Old, target: { id: string; email: string }, send: { status: string; sent: number | null }) =>
-      prismadb.crm_campaign_sends.create({
+      crmDb.crm_campaign_sends.create({
         data: { campaign_id: campaignId, step_id: followUpId, target_id: target.id, email: target.email, status: send.status, sent_at: at(send.sent) },
       });
-    const sql = () => fs.readFileSync("prisma/migrations/20261214120000_campaign_follow_up_dates/migration.sql", "utf8");
+    const sql = () => fs.readFileSync("supabase/history/20261214120000_campaign_follow_up_dates/migration.sql", "utf8");
     // Other suites use the same database, so only these campaigns.
     const migrate = async (...olds: Old[]) => {
       const scoped = sql().replace('WHERE s."order" > 0', `WHERE c."id" IN (${olds.map((c) => `'${c.campaignId}'`)}) AND s."order" > 0`);
       expect(scoped).not.toBe(sql());
-      await prismadb.$executeRawUnsafe(scoped);
+      await crmDb.$executeRawUnsafe(scoped);
     };
     const dates = ({ followUpId }: Old) =>
-      prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: followUpId }, select: { scheduled_at: true, sent_at: true } });
+      crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: followUpId }, select: { scheduled_at: true, sent_at: true } });
     const dueIn = async (seeded: Old) => ((await dates(seeded)).scheduled_at!.getTime() - Date.now()) / 86_400_000;
 
     it.each<[string, Parameters<typeof old>, number | null]>([
@@ -390,7 +390,7 @@ describe("a campaign stays locked for users until its last email is out", () => 
       const seeded = await old(...args);
       await migrate(seeded);
       expect(await dueIn(seeded)).toBeCloseTo(due!, 1);
-      await prismadb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { status: "sent" } });
+      await crmDb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { status: "sent" } });
       expect(await locked(seeded)).toBe(true);
     });
 
@@ -432,9 +432,9 @@ describe("a campaign stays locked for users until its last email is out", () => 
       await migrate(...all);
       // Old code writes no dates on the step.
       await followUpSend(ran, target, { status: "sent", sent: 0 });
-      await prismadb.crm_campaigns.update({ where: { id: foundNobody.campaignId }, data: { sent_at: at(4) } });
-      await prismadb.crm_campaign_steps.update({ where: { id: foundNobody.followUpId }, data: { scheduled_at: at(1) } });
-      await prismadb.crm_campaigns.update({ where: { id: dispatched.campaignId }, data: { status: "sent", sent_at: at(0) } });
+      await crmDb.crm_campaigns.update({ where: { id: foundNobody.campaignId }, data: { sent_at: at(4) } });
+      await crmDb.crm_campaign_steps.update({ where: { id: foundNobody.followUpId }, data: { scheduled_at: at(1) } });
+      await crmDb.crm_campaigns.update({ where: { id: dispatched.campaignId }, data: { status: "sent", sent_at: at(0) } });
       expect(await Promise.all(all.map(locked))).toEqual([true, true, false, true]);
 
       await migrate(...all);
@@ -481,7 +481,7 @@ describe("an email already queued", () => {
     await runJob(campaignSendNow, { campaignId });
     mockResendSend.mockClear();
     await deleteTarget(boss, archived.id);
-    await prismadb.crm_Targets.update({ where: { id: optedOut.id }, data: { do_not_email: true } });
+    await crmDb.crm_Targets.update({ where: { id: optedOut.id }, data: { do_not_email: true } });
 
     await resume(campaignId);
 
@@ -497,7 +497,7 @@ describe("an email already queued", () => {
     const { campaignId } = await seedCampaign("sending", [target]);
     const [event] = await dispatch(campaignSendNow, { campaignId });
     for (const status of ["sending", "sent", "unknown"]) {
-      await prismadb.crm_campaign_sends.updateMany({ where: { campaign_id: campaignId }, data: { status } });
+      await crmDb.crm_campaign_sends.updateMany({ where: { campaign_id: campaignId }, data: { status } });
       await runSends([event]);
       expect(await sendsOf(campaignId)).toMatchObject([{ status }]);
     }
@@ -506,7 +506,7 @@ describe("an email already queued", () => {
 
   it.each([
     ["is archived", (id: string) => deleteTarget(boss, id)],
-    ["opts out", (id: string) => prismadb.crm_Targets.update({ where: { id }, data: { do_not_email: true } })],
+    ["opts out", (id: string) => crmDb.crm_Targets.update({ where: { id }, data: { do_not_email: true } })],
   ])("is withheld when the target %s between two attempts to send", async (_name, change) => {
     const target = await insertTarget();
     const { campaignId } = await seedCampaign("sending", [target]);
@@ -606,7 +606,7 @@ describe("a follow-up", () => {
     const seeded = await seedCampaign("sending", [target, late]);
     const queued = await dispatch(campaignSendNow, { campaignId: seeded.campaignId });
     expect(await followUp(seeded)).toEqual([]);
-    const first = await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: seeded.campaignId, target_id: target.id } });
+    const first = await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: seeded.campaignId, target_id: target.id } });
     await runSends(queued.filter((e) => e.data.sendId === first.id));
     await runSends(await followUp(seeded));
     expect(mailedTo()).toEqual([target.email, target.email]);
@@ -663,7 +663,7 @@ describe("resuming a paused campaign", () => {
       await runSends(queued);
       const second = await insertTarget(first.email);
       await insertList(campaignId, [second.id]);
-      await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
+      await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
       const both = await dispatch(campaignSendNow, { campaignId });
       expect(both).toHaveLength(2);
       await restoreTarget(boss, first.id);
@@ -731,7 +731,7 @@ describe("when the mail provider gives no answer", () => {
     const step = memoStep();
     mockResendSend.mockImplementationOnce(lost);
     await expect(runSend(event, step)).rejects.toThrow("socket hang up");
-    await prismadb.crm_Targets.update({ where: { id: target.id }, data: { first_name: "Changed" } });
+    await crmDb.crm_Targets.update({ where: { id: target.id }, data: { first_name: "Changed" } });
 
     await runSend(event, step);
 
@@ -742,7 +742,7 @@ describe("when the mail provider gives no answer", () => {
 
   it.each([
     ["is archived", (id: string) => deleteTarget(boss, id)],
-    ["opts out", (id: string) => prismadb.crm_Targets.update({ where: { id }, data: { do_not_email: true } })],
+    ["opts out", (id: string) => crmDb.crm_Targets.update({ where: { id }, data: { do_not_email: true } })],
   ])("there is no retry to a target that %s meanwhile; the send ends as unknown", async (_name, change) => {
     const { target, campaignId, event } = await queuedSend();
     const step = memoStep();
@@ -798,9 +798,9 @@ describe("when the mail provider gives no answer", () => {
     const [asked, notAsked] = [await queuedSend(), await queuedSend()];
     mockResendSend.mockImplementation(lost);
     await expect(runSend(asked.event, fakeStep())).rejects.toThrow();
-    await prismadb.crm_campaign_sends.updateMany({ where: { campaign_id: notAsked.campaignId }, data: { status: "sending" } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { campaign_id: notAsked.campaignId }, data: { status: "sending" } });
     for (const { campaignId } of [asked, notAsked]) {
-      await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
+      await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
       await callTool("campaigns_resume", { id: campaignId });
     }
 
@@ -815,7 +815,7 @@ describe("when the mail provider gives no answer", () => {
     await giveUp(event, "render");
     expect(await sendsOf(campaignId)).toMatchObject([{ status: "failed", error_message: "The email could not be sent" }]);
 
-    await prismadb.crm_campaign_sends.updateMany({ where: { campaign_id: campaignId }, data: { status: "queued" } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { campaign_id: campaignId }, data: { status: "queued" } });
     const step = memoStep();
     await expect(runSend(event, step)).rejects.toThrow("render");
     await deleteTarget(boss, target.id);
@@ -831,16 +831,16 @@ it("the unsubscribe link of an archived target still works", async () => {
   const { campaignId } = await seedCampaign("sending", [target]);
   await runJob(campaignSendNow, { campaignId });
   await deleteTarget(boss, target.id);
-  const { unsubscribe_token } = await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
+  const { unsubscribe_token } = await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } });
 
   const res = await unsubscribe(new NextRequest(`http://localhost/api/campaigns/unsubscribe?token=${unsubscribe_token}`));
 
   expect(res.status).toBe(200);
-  expect(await prismadb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } })).toMatchObject({
+  expect(await crmDb.crm_campaign_sends.findFirstOrThrow({ where: { campaign_id: campaignId } })).toMatchObject({
     status: "sent",
     unsubscribed_at: expect.any(Date),
   });
-  expect((await prismadb.crm_Targets.findUniqueOrThrow({ where: { id: target.id } })).do_not_email).toBe(true);
+  expect((await crmDb.crm_Targets.findUniqueOrThrow({ where: { id: target.id } })).do_not_email).toBe(true);
 });
 
 describe("the number of recipients shown", () => {
@@ -865,12 +865,12 @@ describe("the number of recipients shown", () => {
     ];
     const inBoth = await insertTarget();
     const twin = await insertTarget(inBoth.email);
-    const noEmail = await prismadb.crm_Targets.create({ data: { last_name: `ar-${tag}`, created_by: boss.id } });
+    const noEmail = await crmDb.crm_Targets.create({ data: { last_name: `ar-${tag}`, created_by: boss.id } });
     // Unsubscribed from an earlier campaign; another target carries the address now.
     const gone = await insertTarget();
     const earlier = await seedCampaign("sending", [gone]);
     await runJob(campaignSendNow, { campaignId: earlier.campaignId });
-    await prismadb.crm_campaign_sends.updateMany({ where: { campaign_id: earlier.campaignId }, data: { unsubscribed_at: new Date() } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { campaign_id: earlier.campaignId }, data: { unsubscribed_at: new Date() } });
     const unsubscribed = await insertTarget(gone.email.toUpperCase());
     mockResendSend.mockClear();
 
@@ -898,11 +898,11 @@ describe("the number of recipients shown", () => {
     const period = { dateFrom: new Date("2001-01-01"), dateTo: new Date("2001-12-31") };
     const seedSends = async (statuses: string[]) => {
       const { campaignId } = await seedCampaign("sent", []);
-      await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { template_id: templateId, created_on: new Date("2001-06-01") } });
-      const step = await prismadb.crm_campaign_steps.findFirstOrThrow({ where: { campaign_id: campaignId, order: 0 } });
+      await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { template_id: templateId, created_on: new Date("2001-06-01") } });
+      const step = await crmDb.crm_campaign_steps.findFirstOrThrow({ where: { campaign_id: campaignId, order: 0 } });
       for (const status of statuses) {
         const { id, email } = await insertTarget();
-        await prismadb.crm_campaign_sends.create({ data: { campaign_id: campaignId, step_id: step.id, target_id: id, email, status } });
+        await crmDb.crm_campaign_sends.create({ data: { campaign_id: campaignId, step_id: step.id, target_id: id, email, status } });
       }
     };
     for (let i = 0; i < 10; i++) await seedSends(["skipped", "skipped", "skipped"]);
@@ -917,7 +917,7 @@ describe("the number of recipients shown", () => {
     const { campaignId, lists } = await seedCampaign("sending", [archived, live], [member]);
     await dispatch(campaignSendNow, { campaignId });
     expect(await shownFor(campaignId)).toBe(3);
-    await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
+    await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
     await deleteTarget(boss, archived.id);
     await deleteTargetList(boss, lists[1]);
 
@@ -978,13 +978,13 @@ describe("an address that unsubscribed from an earlier campaign", () => {
     const gone = await insertTarget();
     const earlier = await seedCampaign("sending", [gone]);
     await runJob(campaignSendNow, { campaignId: earlier.campaignId });
-    await prismadb.crm_campaign_sends.updateMany({ where: { campaign_id: earlier.campaignId }, data: { unsubscribed_at: new Date() } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { campaign_id: earlier.campaignId }, data: { unsubscribed_at: new Date() } });
     mockResendSend.mockClear();
     const seed = async (email: string) => {
       const targets = [await insertTarget(email), ...(withOthers ? [await insertTarget(address("other"))] : [])];
       const seeded = await seedCampaign("draft", targets);
-      await prismadb.crm_TargetLists.update({ where: { id: seeded.lists[0] }, data: { created_by: rep.id } });
-      await prismadb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { created_by: rep.id, scheduled_at: new Date() } });
+      await crmDb.crm_TargetLists.update({ where: { id: seeded.lists[0] }, data: { created_by: rep.id } });
+      await crmDb.crm_campaigns.update({ where: { id: seeded.campaignId }, data: { created_by: rep.id, scheduled_at: new Date() } });
       return { ...seeded, targets };
     };
     return { unsubscribed: await seed(gone.email), normal: await seed(address()) };
@@ -1036,7 +1036,7 @@ describe("an address that unsubscribed from an earlier campaign", () => {
 
       mockResendSend.mockImplementation(async ({ to }) => (to === normal.targets[0].email ? refusal : { data: { id: randomUUID() }, error: null }));
       for (const { campaignId } of [unsubscribed, normal]) {
-        await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
+        await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
         await runJob(campaignSendNow, { campaignId });
       }
       for (const seeded of [unsubscribed, normal]) await runSends(await followUp(seeded));
@@ -1058,7 +1058,7 @@ describe("an address that unsubscribed from an earlier campaign", () => {
       const { unsubscribed } = await twinCampaigns(withOthers);
       const { campaignId } = unsubscribed;
       const before = await toldTo(boss, unsubscribed);
-      await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
+      await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
       await runJob(campaignSendNow, { campaignId });
       const after = await toldTo(boss, unsubscribed);
 
@@ -1116,14 +1116,14 @@ describe("a campaign with no recipients left ends without being reported as sent
 describe("restoring a target in a list a campaign uses", () => {
   /** The rep's own archived target, in a list of a campaign with this status. */
   async function archivedTarget(status: string) {
-    const target = await prismadb.crm_Targets.create({ data: { last_name: "Doe", email: address(), created_by: rep.id } });
+    const target = await crmDb.crm_Targets.create({ data: { last_name: "Doe", email: address(), created_by: rep.id } });
     const { campaignId } = await seedCampaign(status, [target]);
     await deleteTarget(rep, target.id);
     return { id: target.id, campaignId };
   }
   const isArchived = async (id: string) =>
-    (await prismadb.crm_Targets.findUniqueOrThrow({ where: { id } })).deletedAt !== null;
-  const restoredRows = (id: string) => prismadb.crm_AuditLog.count({ where: { entityId: id, action: "restored" } });
+    (await crmDb.crm_Targets.findUniqueOrThrow({ where: { id } })).deletedAt !== null;
+  const restoredRows = (id: string) => crmDb.crm_AuditLog.count({ where: { entityId: id, action: "restored" } });
 
   it.each(["scheduled", "sending", "paused"])("%s: takes a manager", async (status) => {
     const { id } = await archivedTarget(status);

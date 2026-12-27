@@ -1,18 +1,18 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     tasks: { count: jest.fn() },
   },
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getTasksCount } from "../get-tasks-count";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const tc = prismadb.tasks.count as jest.MockedFunction<typeof prismadb.tasks.count>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const tc = crmDb.tasks.count as jest.MockedFunction<typeof crmDb.tasks.count>;
 
 beforeEach(() => jest.clearAllMocks());
 

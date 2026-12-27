@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InvoiceSettingsForm } from "./_components/InvoiceSettingsForm";
 import { requireRole } from "@/lib/authz";
@@ -8,16 +8,16 @@ export default async function InvoiceSettingsPage() {
   await requireRole(["admin"]);
   const t = await getTranslations("InvoicesAdminPage");
   const [settings, currencies, series, taxRates] = await Promise.all([
-    prismadb.invoice_Settings.findFirst(),
-    prismadb.currency.findMany({
+    crmDb.invoice_Settings.findFirst(),
+    crmDb.currency.findMany({
       where: { isEnabled: true },
       orderBy: { code: "asc" },
     }),
-    prismadb.invoice_Series.findMany({
+    crmDb.invoice_Series.findMany({
       where: { active: true },
       orderBy: { name: "asc" },
     }),
-    prismadb.invoice_TaxRates.findMany({
+    crmDb.invoice_TaxRates.findMany({
       where: { active: true },
       orderBy: { rate: "desc" },
     }),

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { listErrorText } from "@/lib/list-action-error";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";

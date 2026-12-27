@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { crm_Billing_Period, crm_Product_Status, crm_Product_Type } from "@prisma/client";
+import { crm_Billing_Period, crm_Product_Status, crm_Product_Type } from "@/lib/supabase/models";
 
 // The database enums, for the form schemas and the MCP tool schemas alike.
 export const productType = z.enum(crm_Product_Type);

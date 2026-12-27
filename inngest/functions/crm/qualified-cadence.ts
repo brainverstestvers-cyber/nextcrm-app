@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { cadenceSchedule } from "@/lib/crm/funnel-timers";
 import { getFunnelSettings } from "@/lib/crm/funnel-settings";
 import { createAutoTask } from "@/lib/crm/auto-task";
@@ -19,7 +19,7 @@ export const qualifiedCadence = inngest.createFunction(
     const { record_id, to_stage } = event.data as { record_id: string; to_stage: string };
 
     const stage = await step.run("load-stage", async () => {
-      return prismadb.crm_Opportunities_Sales_Stages.findUnique({
+      return crmDb.crm_Opportunities_Sales_Stages.findUnique({
         where: { id: to_stage },
         select: { stage_kind: true },
       });
@@ -35,7 +35,7 @@ export const qualifiedCadence = inngest.createFunction(
     for (const touch of touches) {
       await step.sleepUntil(`wait-touch-${touch.touch}`, touch.date);
       const result = await step.run(`create-touch-${touch.touch}`, async () => {
-        const opp = await prismadb.crm_Opportunities.findUnique({
+        const opp = await crmDb.crm_Opportunities.findUnique({
           where: { id: record_id },
           select: {
             status: true, deletedAt: true, sales_stage: true, account: true, assigned_to: true, name: true,

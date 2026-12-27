@@ -12,7 +12,7 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { projectTools } from "@/lib/mcp/tools/projects";
 import { runMcpToolCall } from "@/lib/mcp/run-tool";
@@ -31,23 +31,23 @@ async function mcp(name: string, args: unknown, user: AuthzUser = owner) {
 }
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [OWNER, ASSIGNEE].map((id, i) => ({
       id, email: `u${i}-${tag}@mcp-projects.test`, name: `u${i}-${tag}`, role: "user" as const, userStatus: "ACTIVE" as const,
     })),
   });
-  await prismadb.boards.create({
+  await crmDb.boards.create({
     data: { id: BOARD, v: 0, title: `board-${tag}`, description: "", user: OWNER },
   });
 });
 
 afterAll(async () => {
-  const sections = await prismadb.sections.findMany({ where: { board: BOARD }, select: { id: true } });
-  await prismadb.tasks.deleteMany({ where: { section: { in: sections.map((s) => s.id) } } });
-  await prismadb.sections.deleteMany({ where: { board: BOARD } });
-  await prismadb.boards.deleteMany({ where: { id: BOARD } });
-  await prismadb.users.deleteMany({ where: { id: { in: [OWNER, ASSIGNEE] } } });
-  await prismadb.$disconnect();
+  const sections = await crmDb.sections.findMany({ where: { board: BOARD }, select: { id: true } });
+  await crmDb.tasks.deleteMany({ where: { section: { in: sections.map((s) => s.id) } } });
+  await crmDb.sections.deleteMany({ where: { board: BOARD } });
+  await crmDb.boards.deleteMany({ where: { id: BOARD } });
+  await crmDb.users.deleteMany({ where: { id: { in: [OWNER, ASSIGNEE] } } });
+  await crmDb.$disconnect();
 });
 
 describe("BigInt columns in MCP project tool results", () => {
@@ -88,12 +88,12 @@ describe("projects_delete_task", () => {
   let taskId: string;
 
   beforeAll(async () => {
-    const section = await prismadb.sections.create({ data: { v: 0, board: BOARD, title: `del-${tag}`, position: BigInt(5000) } });
-    const task = await prismadb.tasks.create({
+    const section = await crmDb.sections.create({ data: { v: 0, board: BOARD, title: `del-${tag}`, position: BigInt(5000) } });
+    const task = await crmDb.tasks.create({
       data: { v: 0, title: `del-${tag}`, section: section.id, priority: "Normal", position: BigInt(1000), user: ASSIGNEE },
     });
     taskId = task.id;
-    await prismadb.tasksComments.create({ data: { v: 0, task: taskId, comment: "c", user: OWNER } });
+    await crmDb.tasksComments.create({ data: { v: 0, task: taskId, comment: "c", user: OWNER } });
   });
 
   it("refuses the task's assignee who cannot write the board, and leaves the task", async () => {

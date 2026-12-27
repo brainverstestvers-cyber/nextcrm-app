@@ -1,18 +1,18 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Products: { findMany: jest.fn() },
   },
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getProductsFull } from "../get-products";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const findMany = prismadb.crm_Products.findMany as jest.MockedFunction<typeof prismadb.crm_Products.findMany>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const findMany = crmDb.crm_Products.findMany as jest.MockedFunction<typeof crmDb.crm_Products.findMany>;
 
 beforeEach(() => {
   jest.clearAllMocks();

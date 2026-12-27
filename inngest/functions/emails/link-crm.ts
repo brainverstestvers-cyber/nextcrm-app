@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
 import { fetchBodyByUid } from "@/inngest/lib/imap-utils";
 import { accountReadScopeWhere, contactReadScopeWhere } from "@/lib/authz/scopes/crm";
@@ -14,7 +14,7 @@ export const emailLinkCrm = inngest.createFunction(
   async ({ event, step }) => {
     const { emailId } = event.data as { emailId: string };
 
-    const email = await prismadb.email.findUnique({
+    const email = await crmDb.email.findUnique({
       where: { id: emailId },
       select: {
         fromEmail: true,
@@ -40,7 +40,7 @@ export const emailLinkCrm = inngest.createFunction(
 
     const linked = await step.run("match-and-link", async () => {
       // Link only records the mailbox owner can read.
-      const mailbox = await prismadb.emailAccount.findUnique({
+      const mailbox = await crmDb.emailAccount.findUnique({
         where: { id: email.emailAccountId },
         select: { user: { select: { id: true, role: true } } },
       });
@@ -48,11 +48,11 @@ export const emailLinkCrm = inngest.createFunction(
       const owner = { id: mailbox.user.id, role: mapLegacyRole(mailbox.user.role) };
 
       const [contacts, accounts] = await Promise.all([
-        prismadb.crm_Contacts.findMany({
+        crmDb.crm_Contacts.findMany({
           where: { AND: [{ email: { in: addresses } }, contactReadScopeWhere(owner)] },
           select: { id: true },
         }),
-        prismadb.crm_Accounts.findMany({
+        crmDb.crm_Accounts.findMany({
           where: { AND: [{ email: { in: addresses } }, accountReadScopeWhere(owner)] },
           select: { id: true },
         }),
@@ -62,10 +62,10 @@ export const emailLinkCrm = inngest.createFunction(
       const accountLinks = accounts.map((a) => ({ emailId, accountId: a.id }));
 
       if (contactLinks.length > 0) {
-        await prismadb.emailsToContacts.createMany({ data: contactLinks, skipDuplicates: true });
+        await crmDb.emailsToContacts.createMany({ data: contactLinks, skipDuplicates: true });
       }
       if (accountLinks.length > 0) {
-        await prismadb.emailsToAccounts.createMany({ data: accountLinks, skipDuplicates: true });
+        await crmDb.emailsToAccounts.createMany({ data: accountLinks, skipDuplicates: true });
       }
 
       return contactLinks.length + accountLinks.length;
@@ -73,7 +73,7 @@ export const emailLinkCrm = inngest.createFunction(
 
     // Only fetch body + embed for emails that are CRM-relevant
     if (linked > 0 && email.imapUid) {
-      const emailAccount = await prismadb.emailAccount.findUnique({
+      const emailAccount = await crmDb.emailAccount.findUnique({
         where: { id: email.emailAccountId },
         select: {
           username: true,
@@ -108,7 +108,7 @@ export const emailLinkCrm = inngest.createFunction(
               email.imapUid!
             );
 
-            await prismadb.email.update({
+            await crmDb.email.update({
               where: { id: emailId },
               data: {
                 bodyText: body.bodyText ?? null,

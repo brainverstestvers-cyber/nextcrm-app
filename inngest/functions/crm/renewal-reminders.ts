@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { renewalWindowEnd } from "@/lib/crm/funnel-timers";
 import { getFunnelSettings } from "@/lib/crm/funnel-settings";
 import { createAutoTask } from "@/lib/crm/auto-task";
@@ -20,7 +20,7 @@ export const renewalReminders = inngest.createFunction(
     let created = 0;
 
     const contracts = await step.run("find-contract-renewals", async () => {
-      return prismadb.crm_Contracts.findMany({
+      return crmDb.crm_Contracts.findMany({
         where: {
           deletedAt: null,
           renewalReminderDate: { gte: now, lte: windowEnd },
@@ -46,7 +46,7 @@ export const renewalReminders = inngest.createFunction(
     }
 
     const products = await step.run("find-product-renewals", async () => {
-      return prismadb.crm_AccountProducts.findMany({
+      return crmDb.crm_AccountProducts.findMany({
         where: {
           status: "ACTIVE",
           renewal_date: { gte: now, lte: windowEnd },

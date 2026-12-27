@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { getApiKey } from "@/lib/api-keys";
 import { BULK_TARGET_CHOICES, BULK_TARGET_FIELDS } from "@/lib/enrichment/presets/target-fields";
@@ -37,7 +37,7 @@ export const crmEnrichmentTools = [
       }
 
       await assertScopeOrNotFound(() => assertCanWriteContact(user, args.contactId), "Contact");
-      const contact = await prismadb.crm_Contacts.findUnique({
+      const contact = await crmDb.crm_Contacts.findUnique({
         where: { id: args.contactId },
         select: { id: true, email: true },
       });
@@ -46,7 +46,7 @@ export const crmEnrichmentTools = [
         externalError("Contact has no email. Add an email to enable enrichment.");
       }
 
-      const enrichment = await prismadb.crm_Contact_Enrichment.create({
+      const enrichment = await crmDb.crm_Contact_Enrichment.create({
         data: {
           contactId: args.contactId,
           status: "PENDING",
@@ -120,7 +120,7 @@ export const crmEnrichmentTools = [
       if (missingKey) externalError(`Missing required API key (${missingKey}).`);
 
       await assertScopeOrNotFound(() => assertCanWriteTarget(user, args.targetId), "Target");
-      const target = await prismadb.crm_Targets.findUnique({
+      const target = await crmDb.crm_Targets.findUnique({
         where: { id: args.targetId },
         select: { id: true, email: true },
       });
@@ -129,7 +129,7 @@ export const crmEnrichmentTools = [
         externalError("Target has no email. Add an email to enable enrichment.");
       }
 
-      const enrichment = await prismadb.crm_Target_Enrichment.create({
+      const enrichment = await crmDb.crm_Target_Enrichment.create({
         data: {
           targetId: args.targetId,
           status: "PENDING",

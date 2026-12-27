@@ -3,8 +3,8 @@ jest.mock("@/lib/authz", () => {
   class AuthorizationError extends Error {}
   return { requireRole: jest.fn(), AuthenticationError, AuthorizationError };
 });
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { users: { findMany: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { users: { findMany: jest.fn() } },
 }));
 const mockResendSend = jest.fn().mockResolvedValue({ data: { id: "m1" }, error: null });
 jest.mock("@/lib/resend", () => ({
@@ -17,12 +17,12 @@ jest.mock("@react-email/render", () => ({ render: jest.fn().mockResolvedValue("<
 jest.mock("@/emails/admin/MessageToAllUser", () => ({ __esModule: true, default: jest.fn(() => null) }));
 
 import { requireRole } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getResendApiKey } from "@/lib/resend";
 import sendEmail from "@/lib/sendmail";
 import { sendMailToAll } from "@/actions/admin/send-mail-to-all";
 
-const findMany = prismadb.users.findMany as jest.Mock;
+const findMany = crmDb.users.findMany as jest.Mock;
 const getKey = getResendApiKey as jest.Mock;
 const smtp = sendEmail as unknown as jest.Mock;
 

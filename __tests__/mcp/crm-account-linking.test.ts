@@ -5,15 +5,15 @@
 
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     crm_Accounts: { findFirst: jest.fn(), update: jest.fn() },
     crm_Contacts: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmOpportunityTools } from "@/lib/mcp/tools/crm-opportunities";
 import { crmContactTools } from "@/lib/mcp/tools/crm-contacts";
 
@@ -27,9 +27,9 @@ const run = (name: string, args: any, user: { id: string; role: Role } = ADMIN) 
   return (t.handler as any)(args, user.id, user);
 };
 
-const opps = prismadb.crm_Opportunities as any;
-const accounts = prismadb.crm_Accounts as any;
-const contacts = prismadb.crm_Contacts as any;
+const opps = crmDb.crm_Opportunities as any;
+const accounts = crmDb.crm_Accounts as any;
+const contacts = crmDb.crm_Contacts as any;
 
 // Every lookup resolves by default; individual tests override what they exercise.
 beforeEach(() => {

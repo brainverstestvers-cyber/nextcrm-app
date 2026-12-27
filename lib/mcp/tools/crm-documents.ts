@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { minioPresignClient, presignPut, MINIO_BUCKET, MINIO_PUBLIC_URL } from "@/lib/minio";
@@ -26,7 +26,7 @@ import {
   softDeleteData,
 } from "../helpers";
 
-// Map entity types to their Prisma junction table accessor names (camelCase, lowercase first)
+// Map entity types to their SQL junction table accessor names (camelCase, lowercase first)
 const ENTITY_LINK_MAP: Record<string, string> = {
   account: "documentsToAccounts",
   contact: "documentsToContacts",
@@ -100,12 +100,12 @@ export const crmDocumentTools = [
         };
       }
       const [data, total] = await Promise.all([
-        prismadb.documents.findMany({
+        crmDb.documents.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.documents.count({ where }),
+        crmDb.documents.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -115,7 +115,7 @@ export const crmDocumentTools = [
     description: "Get a single document by ID",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const doc = await prismadb.documents.findFirst({
+      const doc = await crmDb.documents.findFirst({
         where: { id: args.id, ...documentReadScopeWhere(user) },
         include: {
           accounts: true,
@@ -155,7 +155,7 @@ export const crmDocumentTools = [
       const key = `documents/${randomUUID()}.${ext}`;
       const fileUrl = `${MINIO_PUBLIC_URL}/${MINIO_BUCKET}/${key}`;
 
-      const doc = await prismadb.documents.create({
+      const doc = await crmDb.documents.create({
         data: {
           document_name: args.document_name,
           document_file_mimeType: args.contentType,
@@ -181,7 +181,7 @@ export const crmDocumentTools = [
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
       // Document writes are for internal roles only (a partner never writes documents).
       if (isUnhandledRole(user)) forbidden();
-      const doc = await prismadb.documents.findFirst({
+      const doc = await crmDb.documents.findFirst({
         where: { id: args.id, created_by_user: userId },
       });
       if (!doc) notFound("Document");
@@ -195,7 +195,7 @@ export const crmDocumentTools = [
     description: "Get a presigned download URL for a document",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const doc = await prismadb.documents.findFirst({
+      const doc = await crmDb.documents.findFirst({
         where: { id: args.id, ...documentReadScopeWhere(user) },
       });
       if (!doc) notFound("Document");
@@ -224,7 +224,7 @@ export const crmDocumentTools = [
     ) {
       // Document writes are for internal roles only (a partner never writes documents).
       if (isUnhandledRole(user)) forbidden();
-      const doc = await prismadb.documents.findFirst({
+      const doc = await crmDb.documents.findFirst({
         where: { id: args.document_id, created_by_user: userId },
       });
       if (!doc) notFound("Document");
@@ -234,7 +234,7 @@ export const crmDocumentTools = [
       if (!table || !fk) validationError(`Invalid entity type: ${args.entityType}`);
       await assertCanWriteLinkTarget(user, args.entityType, args.entityId);
 
-      await (prismadb as any)[table].create({
+      await (crmDb as any)[table].create({
         data: { document_id: args.document_id, [fk]: args.entityId },
       });
 
@@ -260,7 +260,7 @@ export const crmDocumentTools = [
     ) {
       // Document writes are for internal roles only (a partner never writes documents).
       if (isUnhandledRole(user)) forbidden();
-      const doc = await prismadb.documents.findFirst({
+      const doc = await crmDb.documents.findFirst({
         where: { id: args.document_id, created_by_user: userId },
       });
       if (!doc) notFound("Document");
@@ -270,7 +270,7 @@ export const crmDocumentTools = [
       if (!table || !fk) validationError(`Invalid entity type: ${args.entityType}`);
       await assertCanWriteLinkTarget(user, args.entityType, args.entityId);
 
-      await (prismadb as any)[table].delete({
+      await (crmDb as any)[table].delete({
         where: {
           [`document_id_${fk}`]: {
             document_id: args.document_id,
@@ -294,11 +294,11 @@ export const crmDocumentTools = [
     async handler(args: { id: string }, userId: string, user: AuthzUser) {
       // Document writes are for internal roles only (a partner never writes documents).
       if (isUnhandledRole(user)) forbidden();
-      const existing = await prismadb.documents.findFirst({
+      const existing = await crmDb.documents.findFirst({
         where: { id: args.id, created_by_user: userId, deletedAt: null },
       });
       if (!existing) notFound("Document");
-      const doc = await prismadb.documents.update({
+      const doc = await crmDb.documents.update({
         where: { id: args.id },
         data: softDeleteData(userId),
       });

@@ -4,7 +4,7 @@
 import fs from "fs";
 import path from "path";
 import React from "react";
-import { AppRole } from "@prisma/client";
+import { AppRole } from "@/lib/supabase/models";
 
 // ts-jest compiles JSX to React.createElement (jsx: "react"), which the component file needs in scope.
 (globalThis as any).React = React;

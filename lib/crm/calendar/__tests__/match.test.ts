@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contacts: { findFirst: jest.fn() },
     crm_Targets: { findFirst: jest.fn() },
     crm_Leads: { findFirst: jest.fn() },
@@ -8,14 +8,14 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { matchCounterparty } from "../match";
 
-const contacts = prismadb.crm_Contacts.findFirst as jest.Mock;
-const targets = prismadb.crm_Targets.findFirst as jest.Mock;
-const leads = prismadb.crm_Leads.findFirst as jest.Mock;
-const opps = prismadb.crm_Opportunities.findMany as jest.Mock;
-const accounts = prismadb.crm_Accounts.findFirst as jest.Mock;
+const contacts = crmDb.crm_Contacts.findFirst as jest.Mock;
+const targets = crmDb.crm_Targets.findFirst as jest.Mock;
+const leads = crmDb.crm_Leads.findFirst as jest.Mock;
+const opps = crmDb.crm_Opportunities.findMany as jest.Mock;
+const accounts = crmDb.crm_Accounts.findFirst as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
 

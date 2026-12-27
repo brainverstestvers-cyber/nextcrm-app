@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   accountReadScopeWhere,
@@ -31,15 +31,15 @@ export async function searchAccounts({
         : {}),
     };
 
-    const [accounts, total] = await prismadb.$transaction([
-      prismadb.crm_Accounts.findMany({
+    const [accounts, total] = await crmDb.$transaction([
+      crmDb.crm_Accounts.findMany({
         where,
         select: { id: true, name: true },
         orderBy: { name: "asc" },
         skip: safeSkip,
         take: safeTake,
       }),
-      prismadb.crm_Accounts.count({ where }),
+      crmDb.crm_Accounts.count({ where }),
     ]);
 
     return { accounts, total, hasMore: safeSkip + safeTake < total };

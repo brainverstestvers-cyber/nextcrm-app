@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     apiToken: { updateMany: jest.fn().mockResolvedValue({ count: 3 }) },
   },
@@ -8,12 +8,12 @@ jest.mock("@/lib/prisma", () => ({
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revokeUserApiTokens } from "../revoke-api-tokens";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.Mock;
-const updateMany = prismadb.apiToken.updateMany as jest.Mock;
+const fu = crmDb.users.findUnique as jest.Mock;
+const updateMany = crmDb.apiToken.updateMany as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
 

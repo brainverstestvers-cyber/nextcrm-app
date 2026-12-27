@@ -1,0 +1,56 @@
+import {chromium, expect as baseExpect} from "@playwright/test";
+import dotenv from "dotenv";
+dotenv.config({path:".env",quiet:true});
+const password=process.env.CRM_PREVIEW_PASSWORD;
+if(!password)throw Error("Local preview disabled");
+const browser=await chromium.launch({channel:process.env.SMOKE_BROWSER_CHANNEL,headless:true});
+const expect=baseExpect.configure({timeout:60000});
+const url="http://localhost:3000/en/astrotalk";
+const teams=["support","astrologers","quality","finance","store","sales","marketing","product","engineering","data","people","leadership"];
+const tools=new Set();
+try {
+  for(const team of teams) {
+    const page=await browser.newPage({viewport:{width:team==="people"?390:1280,height:900}});
+    page.setDefaultTimeout(60000);
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    const button=name=>page.getByRole("button",{name,exact:true});
+    const title=page.locator("main h1");
+    await page.goto(url,{timeout:240000});
+    await page.getByLabel("Work email").fill((team==="people"?"hr":team)+"@astrotalk.test");
+    await page.getByLabel("Password",{exact:true}).fill(password);
+    await button("Sign in").click();
+    await expect(page.locator(".board .work-card")).toHaveCount(5);
+    const ownTitle=await title.innerText();
+    await expect(page.locator("[data-team], a[href*='department='], a[href='?view=admin'], a[href='?view=studio']")).toHaveCount(0);
+    await expect(button("Recruitment")).toHaveCount(team==="people"?1:0);
+    await page.waitForLoadState("load");
+    await page.goto(url+"?view=admin&department="+(team==="people"?"finance":"people"));
+    await expect(title).toHaveText(ownTitle);
+    await expect(page.getByLabel("Find employee")).toHaveCount(0);
+    await button("Business analytics").click();
+    await expect(page.getByLabel("Analysis period")).toBeVisible();
+    await expect(page.getByLabel("Team target")).toHaveCount(team==="sales"?1:0);
+    await button("Today & AI helper").click();
+    const specialist=await page.locator(".daily select").first().locator("option:checked").innerText();
+    tools.add(specialist);
+    await page.locator(".daily .line").first().getByRole("button",{name:"Review"}).click();
+    const panel=page.locator("dialog[open]");
+    await panel.locator("summary").click();
+    await expect(panel.locator("summary")).toContainText(specialist);
+    const note=panel.locator("textarea[name=description]");
+    const original=await note.inputValue();
+    await button("Message draft").click();
+    const template=await panel.locator(".workflow-assistant p").innerText();
+    await button("Add to note").click();
+    await expect(note).toHaveValue(original+"\n\n"+template);
+    await page.keyboard.press("Escape");
+    await button("Customize").click();
+    await expect(button("Department defaults")).toHaveCount(0);
+    await page.waitForLoadState("load");
+    expect(errors).toEqual([]);
+    await page.close();
+    console.log("Passed",team,specialist);
+  }
+  expect(tools.size).toBe(12);
+} finally {await browser.close()}

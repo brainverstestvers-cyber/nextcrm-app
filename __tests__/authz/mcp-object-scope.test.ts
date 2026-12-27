@@ -15,7 +15,7 @@ jest.mock("@/lib/enrichment/target-enrichment-keys", () => ({
 }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { inngest } from "@/inngest/client";
 import { crmContractTools } from "@/lib/mcp/tools/crm-contracts";
@@ -51,93 +51,93 @@ const call = (tools: readonly { name: string; handler: unknown }[], name: string
 };
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: (["rep", "other", "boss"] as const).map((k) => ({
       id: U[k], email: `${k}-${tag}@mcp-scope.test`, name: `${k}-${tag}`,
       role: k === "boss" ? "manager" : "user", userStatus: "ACTIVE",
     })),
   });
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: IDLE, email: `idle-${tag}@mcp-scope.test`, name: `idle-${tag}`, role: "user", userStatus: "INACTIVE" },
   });
   for (const k of ["rep", "other"] as const) {
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: { id: ACC[k], v: 0, name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Contracts.create({
+    await crmDb.crm_Contracts.create({
       data: { id: CONTRACT[k], v: 0, title: `${k}-${tag}`, value: 1, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Contacts.create({
+    await crmDb.crm_Contacts.create({
       data: { id: CONTACT[k], last_name: `${k}-${tag}`, email: `c-${k}-${tag}@mcp-scope.test`, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Leads.create({
+    await crmDb.crm_Leads.create({
       data: { id: LEAD[k], lastName: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Opportunities.create({
+    await crmDb.crm_Opportunities.create({
       data: { id: OPP[k], name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
-    await prismadb.crm_Targets.create({
+    await crmDb.crm_Targets.create({
       data: { id: TARGET[k], last_name: `${k}-${tag}`, email: `t-${k}-${tag}@mcp-scope.test`, created_by: U[k] },
     });
-    await prismadb.crm_TargetLists.create({ data: { id: LIST[k], name: `${k}-${tag}`, created_by: U[k] } });
-    await prismadb.crm_campaign_templates.create({
+    await crmDb.crm_TargetLists.create({ data: { id: LIST[k], name: `${k}-${tag}`, created_by: U[k] } });
+    await crmDb.crm_campaign_templates.create({
       data: { id: TPL[k], name: `${k}-${tag}`, content_html: "<p>x</p>", content_json: {}, created_by: U[k] },
     });
-    await prismadb.crm_campaigns.create({
+    await crmDb.crm_campaigns.create({
       data: { id: CAMP[k], v: 0, name: `${k}-${tag}`, status: "draft", template_id: TPL[k], created_by: U[k] },
     });
-    await prismadb.crm_campaign_steps.create({
+    await crmDb.crm_campaign_steps.create({
       data: { id: STEP[k], campaign_id: CAMP[k], order: 1, template_id: TPL[k], subject: "s" },
     });
   }
-  await prismadb.crm_Targets.createMany({
+  await crmDb.crm_Targets.createMany({
     data: [
       { id: TARGET.gone, last_name: `gone-${tag}`, created_by: U.rep, deletedAt: new Date(), deletedBy: U.rep },
       { id: TARGET.doomed, last_name: `doomed-${tag}`, created_by: U.other },
     ],
   });
-  await prismadb.crm_TargetLists.create({
+  await crmDb.crm_TargetLists.create({
     data: { id: LIST.gone, name: `gone-${tag}`, created_by: U.rep, deletedAt: new Date(), deletedBy: U.rep },
   });
 });
 
 afterAll(async () => {
-  const activities = await prismadb.crm_Activities.findMany({ where: { title: { startsWith: `act-${tag}` } }, select: { id: true } });
+  const activities = await crmDb.crm_Activities.findMany({ where: { title: { startsWith: `act-${tag}` } }, select: { id: true } });
   const activityIds = activities.map((a) => a.id);
-  await prismadb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: activityIds } } });
-  await prismadb.crm_Activities.deleteMany({ where: { id: { in: activityIds } } });
-  const campaigns = await prismadb.crm_campaigns.findMany({ where: { name: { contains: tag } }, select: { id: true } });
+  await crmDb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: activityIds } } });
+  await crmDb.crm_Activities.deleteMany({ where: { id: { in: activityIds } } });
+  const campaigns = await crmDb.crm_campaigns.findMany({ where: { name: { contains: tag } }, select: { id: true } });
   const campaignIds = campaigns.map((c) => c.id);
-  await prismadb.campaignToTargetLists.deleteMany({ where: { campaign_id: { in: campaignIds } } });
-  await prismadb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: campaignIds } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: { in: Object.values(TPL) } } });
-  await prismadb.crm_Contact_Enrichment.deleteMany({ where: { contactId: { in: Object.values(CONTACT) } } });
-  await prismadb.crm_Target_Enrichment.deleteMany({ where: { targetId: { in: Object.values(TARGET) } } });
-  await prismadb.targetsToTargetLists.deleteMany({ where: { target_list_id: { in: Object.values(LIST) } } });
-  const lists = await prismadb.crm_TargetLists.findMany({ where: { name: { contains: tag } }, select: { id: true } });
+  await crmDb.campaignToTargetLists.deleteMany({ where: { campaign_id: { in: campaignIds } } });
+  await crmDb.crm_campaign_steps.deleteMany({ where: { campaign_id: { in: campaignIds } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: { in: Object.values(TPL) } } });
+  await crmDb.crm_Contact_Enrichment.deleteMany({ where: { contactId: { in: Object.values(CONTACT) } } });
+  await crmDb.crm_Target_Enrichment.deleteMany({ where: { targetId: { in: Object.values(TARGET) } } });
+  await crmDb.targetsToTargetLists.deleteMany({ where: { target_list_id: { in: Object.values(LIST) } } });
+  const lists = await crmDb.crm_TargetLists.findMany({ where: { name: { contains: tag } }, select: { id: true } });
   const listIds = lists.map((l) => l.id);
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: listIds } } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CONTACT) } } });
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: Object.values(TARGET) } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TARGET) } } });
-  const contracts = await prismadb.crm_Contracts.findMany({
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: listIds } } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: Object.values(LEAD) } } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: Object.values(CONTACT) } } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: Object.values(TARGET) } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: Object.values(TARGET) } } });
+  const contracts = await crmDb.crm_Contracts.findMany({
     where: { OR: [{ id: { in: Object.values(CONTRACT) } }, { title: { startsWith: `new-${tag}` } }] },
     select: { id: true },
   });
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: contracts.map((c) => c.id) } } });
-  await prismadb.crm_Contracts.deleteMany({ where: { id: { in: contracts.map((c) => c.id) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: [...Object.values(U), IDLE] } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: contracts.map((c) => c.id) } } });
+  await crmDb.crm_Contracts.deleteMany({ where: { id: { in: contracts.map((c) => c.id) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: [...Object.values(U), IDLE] } } });
+  await crmDb.$disconnect();
 });
 
 describe("crm-contracts", () => {
   const titleOf = async (id: string) =>
-    (await prismadb.crm_Contracts.findUnique({ where: { id }, select: { title: true } }))!.title;
+    (await crmDb.crm_Contracts.findUnique({ where: { id }, select: { title: true } }))!.title;
 
   it("crm_update_contract: user cannot update another user's contract", async () => {
     await expect(call(crmContractTools, "crm_update_contract", { id: CONTRACT.other, title: "hijack" }, rep)).rejects.toThrow("NOT_FOUND");
@@ -150,7 +150,7 @@ describe("crm-contracts", () => {
   });
 
   const accountOf = async (id: string) =>
-    (await prismadb.crm_Contracts.findUnique({ where: { id }, select: { account: true } }))!.account;
+    (await crmDb.crm_Contracts.findUnique({ where: { id }, select: { account: true } }))!.account;
 
   it("crm_update_contract: user cannot move his contract to another user's account", async () => {
     await expect(
@@ -171,7 +171,7 @@ describe("crm-contracts", () => {
     await expect(
       call(crmContractTools, "crm_create_contract", { title: `new-${tag}-x`, value: 1, account: ACC.other }, rep),
     ).rejects.toThrow("NOT_FOUND");
-    expect(await prismadb.crm_Contracts.count({ where: { title: `new-${tag}-x` } })).toBe(0);
+    expect(await crmDb.crm_Contracts.count({ where: { title: `new-${tag}-x` } })).toBe(0);
     await call(crmContractTools, "crm_create_contract", { title: `new-${tag}-own`, value: 1, account: ACC.rep }, rep);
     await call(crmContractTools, "crm_create_contract", { title: `new-${tag}-boss`, value: 1, account: ACC.other }, boss);
   });
@@ -180,17 +180,17 @@ describe("crm-contracts", () => {
     await expect(
       call(crmContractTools, "crm_create_contract", { title: `new-${tag}-idle`, value: 1, assigned_to: IDLE }, boss),
     ).rejects.toThrow("NOT_FOUND");
-    expect(await prismadb.crm_Contracts.count({ where: { title: `new-${tag}-idle` } })).toBe(0);
+    expect(await crmDb.crm_Contracts.count({ where: { title: `new-${tag}-idle` } })).toBe(0);
     await expect(
       call(crmContractTools, "crm_update_contract", { id: CONTRACT.other, assigned_to: IDLE }, boss),
     ).rejects.toThrow("NOT_FOUND");
-    expect((await prismadb.crm_Contracts.findUnique({ where: { id: CONTRACT.other } }))!.assigned_to).toBe(U.other);
+    expect((await crmDb.crm_Contracts.findUnique({ where: { id: CONTRACT.other } }))!.assigned_to).toBe(U.other);
     await call(crmContractTools, "crm_create_contract", { title: `new-${tag}-assigned`, value: 1, assigned_to: U.other }, rep);
   });
 
   it("crm_delete_contract: user cannot delete another user's contract", async () => {
     await expect(call(crmContractTools, "crm_delete_contract", { id: CONTRACT.other }, rep)).rejects.toThrow("NOT_FOUND");
-    expect((await prismadb.crm_Contracts.findUnique({ where: { id: CONTRACT.other } }))!.deletedAt).toBeNull();
+    expect((await crmDb.crm_Contracts.findUnique({ where: { id: CONTRACT.other } }))!.deletedAt).toBeNull();
   });
 
   it("crm_delete_contract: own contract as user, any contract as manager", async () => {
@@ -230,7 +230,7 @@ describe("crm-enrichment", () => {
 
 describe("crm-target-lists", () => {
   const members = async (listId: string) =>
-    (await prismadb.targetsToTargetLists.findMany({ where: { target_list_id: listId }, select: { target_id: true } }))
+    (await crmDb.targetsToTargetLists.findMany({ where: { target_list_id: listId }, select: { target_id: true } }))
       .map((r) => r.target_id);
 
   it("crm_add_to_target_list: user cannot add another user's target to his list", async () => {
@@ -242,7 +242,7 @@ describe("crm-target-lists", () => {
   });
 
   it("crm_add_to_target_list: user can add his own target to his own list", async () => {
-    await prismadb.targetsToTargetLists.deleteMany({ where: { target_list_id: LIST.rep } });
+    await crmDb.targetsToTargetLists.deleteMany({ where: { target_list_id: LIST.rep } });
     const res = await call(crmTargetListTools, "crm_add_to_target_list", { target_list_id: LIST.rep, target_ids: [TARGET.rep] }, rep);
     expect(res.data.added).toBe(1);
     expect(await members(LIST.rep)).toContain(TARGET.rep);
@@ -262,7 +262,7 @@ describe("crm-target-lists", () => {
   const L = crmTargetListTools;
   // Sorted by action: two writes can land in the same millisecond.
   const audit = async (id: string) =>
-    (await prismadb.crm_AuditLog.findMany({ where: { entityId: id }, select: { action: true, userId: true } }))
+    (await crmDb.crm_AuditLog.findMany({ where: { entityId: id }, select: { action: true, userId: true } }))
       .sort((x, y) => x.action.localeCompare(y.action));
 
   it("a user cannot update, delete or remove from another user's list", async () => {
@@ -270,20 +270,20 @@ describe("crm-target-lists", () => {
     await expect(call(L, "crm_update_target_list", { id: LIST.other, name: `x-${tag}` }, rep)).rejects.toThrow("NOT_FOUND");
     await expect(call(L, "crm_delete_target_list", { id: LIST.other }, rep)).rejects.toThrow("NOT_FOUND");
     await expect(call(L, "crm_remove_from_target_list", members, rep)).rejects.toThrow("NOT_FOUND");
-    const row = await prismadb.crm_TargetLists.findUnique({ where: { id: LIST.other } });
+    const row = await crmDb.crm_TargetLists.findUnique({ where: { id: LIST.other } });
     expect(row).toMatchObject({ name: `other-${tag}`, deletedAt: null });
-    expect(await prismadb.targetsToTargetLists.count({ where: { target_list_id: LIST.other } })).toBe(1);
+    expect(await crmDb.targetsToTargetLists.count({ where: { target_list_id: LIST.other } })).toBe(1);
   });
 
   it("a manager updates another user's list, with an audit row; a soft-deleted list is NOT_FOUND", async () => {
     await call(L, "crm_update_target_list", { id: LIST.other, name: `boss-${tag}` }, boss);
-    expect((await prismadb.crm_TargetLists.findUnique({ where: { id: LIST.other } }))?.name).toBe(`boss-${tag}`);
+    expect((await crmDb.crm_TargetLists.findUnique({ where: { id: LIST.other } }))?.name).toBe(`boss-${tag}`);
     expect(await audit(LIST.other)).toEqual([
       { action: "relation_added", userId: U.boss },
       { action: "updated", userId: U.boss },
     ]);
     await expect(call(L, "crm_update_target_list", { id: LIST.gone, name: `x-${tag}` }, boss)).rejects.toThrow("NOT_FOUND");
-    expect((await prismadb.crm_TargetLists.findUnique({ where: { id: LIST.gone } }))?.name).toBe(`gone-${tag}`);
+    expect((await crmDb.crm_TargetLists.findUnique({ where: { id: LIST.gone } }))?.name).toBe(`gone-${tag}`);
   });
 
   it("crm_create_target_list: the caller is the creator, with an audit row", async () => {
@@ -305,10 +305,10 @@ describe("campaigns", () => {
 
   it.each(templateCases)("%s: user cannot use another user's template", async (name, args) => {
     await expect(camp(name, args(TPL.other, "rep"), rep)).rejects.toThrow("NOT_FOUND");
-    expect(await prismadb.crm_campaigns.count({ where: { name: `new-${tag}-rep` } })).toBe(0);
-    expect((await prismadb.crm_campaigns.findUnique({ where: { id: CAMP.rep } }))!.template_id).toBe(TPL.rep);
-    expect(await prismadb.crm_campaign_steps.count({ where: { campaign_id: CAMP.rep } })).toBe(1);
-    expect((await prismadb.crm_campaign_steps.findUnique({ where: { id: STEP.rep } }))!.template_id).toBe(TPL.rep);
+    expect(await crmDb.crm_campaigns.count({ where: { name: `new-${tag}-rep` } })).toBe(0);
+    expect((await crmDb.crm_campaigns.findUnique({ where: { id: CAMP.rep } }))!.template_id).toBe(TPL.rep);
+    expect(await crmDb.crm_campaign_steps.count({ where: { campaign_id: CAMP.rep } })).toBe(1);
+    expect((await crmDb.crm_campaign_steps.findUnique({ where: { id: STEP.rep } }))!.template_id).toBe(TPL.rep);
   });
 
   it.each(templateCases)("%s: own template as user, any template as manager", async (name, args) => {
@@ -320,7 +320,7 @@ describe("campaigns", () => {
     await expect(
       camp("campaigns_assign_target_list", { campaign_id: CAMP.rep, target_list_id: LIST.other }, rep),
     ).rejects.toThrow("NOT_FOUND");
-    expect(await prismadb.campaignToTargetLists.count({ where: { campaign_id: CAMP.rep } })).toBe(0);
+    expect(await crmDb.campaignToTargetLists.count({ where: { campaign_id: CAMP.rep } })).toBe(0);
   });
 
   it("campaigns_assign_target_list: own list as user, any list as manager", async () => {
@@ -343,7 +343,7 @@ describe("crm-activities", () => {
     ["opportunity", OPP],
   ] as const)("crm_create_activity: user cannot link to another user's %s", async (entityType, ids) => {
     await expect(note(`act-${tag}-x`, entityType, ids.other, rep)).rejects.toThrow("NOT_FOUND");
-    expect(await prismadb.crm_Activities.count({ where: { title: `act-${tag}-x` } })).toBe(0);
+    expect(await crmDb.crm_Activities.count({ where: { title: `act-${tag}-x` } })).toBe(0);
   });
 
   it.each([
@@ -364,7 +364,7 @@ describe("crm_update_opportunity: sales stage", () => {
     (inngest.send as jest.Mock).mock.calls.filter(([e]) => e.name === "crm/opportunity.stage-changed").map(([e]) => e.data);
 
   beforeAll(async () => {
-    await prismadb.crm_Opportunities_Sales_Stages.createMany({
+    await crmDb.crm_Opportunities_Sales_Stages.createMany({
       data: [
         { id: STAGE.plain, name: `plain-${tag}`, order: 9001 },
         { id: STAGE.qualified, name: `qualified-${tag}`, order: 9002, stage_kind: "qualified" },
@@ -373,14 +373,14 @@ describe("crm_update_opportunity: sales stage", () => {
   });
   beforeEach(() => (inngest.send as jest.Mock).mockClear());
   afterAll(async () => {
-    await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: Object.values(OPP) } } });
-    await prismadb.crm_Opportunities.updateMany({ where: { id: { in: Object.values(OPP) } }, data: { sales_stage: null } });
-    await prismadb.crm_Opportunities_Sales_Stages.deleteMany({ where: { id: { in: Object.values(STAGE) } } });
+    await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: Object.values(OPP) } } });
+    await crmDb.crm_Opportunities.updateMany({ where: { id: { in: Object.values(OPP) } }, data: { sales_stage: null } });
+    await crmDb.crm_Opportunities_Sales_Stages.deleteMany({ where: { id: { in: Object.values(STAGE) } } });
   });
 
   it("a user cannot move another user's opportunity: NOT_FOUND, nothing changes, no reaction", async () => {
     await expect(move(OPP.other, STAGE.plain, rep)).rejects.toThrow("NOT_FOUND");
-    const row = await prismadb.crm_Opportunities.findUnique({ where: { id: OPP.other } });
+    const row = await crmDb.crm_Opportunities.findUnique({ where: { id: OPP.other } });
     expect(row?.sales_stage).toBeNull();
     expect(inngest.send).not.toHaveBeenCalled();
   });
@@ -388,11 +388,11 @@ describe("crm_update_opportunity: sales stage", () => {
   it("moving an own deal saves the stage, stamps stage_entered_at, fires stage-changed and is audited", async () => {
     const res = await move(OPP.rep, STAGE.plain, rep);
     expect(res.data.sales_stage).toBe(STAGE.plain);
-    const row = await prismadb.crm_Opportunities.findUnique({ where: { id: OPP.rep } });
+    const row = await crmDb.crm_Opportunities.findUnique({ where: { id: OPP.rep } });
     expect(row?.sales_stage).toBe(STAGE.plain);
     expect(row?.stage_entered_at).toBeInstanceOf(Date);
     expect(stageChanged()).toEqual([{ record_id: OPP.rep, to_stage: STAGE.plain }]);
-    const audit = await prismadb.crm_AuditLog.findFirst({ where: { entityId: OPP.rep, action: "updated", userId: U.rep } });
+    const audit = await crmDb.crm_AuditLog.findFirst({ where: { entityId: OPP.rep, action: "updated", userId: U.rep } });
     expect(audit?.changes).toEqual(expect.arrayContaining([{ field: "sales_stage", old: null, new: STAGE.plain }]));
   });
 
@@ -403,10 +403,10 @@ describe("crm_update_opportunity: sales stage", () => {
 
   it("the quote approval gate holds a deal out of a qualified stage until it is approved", async () => {
     await expect(move(OPP.rep, STAGE.qualified, rep)).rejects.toThrow(/quote approval is required/i);
-    expect((await prismadb.crm_Opportunities.findUnique({ where: { id: OPP.rep } }))?.sales_stage).toBe(STAGE.plain);
+    expect((await crmDb.crm_Opportunities.findUnique({ where: { id: OPP.rep } }))?.sales_stage).toBe(STAGE.plain);
     expect(stageChanged()).toEqual([]);
 
-    await prismadb.crm_Opportunities.update({ where: { id: OPP.rep }, data: { approval_status: "APPROVED" } });
+    await crmDb.crm_Opportunities.update({ where: { id: OPP.rep }, data: { approval_status: "APPROVED" } });
     await move(OPP.rep, STAGE.qualified, rep);
     expect(stageChanged()).toEqual([{ record_id: OPP.rep, to_stage: STAGE.qualified }]);
   });
@@ -414,7 +414,7 @@ describe("crm_update_opportunity: sales stage", () => {
   it("null clears the stage; a random id is NOT_FOUND, not an FK error", async () => {
     await expect(move(OPP.rep, randomUUID(), rep)).rejects.toThrow("NOT_FOUND");
     await call(crmOpportunityTools, "crm_update_opportunity", { id: OPP.rep, sales_stage_id: null }, rep);
-    expect((await prismadb.crm_Opportunities.findUnique({ where: { id: OPP.rep } }))?.sales_stage).toBeNull();
+    expect((await crmDb.crm_Opportunities.findUnique({ where: { id: OPP.rep } }))?.sales_stage).toBeNull();
   });
 
   it("crm_list_opportunity_options lists the stages by order", async () => {
@@ -434,7 +434,7 @@ describe("crm-targets", () => {
   const T = crmTargetTools;
   const ids = (r: { data: { id: string }[] }) => r.data.map((t) => t.id).sort();
   const emailOf = async (id: string) =>
-    (await prismadb.crm_Targets.findUnique({ where: { id }, select: { email: true } }))!.email;
+    (await crmDb.crm_Targets.findUnique({ where: { id }, select: { email: true } }))!.email;
   const search = (user: AuthzUser) => call(T, "crm_search_targets", { query: tag, limit: 50, offset: 0 }, user);
 
   it("list, search and get: a user sees only the targets he created", async () => {
@@ -448,7 +448,7 @@ describe("crm-targets", () => {
     await expect(call(T, "crm_update_target", { id: TARGET.other, email: "hijack@mcp-scope.test" }, rep)).rejects.toThrow("NOT_FOUND");
     await expect(call(T, "crm_delete_target", { id: TARGET.other }, rep)).rejects.toThrow("NOT_FOUND");
     expect(await emailOf(TARGET.other)).toBe(`t-other-${tag}@mcp-scope.test`);
-    expect((await prismadb.crm_Targets.findUnique({ where: { id: TARGET.other } }))!.deletedAt).toBeNull();
+    expect((await crmDb.crm_Targets.findUnique({ where: { id: TARGET.other } }))!.deletedAt).toBeNull();
     await call(T, "crm_update_target", { id: TARGET.rep, email: `t2-rep-${tag}@mcp-scope.test` }, rep);
     expect(await emailOf(TARGET.rep)).toBe(`t2-rep-${tag}@mcp-scope.test`);
   });
@@ -459,7 +459,7 @@ describe("crm-targets", () => {
     await call(T, "crm_update_target", { id: TARGET.other, email: `t2-other-${tag}@mcp-scope.test` }, boss);
     expect(await emailOf(TARGET.other)).toBe(`t2-other-${tag}@mcp-scope.test`);
     await call(T, "crm_delete_target", { id: TARGET.doomed }, boss);
-    expect((await prismadb.crm_Targets.findUnique({ where: { id: TARGET.doomed } }))!.deletedAt).not.toBeNull();
+    expect((await crmDb.crm_Targets.findUnique({ where: { id: TARGET.doomed } }))!.deletedAt).not.toBeNull();
   });
 
   it("a soft-deleted target is NOT_FOUND for its creator and for a manager, and is not listed", async () => {

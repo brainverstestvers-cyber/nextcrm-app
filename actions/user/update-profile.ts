@@ -1,6 +1,6 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 
 export const updateProfile = async (data: {
@@ -22,7 +22,7 @@ export const updateProfile = async (data: {
   }
 
   try {
-    const user = await prismadb.users.update({
+    const user = await crmDb.users.update({
       data: { name, username, account_name },
       where: { id: userId },
     });

@@ -1,6 +1,6 @@
 // The server actions and the MCP tools are two doors to the same product
 // service, so each operation must pass the same role rule and leave the same
-// side effects: written columns, audit row and Inngest event. Prisma and
+// side effects: written columns, audit row and Inngest event. SQL and
 // Inngest are mocked; the authz checks, the diff and the service run for real.
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
@@ -11,15 +11,15 @@ jest.mock("@/lib/audit-log", () => ({
   ...jest.requireActual("@/lib/audit-log"),
   writeAuditLog: jest.fn(async () => undefined),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Products: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   },
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { createProduct } from "@/actions/crm/products/create-product";
@@ -28,7 +28,7 @@ import { deleteProduct } from "@/actions/crm/products/delete-product";
 import { restoreProduct } from "@/actions/crm/products/restore-product";
 import { crmProductTools } from "@/lib/mcp/tools/crm-products";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
 const BOSS = { id: "55555555-5555-4555-8555-555555555555", role: "manager" as const };
 const ADMIN = { id: "66666666-6666-4666-8666-666666666666", role: "admin" as const };

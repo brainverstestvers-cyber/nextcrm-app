@@ -1,12 +1,12 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     documents: { findFirst: jest.fn(), findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   documentReadScopeWhere,
   assertCanReadDocument,
@@ -14,11 +14,11 @@ import {
   filterAuthorizedDocumentIds,
 } from "../scopes/crm";
 
-const findDoc = prismadb.documents.findFirst as jest.MockedFunction<
-  typeof prismadb.documents.findFirst
+const findDoc = crmDb.documents.findFirst as jest.MockedFunction<
+  typeof crmDb.documents.findFirst
 >;
-const findManyDoc = prismadb.documents.findMany as jest.MockedFunction<
-  typeof prismadb.documents.findMany
+const findManyDoc = crmDb.documents.findMany as jest.MockedFunction<
+  typeof crmDb.documents.findMany
 >;
 
 beforeEach(() => jest.clearAllMocks());

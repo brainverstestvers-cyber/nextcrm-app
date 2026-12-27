@@ -5,8 +5,8 @@
 
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
     crm_Opportunities: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     crm_Accounts: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
@@ -17,7 +17,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmUserTools } from "@/lib/mcp/tools/crm-users";
 import { crmOpportunityTools } from "@/lib/mcp/tools/crm-opportunities";
 import { crmAccountTools } from "@/lib/mcp/tools/crm-accounts";
@@ -42,14 +42,14 @@ const run = (name: string, args: any, user: { id: string; role: Role }) => {
   return (t.handler as any)(args, user.id, user);
 };
 
-const users = prismadb.users as any;
+const users = crmDb.users as any;
 
 // Every entity that carries assigned_to and can be reassigned over MCP.
 const REASSIGNABLE = [
-  { tool: "crm_update_opportunity", model: prismadb.crm_Opportunities },
-  { tool: "crm_update_account", model: prismadb.crm_Accounts },
-  { tool: "crm_update_contact", model: prismadb.crm_Contacts },
-  { tool: "crm_update_lead", model: prismadb.crm_Leads },
+  { tool: "crm_update_opportunity", model: crmDb.crm_Opportunities },
+  { tool: "crm_update_account", model: crmDb.crm_Accounts },
+  { tool: "crm_update_contact", model: crmDb.crm_Contacts },
+  { tool: "crm_update_lead", model: crmDb.crm_Leads },
 ] as const;
 
 beforeEach(() => {
@@ -61,9 +61,9 @@ beforeEach(() => {
     (model as any).findFirst.mockResolvedValue({ id: "x1" });
     (model as any).update.mockResolvedValue({ id: "x1" });
   }
-  (prismadb.crm_Leads.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
-  (prismadb.crm_Accounts.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
-  (prismadb.crm_Contacts.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
+  (crmDb.crm_Leads.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
+  (crmDb.crm_Accounts.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
+  (crmDb.crm_Contacts.findUnique as jest.Mock).mockResolvedValue({ id: "x1" });
 });
 
 // The registry can't be imported here: lib/mcp/tools/index.ts pulls in

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadContact,
@@ -27,7 +27,7 @@ export const getOpportunitiesFullByContactId = async (contactId: string) => {
 
   // Defense in depth: scope the opportunity list by ownership rules even
   // when the caller has access to the linked contact.
-  const data = await prismadb.crm_Opportunities.findMany({
+  const data = await crmDb.crm_Opportunities.findMany({
     where: {
       // Filter through ContactsToOpportunities junction table
       contacts: {

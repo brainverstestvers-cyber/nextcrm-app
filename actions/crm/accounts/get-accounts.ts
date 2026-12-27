@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   accountReadScopeWhere,
@@ -9,7 +9,7 @@ import {
 export const getAccounts = async () => {
   try {
     const user = await requireAuthenticated({ partner: true });
-    const accounts = await prismadb.crm_Accounts.findMany({
+    const accounts = await crmDb.crm_Accounts.findMany({
       where: accountReadScopeWhere(user),
       select: { id: true, name: true },
       orderBy: { name: "asc" },

@@ -19,7 +19,6 @@ async function selectFormOption(page: Page, fieldLabel: string, optionName: stri
 
 async function openUpdateSheetViaRowAction(page: Page) {
   await page.goto("/en/crm/products");
-  await page.waitForLoadState("networkidle", { timeout: 15000 });
 
   const firstRow = page.locator("table tbody tr").first();
   await expect(firstRow).toBeVisible({ timeout: 10000 });
@@ -27,8 +26,7 @@ async function openUpdateSheetViaRowAction(page: Page) {
   await firstRow.locator("button:has(.sr-only)").first().click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
 
-  await page.waitForURL(/crm\/products\//, { timeout: 10000 });
-  await page.waitForLoadState("networkidle", { timeout: 15000 });
+  await page.waitForURL(/crm\/products\//);
 
   await page.getByRole("button", { name: /Edit/i }).click();
   await waitForSheet(page);

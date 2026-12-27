@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 
 export const getProductsFull = cache(async () => {
@@ -9,7 +9,7 @@ export const getProductsFull = cache(async () => {
     if (e instanceof AuthenticationError) return [];
     throw e;
   }
-  const products = await prismadb.crm_Products.findMany({
+  const products = await crmDb.crm_Products.findMany({
     where: { deletedAt: null },
     include: {
       category: true,

@@ -8,7 +8,6 @@ test.describe("Product Import", () => {
     page,
   }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle");
 
     await page.locator('button:has-text("Import")').click();
 
@@ -30,7 +29,6 @@ test.describe("Product Import", () => {
     page,
   }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle");
 
     await page.locator('button:has-text("Import")').click();
 

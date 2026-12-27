@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   campaignTemplateReadScopeWhere,
@@ -15,7 +15,7 @@ export const getTemplates = async () => {
     throw e;
   }
 
-  return prismadb.crm_campaign_templates.findMany({
+  return crmDb.crm_campaign_templates.findMany({
     where: campaignTemplateReadScopeWhere(user),
     orderBy: { created_on: "desc" },
     include: { created_by_user: { select: { name: true } } },

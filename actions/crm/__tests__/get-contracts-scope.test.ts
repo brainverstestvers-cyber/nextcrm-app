@@ -3,15 +3,15 @@ jest.mock("react", () => ({
   cache: <T extends (...a: unknown[]) => unknown>(fn: T) => fn,
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     crm_Contracts: { findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import {
   getContractsWithIncludes,
@@ -20,7 +20,7 @@ import {
 
 const mockUser = (role: "user" | "manager" | "admin", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 const userOR = (uid: string) => [
@@ -44,23 +44,23 @@ describe("getContractsWithIncludes scope (list-all)", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await getContractsWithIncludes();
     expect(res).toEqual([]);
-    expect(prismadb.crm_Contracts.findMany).not.toHaveBeenCalled();
+    expect(crmDb.crm_Contracts.findMany).not.toHaveBeenCalled();
   });
 
   it("user role: where includes deletedAt:null and OR scope", async () => {
     mockUser("user", "u1");
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
     await getContractsWithIncludes();
-    const call = (prismadb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.deletedAt).toBeNull();
     expect(call.where.OR).toEqual(userOR("u1"));
   });
 
   it("manager: where = { deletedAt:null } (no OR)", async () => {
     mockUser("manager", "m1");
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
     await getContractsWithIncludes();
-    const call = (prismadb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where).toEqual({ deletedAt: null });
     expect(call.where.OR).toBeUndefined();
   });
@@ -73,26 +73,26 @@ describe("getContractsByAccountId scope (list-by-account)", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await getContractsByAccountId("a1");
     expect(res).toEqual([]);
-    expect(prismadb.crm_Accounts.findFirst).not.toHaveBeenCalled();
-    expect(prismadb.crm_Contracts.findMany).not.toHaveBeenCalled();
+    expect(crmDb.crm_Accounts.findFirst).not.toHaveBeenCalled();
+    expect(crmDb.crm_Contracts.findMany).not.toHaveBeenCalled();
   });
 
   it("returns [] when assertCanReadAccount misses (out-of-scope)", async () => {
     mockUser("user", "u1");
-    (prismadb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue(null);
     const res = await getContractsByAccountId("a1");
     expect(res).toEqual([]);
-    expect(prismadb.crm_Accounts.findFirst).toHaveBeenCalledTimes(1);
-    expect(prismadb.crm_Contracts.findMany).not.toHaveBeenCalled();
+    expect(crmDb.crm_Accounts.findFirst).toHaveBeenCalledTimes(1);
+    expect(crmDb.crm_Contracts.findMany).not.toHaveBeenCalled();
   });
 
   it("user with account access: where merges account + contractReadScopeWhere", async () => {
     mockUser("user", "u1");
-    (prismadb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({ id: "a1" });
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([{ id: "c1" }]);
+    (crmDb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({ id: "a1" });
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([{ id: "c1" }]);
     const res = await getContractsByAccountId("a1");
     expect(res).toEqual([{ id: "c1" }]);
-    const call = (prismadb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.account).toBe("a1");
     expect(call.where.deletedAt).toBeNull();
     expect(call.where.OR).toEqual(userOR("u1"));
@@ -100,10 +100,10 @@ describe("getContractsByAccountId scope (list-by-account)", () => {
 
   it("manager: where = { account, deletedAt:null } (no OR)", async () => {
     mockUser("manager", "m1");
-    (prismadb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({ id: "a1" });
-    (prismadb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({ id: "a1" });
+    (crmDb.crm_Contracts.findMany as jest.Mock).mockResolvedValue([]);
     await getContractsByAccountId("a1");
-    const call = (prismadb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.crm_Contracts.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where).toEqual({ account: "a1", deletedAt: null });
     expect(call.where.OR).toBeUndefined();
   });

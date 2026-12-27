@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireRole,
@@ -21,7 +21,7 @@ export const deleteUser = async (userId: string) => {
   if (userId === actor.id) return { error: "Cannot delete yourself" };
 
   try {
-    const user = await prismadb.users.delete({
+    const user = await crmDb.users.delete({
       where: { id: userId },
       select: {
         id: true,

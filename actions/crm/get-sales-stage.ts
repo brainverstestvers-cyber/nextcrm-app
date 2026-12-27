@@ -1,7 +1,7 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const getSaleStages = async () => {
-  const data = await prismadb.crm_Opportunities_Sales_Stages.findMany({
+  const data = await crmDb.crm_Opportunities_Sales_Stages.findMany({
     orderBy: {
       probability: "asc",
     },

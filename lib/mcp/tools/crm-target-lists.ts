@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import { targetListReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { CampaignLockedError } from "@/lib/campaigns/approval-lock";
@@ -40,13 +40,13 @@ export const crmTargetListTools = [
     async handler(args: { limit: number; offset: number }, _userId: string, user: AuthzUser) {
       const where = targetListReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.crm_TargetLists.findMany({
+        crmDb.crm_TargetLists.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ created_on: "desc" }, { id: "desc" }],
           include: { _count: { select: { targets: LIVE_TARGETS } } },
         }),
-        prismadb.crm_TargetLists.count({ where }),
+        crmDb.crm_TargetLists.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -63,7 +63,7 @@ export const crmTargetListTools = [
       _userId: string,
       user: AuthzUser
     ) {
-      const tl = await prismadb.crm_TargetLists.findFirst({
+      const tl = await crmDb.crm_TargetLists.findFirst({
         where: { id: args.id, ...targetListReadScopeWhere(user) },
         include: {
           targets: {

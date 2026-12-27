@@ -16,7 +16,7 @@ import { runTargetAction } from "@/actions/crm/targets/run";
 import { runTargetListAction } from "@/actions/crm/target-lists/run";
 import { generateApiToken } from "@/lib/api-tokens";
 import { classifyMailError } from "@/lib/email/imap-safety";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import ar from "@/locales/ar.json";
 import { intlLocale } from "@/i18n/intl-locale";
 import cz from "@/locales/cz.json";
@@ -114,7 +114,7 @@ describe("listErrorText", () => {
   );
 
   it("translates the limit of API tokens", async () => {
-    jest.spyOn(prismadb.apiToken, "count").mockResolvedValue(10);
+    jest.spyOn(crmDb.apiToken, "count").mockResolvedValue(10);
     const error = await generateApiToken("u1", "Demo").catch((e: Error) => e);
     expectTranslated((error as Error).message);
   });

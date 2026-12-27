@@ -17,13 +17,13 @@ import {
   PenLine,
 } from "lucide-react";
 import Link from "next/link";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { formatCurrency as formatCurrencyUtil } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
 import { isolate } from "@/i18n/isolate";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 
 interface BasicViewProps {
   data: any;
@@ -42,7 +42,7 @@ export async function BasicView({ data }: BasicViewProps) {
   const tf = await getTranslations("CrmContractForm");
   const tc = await getTranslations("Common");
   const locale = intlLocale(appLocale(await getLocale()));
-  const users = await prismadb.users.findMany();
+  const users = await crmDb.users.findMany();
 
   if (!data) return <div>{t("notFound")}</div>;
 

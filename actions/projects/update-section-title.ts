@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -23,7 +23,7 @@ export const updateSectionTitle = async (data: {
   const { sectionId, newTitle } = data;
   if (!sectionId) return { error: "Missing section ID" };
 
-  const existing = await prismadb.sections.findUnique({
+  const existing = await crmDb.sections.findUnique({
     where: { id: sectionId },
     select: { board: true },
   });
@@ -37,7 +37,7 @@ export const updateSectionTitle = async (data: {
   }
 
   try {
-    await prismadb.sections.update({
+    await crmDb.sections.update({
       where: { id: sectionId },
       data: { title: newTitle },
     });

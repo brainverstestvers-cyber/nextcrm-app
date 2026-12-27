@@ -1,6 +1,6 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -31,7 +31,7 @@ export const markTaskDone = async (taskId: string) => {
   }
 
   try {
-    await prismadb.tasks.update({
+    await crmDb.tasks.update({
       where: { id: taskId },
       data: {
         taskStatus: "COMPLETE",

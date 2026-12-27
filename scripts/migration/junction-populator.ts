@@ -252,9 +252,9 @@ export function extractContactsToOpportunities(mongoOpportunity: any, uuidMapper
 }
 
 /**
- * Generic function to convert junction records to Prisma format
+ * Generic function to convert junction records to SQL format
  */
-export function junctionRecordToPrisma(record: JunctionTableRecord): Record<string, string> {
+export function junctionRecordToSQL(record: JunctionTableRecord): Record<string, string> {
   return {
     [record.field1Name]: record.field1Value,
     [record.field2Name]: record.field2Value,

@@ -1,5 +1,5 @@
 const findMany = jest.fn(async (_args: unknown) => [{ id: "act-1" }]);
-jest.mock("@/lib/prisma", () => ({ prismadb: { crm_Activities: { findMany: (a: unknown) => findMany(a) } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { crm_Activities: { findMany: (a: unknown) => findMany(a) } } }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn(async () => undefined) } }));
 jest.mock("@/lib/plugins/log", () => ({ writePluginLog: jest.fn() }));
 

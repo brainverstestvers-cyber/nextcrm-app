@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { getSessionAnyStatus } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import TryAgain from "./components/TryAgain";
-import { Users } from "@prisma/client";
+import { Users } from "@/lib/supabase/models";
 import {
   Card,
   CardContent,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 
 const PendingPage = async () => {
-  const adminUsers: Users[] = await prismadb.users.findMany({
+  const adminUsers: Users[] = await crmDb.users.findMany({
     where: {
       role: "admin",
       userStatus: "ACTIVE",

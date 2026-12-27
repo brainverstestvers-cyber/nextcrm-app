@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { users: { findMany: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { users: { findMany: jest.fn() } },
 }));
 const mockSend = jest.fn();
 jest.mock("@/lib/resend", () => ({
@@ -9,12 +9,12 @@ jest.mock("@/lib/resend", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import resendHelper from "@/lib/resend";
 import { sendFeedback } from "@/actions/feedback/send-feedback";
 
 const mockGetSession = getSession as jest.Mock;
-const mockFindMany = prismadb.users.findMany as jest.Mock;
+const mockFindMany = crmDb.users.findMany as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();

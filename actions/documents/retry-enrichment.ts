@@ -5,7 +5,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { revalidatePath } from "next/cache";
 
@@ -25,7 +25,7 @@ export async function retryEnrichment(documentId: string) {
     throw e;
   }
 
-  await prismadb.documents.update({
+  await crmDb.documents.update({
     where: { id: documentId },
     data: { processing_status: "PENDING", processing_error: null },
   });

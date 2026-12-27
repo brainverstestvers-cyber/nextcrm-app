@@ -6,7 +6,7 @@
  * 60 is 31 January, 61 is 30 January, 90 is 1 January and 91 is 31 December 2025.
  */
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getInvoiceAging } from "@/app/[locale]/(routes)/invoices/data/get-invoices";
 
@@ -28,7 +28,7 @@ type Fixture = {
 };
 
 async function invoice({ status = "SENT", type = "INVOICE", due, balance, paid = "0", currency = "USD", createdBy = userId }: Fixture) {
-  await prismadb.invoices.create({
+  await crmDb.invoices.create({
     data: {
       type, status: status as never, accountId, createdBy, currency, dueDate: due && new Date(due),
       grandTotal: (Number(balance) + Number(paid)).toFixed(2), paidTotal: paid, balanceDue: balance,
@@ -38,19 +38,19 @@ async function invoice({ status = "SENT", type = "INVOICE", due, balance, paid =
 
 beforeAll(async () => {
   for (const [code, name, symbol] of [["USD", "US Dollar", "$"], ["EUR", "Euro", "€"]]) {
-    await prismadb.currency.upsert({ where: { code }, update: {}, create: { code, name, symbol } });
+    await crmDb.currency.upsert({ where: { code }, update: {}, create: { code, name, symbol } });
   }
-  await prismadb.users.create({ data: { id: userId, email: `${userId}@aging.test`, role: "user" } });
-  await prismadb.users.create({ data: { id: otherUserId, email: `${otherUserId}@aging.test`, role: "user" } });
-  await prismadb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Aging Test Account" } });
+  await crmDb.users.create({ data: { id: userId, email: `${userId}@aging.test`, role: "user" } });
+  await crmDb.users.create({ data: { id: otherUserId, email: `${otherUserId}@aging.test`, role: "user" } });
+  await crmDb.crm_Accounts.create({ data: { id: accountId, v: 0, name: "Aging Test Account" } });
   jest.mocked(getSession).mockResolvedValue({ user: { id: userId } } as never);
 });
 
 afterAll(async () => {
-  await prismadb.invoices.deleteMany({ where: { accountId } });
-  await prismadb.crm_Accounts.delete({ where: { id: accountId } });
-  await prismadb.users.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
-  await prismadb.$disconnect();
+  await crmDb.invoices.deleteMany({ where: { accountId } });
+  await crmDb.crm_Accounts.delete({ where: { id: accountId } });
+  await crmDb.users.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
+  await crmDb.$disconnect();
 });
 
 it("sums the remaining balances by currency and bucket, with exact cents", async () => {
@@ -88,7 +88,7 @@ it("sums the remaining balances by currency and bucket, with exact cents", async
 });
 
 it("leaves out what the customer does not owe and invoices the caller cannot read", async () => {
-  await prismadb.invoices.deleteMany({ where: { accountId } });
+  await crmDb.invoices.deleteMany({ where: { accountId } });
   await Promise.all([
     invoice({ status: "PAID", due: "2026-03-31T00:00:00Z", balance: "0", paid: "100.00" }),
     invoice({ status: "SENT", due: "2026-03-01T00:00:00Z", balance: "0", paid: "100.00" }),

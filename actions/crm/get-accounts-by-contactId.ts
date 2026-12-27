@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   accountReadScopeWhere,
@@ -13,7 +13,7 @@ export const getAccountsByContactId = async (contactId: string) => {
     if (e instanceof AuthenticationError) return [];
     throw e;
   }
-  const data = await prismadb.crm_Accounts.findMany({
+  const data = await crmDb.crm_Accounts.findMany({
     where: {
       ...accountReadScopeWhere(user),
       contacts: {

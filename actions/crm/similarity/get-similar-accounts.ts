@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -42,7 +42,7 @@ export async function getSimilarAccounts(
   }
 
   try {
-    const rows = await prismadb.$queryRaw<{ embedding: string }[]>`
+    const rows = await crmDb.$queryRaw<{ embedding: string }[]>`
       SELECT embedding::text FROM "crm_Embeddings_Accounts"
       WHERE account_id = ${recordId}::uuid
     `;
@@ -50,7 +50,7 @@ export async function getSimilarAccounts(
     const sourceEmbedding = rows[0].embedding;
 
     const overFetch = limit * 3;
-    const similar = await prismadb.$queryRaw<
+    const similar = await crmDb.$queryRaw<
       { id: string; name: string; email: string | null; similarity: number }[]
     >`
       SELECT a.id, a.name, a.email,

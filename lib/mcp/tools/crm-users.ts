@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import {
   paginationSchema,
@@ -53,13 +53,13 @@ export const crmUserTools = [
       };
 
       const [data, total] = await Promise.all([
-        prismadb.users.findMany({
+        crmDb.users.findMany({
           where,
           select: privileged ? PRIVILEGED_SELECT : BASE_SELECT,
           ...paginationArgs(args),
           orderBy: [{ name: "asc" }, { id: "asc" }],
         }),
-        prismadb.users.count({ where }),
+        crmDb.users.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },

@@ -12,8 +12,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   assertCanWriteLead: jest.fn(),
   assertCanWriteAccount: jest.fn(),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: {
       create: jest.fn().mockResolvedValue({ id: "l-1" }),
       update: jest.fn().mockResolvedValue({ id: "l-1" }),
@@ -31,7 +31,7 @@ jest.mock("@/lib/sendmail", () => ({ __esModule: true, default: jest.fn() }));
 import { requireAuthenticated } from "@/lib/authz";
 import { assertCanWriteLead, assertCanWriteAccount } from "@/lib/authz/scopes/crm";
 import { AuthorizationError } from "@/lib/authz/errors";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createLead } from "@/actions/crm/leads/create-lead";
 import { updateLead } from "@/actions/crm/leads/update-lead";
 import { deleteLead } from "@/actions/crm/leads/delete-lead";
@@ -40,8 +40,8 @@ import { restoreLead } from "@/actions/crm/leads/restore-lead";
 const authed = requireAuthenticated as jest.Mock;
 const assertLead = assertCanWriteLead as jest.Mock;
 const assertAccount = assertCanWriteAccount as jest.Mock;
-const lCreate = prismadb.crm_Leads.create as jest.Mock;
-const lUpdate = prismadb.crm_Leads.update as jest.Mock;
+const lCreate = crmDb.crm_Leads.create as jest.Mock;
+const lUpdate = crmDb.crm_Leads.update as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 
@@ -114,7 +114,7 @@ describe("restoreLead", () => {
   });
 
   it("restores a deleted lead for its owner", async () => {
-    (prismadb.crm_Leads.findUnique as jest.Mock).mockResolvedValueOnce({ deletedAt: new Date() });
+    (crmDb.crm_Leads.findUnique as jest.Mock).mockResolvedValueOnce({ deletedAt: new Date() });
     await expect(restoreLead("l-1")).resolves.toEqual({ success: true });
     expect(lUpdate).toHaveBeenCalledWith({ where: { id: "l-1", deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } });
   });

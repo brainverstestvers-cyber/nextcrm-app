@@ -6,7 +6,7 @@ import {
   AuthorizationError,
 } from "@/lib/authz";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { minioClient, MINIO_BUCKET } from "@/lib/minio";
 
@@ -28,13 +28,13 @@ export async function deleteDocument(documentId: string) {
     throw e;
   }
 
-  const document = await prismadb.documents.findUnique({
+  const document = await crmDb.documents.findUnique({
     where: { id: documentId },
   });
 
   if (!document) throw new Error("Document not found");
 
-  await prismadb.documents.delete({ where: { id: documentId } });
+  await crmDb.documents.delete({ where: { id: documentId } });
 
   if (document.key) {
     await minioClient.send(

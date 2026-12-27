@@ -17,7 +17,7 @@ const send = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: async () => ({ emails: { send } }) }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { requestApproval } from "@/actions/crm/opportunities/approval";
 import { setCaseStudyCandidate } from "@/actions/crm/accounts/case-study";
@@ -52,7 +52,7 @@ const DEL = Object.fromEntries(RESTORES.map(([name]) => [name, { rep: randomUUID
 const DEL_PRODUCT = randomUUID();
 const CURRENCY = `Q${String.fromCharCode(65 + Math.floor(Math.random() * 26))}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
 type Delegate = { create: (a: unknown) => Promise<unknown>; deleteMany: (a: unknown) => Promise<unknown>; findUnique: (a: unknown) => Promise<{ deletedAt: Date | null }> };
-const delegate = (model: string) => (prismadb as unknown as Record<string, Delegate>)[model];
+const delegate = (model: string) => (crmDb as unknown as Record<string, Delegate>)[model];
 const BOARD = { rep: randomUUID(), other: randomUUID() };
 const TASK = { rep: randomUUID(), other: randomUUID() };
 const DOC = { rep: randomUUID(), other: randomUUID() };
@@ -60,20 +60,20 @@ const DOC = { rep: randomUUID(), other: randomUUID() };
 const as = (who: keyof typeof U) => (getSession as jest.Mock).mockResolvedValue({ user: { id: U[who] } });
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: (["rep", "other", "boss"] as const).map((k) => ({
       id: U[k], email: `${k}-${tag}@action-scope.test`, name: `${k}-${tag}`,
       role: k === "boss" ? "manager" : "user", userStatus: "ACTIVE",
     })),
   });
   for (const k of ["rep", "other"] as const) {
-    await prismadb.crm_Opportunities.create({
+    await crmDb.crm_Opportunities.create({
       data: { id: OPP[k], name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
   }
   for (const k of ["rep", "other"] as const) {
     // other's account carries a manager's case-study approval
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: {
         id: ACC[k], v: 0, name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k],
         case_study_candidate: k === "other", case_study_approved: k === "other",
@@ -81,12 +81,12 @@ beforeAll(async () => {
     });
   }
   for (const k of ["rep", "other"] as const) {
-    await prismadb.boards.create({ data: { id: BOARD[k], v: 0, title: `${k}-${tag}`, description: "x", user: U[k] } });
-    const section = await prismadb.sections.create({ data: { v: 0, board: BOARD[k], title: `${k}-${tag}` } });
-    await prismadb.tasks.create({
+    await crmDb.boards.create({ data: { id: BOARD[k], v: 0, title: `${k}-${tag}`, description: "x", user: U[k] } });
+    const section = await crmDb.sections.create({ data: { v: 0, board: BOARD[k], title: `${k}-${tag}` } });
+    await crmDb.tasks.create({
       data: { id: TASK[k], v: 0, position: 0, priority: "low", title: `${k}-${tag}`, user: U[k], section: section.id },
     });
-    await prismadb.documents.create({
+    await crmDb.documents.create({
       data: {
         id: DOC[k], document_name: `${k}-${tag}`, document_file_url: "x", document_file_mimeType: "application/pdf",
         created_by_user: U[k], assigned_user: U[k],
@@ -94,7 +94,7 @@ beforeAll(async () => {
     });
   }
   // rep's task has his own document and (put there by a manager) other's private one
-  await prismadb.documentsToTasks.createMany({
+  await crmDb.documentsToTasks.createMany({
     data: [
       { task_id: TASK.rep, document_id: DOC.rep },
       { task_id: TASK.rep, document_id: DOC.other },
@@ -102,39 +102,39 @@ beforeAll(async () => {
     ],
   });
   // a second deal of other's, for the manager case
-  await prismadb.crm_Opportunities.create({
+  await crmDb.crm_Opportunities.create({
     data: { id: OPP.boss, name: `boss-${tag}`, assigned_to: U.other, createdBy: U.other },
   });
   for (const [name, , model, data, owner] of RESTORES)
     for (const k of ["rep", "other"] as const)
       await delegate(model).create({ data: { id: DEL[name][k], ...data, ...owner(U[k]), deletedAt: new Date(), deletedBy: U[k] } });
-  await prismadb.currency.create({ data: { code: CURRENCY, name: `del-${tag}`, symbol: "Q" } });
-  await prismadb.crm_Products.create({
+  await crmDb.currency.create({ data: { code: CURRENCY, name: `del-${tag}`, symbol: "Q" } });
+  await crmDb.crm_Products.create({
     data: { id: DEL_PRODUCT, name: `del-${tag}`, type: "PRODUCT", unit_price: 1, currency: CURRENCY, deletedAt: new Date(), deletedBy: U.rep },
   });
 });
 
 afterAll(async () => {
   const restorable = [...Object.values(DEL).flatMap((ids) => [ids.rep, ids.other]), DEL_PRODUCT];
-  await prismadb.crm_AuditLog.deleteMany({ where: { entityId: { in: restorable } } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { entityId: { in: restorable } } });
   for (const [name, , model] of RESTORES) await delegate(model).deleteMany({ where: { id: { in: [DEL[name].rep, DEL[name].other] } } });
-  await prismadb.crm_Products.deleteMany({ where: { id: DEL_PRODUCT } });
-  await prismadb.currency.deleteMany({ where: { code: CURRENCY } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
-  await prismadb.tasks.deleteMany({ where: { id: { in: Object.values(TASK) } } });
-  await prismadb.sections.deleteMany({ where: { board: { in: Object.values(BOARD) } } });
-  await prismadb.boards.deleteMany({ where: { id: { in: Object.values(BOARD) } } });
-  await prismadb.documents.deleteMany({ where: { id: { in: Object.values(DOC) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Products.deleteMany({ where: { id: DEL_PRODUCT } });
+  await crmDb.currency.deleteMany({ where: { code: CURRENCY } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: Object.values(OPP) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: Object.values(ACC) } } });
+  await crmDb.tasks.deleteMany({ where: { id: { in: Object.values(TASK) } } });
+  await crmDb.sections.deleteMany({ where: { board: { in: Object.values(BOARD) } } });
+  await crmDb.boards.deleteMany({ where: { id: { in: Object.values(BOARD) } } });
+  await crmDb.documents.deleteMany({ where: { id: { in: Object.values(DOC) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 beforeEach(() => send.mockClear());
 
 describe("requestApproval", () => {
   const status = async (id: string) =>
-    (await prismadb.crm_Opportunities.findUnique({ where: { id }, select: { approval_status: true } }))!.approval_status;
+    (await crmDb.crm_Opportunities.findUnique({ where: { id }, select: { approval_status: true } }))!.approval_status;
 
   it("user gets 'not found' for another user's deal, same as a missing id; nothing written, no email", async () => {
     as("rep");
@@ -155,20 +155,20 @@ describe("requestApproval", () => {
   });
 
   it.each(["CLOSED", "INACTIVE"] as const)("a %s deal cannot be sent for approval", async (dealStatus) => {
-    const { id } = await prismadb.crm_Opportunities.create({
+    const { id } = await crmDb.crm_Opportunities.create({
       data: { name: "closed deal", status: dealStatus, assigned_to: U.rep, createdBy: U.rep },
     });
     as("rep");
     expect(await requestApproval(id)).toEqual({ error: "Only an active deal can be sent for approval." });
     expect(await status(id)).toBe("NONE");
     expect(send).not.toHaveBeenCalled();
-    await prismadb.crm_Opportunities.delete({ where: { id } });
+    await crmDb.crm_Opportunities.delete({ where: { id } });
   });
 });
 
 describe("setCaseStudyCandidate", () => {
   const flags = async (id: string) =>
-    await prismadb.crm_Accounts.findUnique({
+    await crmDb.crm_Accounts.findUnique({
       where: { id }, select: { case_study_candidate: true, case_study_approved: true },
     });
 
@@ -191,7 +191,7 @@ describe("setCaseStudyCandidate", () => {
 
 describe("disconnectDocumentFromTask", () => {
   const linked = (taskId: string, documentId: string) =>
-    prismadb.documentsToTasks.count({ where: { task_id: taskId, document_id: documentId } });
+    crmDb.documentsToTasks.count({ where: { task_id: taskId, document_id: documentId } });
 
   it("user is refused on another user's task, same as a missing task id; link stays", async () => {
     as("rep");
@@ -220,7 +220,7 @@ describe("disconnectDocumentFromTask", () => {
 describe.each(RESTORES)("%s", (name, restore, model) => {
   const ID = DEL[name];
   const deletedAt = async (id: string) => (await delegate(model).findUnique({ where: { id }, select: { deletedAt: true } })).deletedAt;
-  const restored = (id: string) => prismadb.crm_AuditLog.count({ where: { entityId: id, action: "restored" } });
+  const restored = (id: string) => crmDb.crm_AuditLog.count({ where: { entityId: id, action: "restored" } });
 
   it("user is refused on another user's deleted record, same as a missing id; it stays deleted, no audit row", async () => {
     as("rep");
@@ -244,7 +244,7 @@ describe.each(RESTORES)("%s", (name, restore, model) => {
 
 describe("restoreProduct", () => {
   const deletedAt = async () => (await delegate("crm_Products").findUnique({ where: { id: DEL_PRODUCT }, select: { deletedAt: true } })).deletedAt;
-  const restored = () => prismadb.crm_AuditLog.count({ where: { entityId: DEL_PRODUCT, action: "restored" } });
+  const restored = () => crmDb.crm_AuditLog.count({ where: { entityId: DEL_PRODUCT, action: "restored" } });
 
   it("a user is refused, as for delete; a manager restores", async () => {
     as("rep");

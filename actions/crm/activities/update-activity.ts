@@ -7,7 +7,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { emitCalendarOutbound } from "@/lib/crm/calendar/outbound-emit";
 
@@ -46,7 +46,7 @@ export const updateActivity = async (data: {
     // As in createActivity. The edit form resends the current link, which may
     // sit on a record the author cannot write, so only added links are checked.
     if (data.links !== undefined) {
-      const current = await prismadb.crm_ActivityLinks.findMany({
+      const current = await crmDb.crm_ActivityLinks.findMany({
         where: { activityId: data.id },
         select: { entityType: true, entityId: true },
       });
@@ -59,11 +59,11 @@ export const updateActivity = async (data: {
 
   try {
     // Fetch current links before update for revalidation
-    const existingLinks = await (prismadb as any).crm_ActivityLinks.findMany({
+    const existingLinks = await (crmDb as any).crm_ActivityLinks.findMany({
       where: { activityId: data.id },
     });
 
-    const activity = await prismadb.$transaction(async (tx) => {
+    const activity = await crmDb.$transaction(async (tx) => {
       const updated = await (tx as any).crm_Activities.update({
         where: { id: data.id },
         data: {
@@ -125,7 +125,7 @@ export const updateActivity = async (data: {
       }
     }
 
-    const fullActivity = await (prismadb as any).crm_Activities.findUnique({
+    const fullActivity = await (crmDb as any).crm_Activities.findUnique({
       where: { id: activity.id },
       include: {
         created_by_user: { select: { id: true, name: true, avatar: true } },

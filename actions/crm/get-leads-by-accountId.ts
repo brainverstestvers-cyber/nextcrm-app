@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -27,7 +27,7 @@ export const getLeadsByAccountId = async (accountId: string) => {
 
   // Defense in depth: even with parent-account access, scope the lead list
   // by the lead's own ownership rules.
-  const data = await prismadb.crm_Leads.findMany({
+  const data = await crmDb.crm_Leads.findMany({
     where: {
       accountsIDs: accountId,
       ...leadReadScopeWhere(user),

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "include": ["next-env.d.ts", "lib/supabase/**/*.ts", "lib/astrotalk/**/*.ts", "actions/astrotalk/*.ts", "app/[locale]/(operations)/astrotalk/*.tsx", "app/auth/callback/route.ts"],
+  "exclude": ["node_modules", "apps", "**/__tests__/**"]
+}

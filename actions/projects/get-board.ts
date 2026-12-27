@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers, extractWatcherUsers } from "@/lib/junction-helpers";
 import {
   requireAuthenticated,
@@ -23,7 +23,7 @@ export const getBoard = async (id: string) => {
     throw e;
   }
 
-  const board = await prismadb.boards.findFirst({
+  const board = await crmDb.boards.findFirst({
     where: {
       id: id,
       deletedAt: null,
@@ -39,7 +39,7 @@ export const getBoard = async (id: string) => {
     },
   });
 
-  const sections = await prismadb.sections.findMany({
+  const sections = await crmDb.sections.findMany({
     where: {
       board: id,
     },

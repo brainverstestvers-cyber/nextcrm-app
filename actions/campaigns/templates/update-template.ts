@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { assertTemplateEditable, CampaignLockedError } from "@/lib/campaigns/approval-lock";
 import {
   requireAuthenticated,
@@ -49,5 +49,5 @@ export const updateTemplate = async (
     throw e;
   }
 
-  return prismadb.crm_campaign_templates.update({ where: { id }, data: parsed.data });
+  return crmDb.crm_campaign_templates.update({ where: { id }, data: parsed.data });
 };

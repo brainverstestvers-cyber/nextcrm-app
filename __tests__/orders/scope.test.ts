@@ -1,5 +1,5 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({ prismadb: {} }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: {} }));
 import { orderReadScopeWhere } from "@/lib/authz";
 
 it("scopes reps to their orders and accounts (Review Focus 3)", () => {

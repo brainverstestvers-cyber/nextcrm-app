@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -27,7 +27,7 @@ export const getContactsByAccountId = async (accountId: string) => {
 
   // Defense in depth: even with parent-account access, scope the contact list
   // by the contact's own ownership rules.
-  const data = await prismadb.crm_Contacts.findMany({
+  const data = await crmDb.crm_Contacts.findMany({
     where: {
       accountsIDs: accountId,
       ...contactReadScopeWhere(user),

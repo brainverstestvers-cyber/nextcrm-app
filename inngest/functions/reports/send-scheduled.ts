@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deliver } from "@/lib/deliver";
 import { generateCSV } from "@/actions/reports/export-csv";
 import { parseSearchParamsToFilters } from "@/actions/reports/types";
@@ -53,7 +53,7 @@ export const reportSendScheduled = inngest.createFunction(
   },
   async ({ step }: { step: any }) => {
     const schedules = await step.run("find-due-schedules", async () => {
-      return prismadb.crm_Report_Schedule.findMany({
+      return crmDb.crm_Report_Schedule.findMany({
         where: { isActive: true },
         include: { reportConfig: true },
       });
@@ -72,7 +72,7 @@ export const reportSendScheduled = inngest.createFunction(
     let notSent = 0;
     for (const schedule of dueSchedules) {
       const outcome = await step.run(`send-report-${schedule.id}`, async () => {
-        const owner = await prismadb.users.findUnique({
+        const owner = await crmDb.users.findUnique({
           where: { id: schedule.createdBy },
           select: { id: true, role: true, userStatus: true },
         });
@@ -141,7 +141,7 @@ export const reportSendScheduled = inngest.createFunction(
       // A step of its own: when this write fails, Inngest repeats it without mailing again.
       if (outcome === "sent" || outcome === "gaveUp") {
         await step.run(`close-report-${schedule.id}`, async () => {
-          await prismadb.crm_Report_Schedule.update({
+          await crmDb.crm_Report_Schedule.update({
             where: { id: schedule.id },
             data: { lastSentAt: new Date() },
           });

@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -24,7 +24,7 @@ export async function getAccountById(accountId: string) {
     throw e;
   }
 
-  const account = await prismadb.crm_Accounts.findFirst({
+  const account = await crmDb.crm_Accounts.findFirst({
     where: { id: accountId, deletedAt: null },
     select: { id: true, name: true, billing_country: true },
   });

@@ -20,9 +20,11 @@ permissions:
 # /api/inngest, better-auth, minio, …) reads these at import, so typecheck,
 # tests and next build all need them present. Nothing here is a real
 # credential. DATABASE_URL points at the per-job postgres service where one
-# exists; in `fast` nothing connects (all unit tests mock prisma).
+# exists; in `fast` nothing connects (all unit tests mock the store).
 env:
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nextcrm_ci
+  # Match the Supabase schema search path for pgvector casts and operators.
+  PGOPTIONS: "-c search_path=public,extensions"
   BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere
   BETTER_AUTH_URL: http://localhost:3000
   JWT_SECRET: ci-only-dummy-secret-not-used-anywhere
@@ -74,7 +76,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec prisma generate
       - name: Translations complete
         run: pnpm i18n:check
       - name: Typecheck
@@ -144,7 +145,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec prisma generate
       - name: Raise the connection limit
         # Every suite has its own pool, and idle connections stay open for 10 s after it:
         # together the parallel suites pass the default limit of 100.
@@ -153,7 +153,9 @@ jobs:
           docker restart ${{ job.services.postgres.id }}
           timeout 60 bash -c 'until pg_isready -h localhost -U postgres; do sleep 1; done'
       - name: Apply all migrations to a fresh database
-        run: pnpm exec prisma migrate deploy
+        run: node scripts/supabase/migrate.mjs
+      - name: Verify department settings and role isolation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d nextcrm_ci -v ON_ERROR_STOP=1 < supabase/tests/department-preferences.sql
       - name: Database-backed test suites
         # 30 s per test and hook: on a cold runner a suite's first DB write can take
         # over 5 s while the parallel workers compile (seed beforeAll timed out twice).
@@ -186,12 +188,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Production build (prisma generate + migrate deploy + next build)
+      - name: Production build (next build)
         run: pnpm run build
 
-  e2e:
-    name: E2E (Playwright)
+  e2e-shard:
+    name: Playwright shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: fast
+    # Each runner has its own database, auth state and Inngest server.
+    # Keep the single CI worker so serial suites can share their fixtures.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04  # Playwright has no chromium build for ubuntu-latest (26.04) yet
     timeout-minutes: 30
     services:
@@ -217,10 +225,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec prisma generate
-      - run: pnpm exec prisma migrate deploy
+      - run: node scripts/supabase/migrate.mjs
       - name: Seed test data (admin user for auth.setup)
-        run: pnpm exec prisma db seed
+        run: pnpm exec tsx supabase/seeds/seed.ts
       # Pinned, not @latest: an unpinned CLI is refetched each run and a new
       # upstream release can break CI with no warning. Pre-fetching here also
       # keeps the registry download out of the readiness budget below — that
@@ -243,18 +250,25 @@ jobs:
           cat inngest-dev.log >&2
           exit 1
       - name: Run Playwright (chromium; setup project runs as its dependency)
-        # Playwright's webServer starts `pnpm dev` — deliberately dev mode:
+        # Playwright's webServer deliberately uses dev mode:
         # the OTP-capture auth flow (tests/auth.setup.ts -> /api/auth/test-otp
         # + better-auth testUtils plugin) is disabled under
         # NODE_ENV=production and needs the explicit opt-in below.
         env:
           NEXTCRM_E2E_TEST_OTP: "1"
-        run: pnpm exec playwright test --project=chromium
+          PLAYWRIGHT_HTML_OPEN: never
+        # Allow cold route compilation, and reserve time in the 30-minute
+        # job for setup and uploading diagnostics if Playwright times out.
+        run: >-
+          pnpm exec playwright test --project=chromium
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --timeout=90000 --global-timeout=1320000
+          --reporter=list,html
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
@@ -262,7 +276,17 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Preserve the existing required check name for branch protection.
+  e2e:
+    name: E2E (Playwright)
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every Playwright shard to pass
+        run: test "${{ needs.e2e-shard.result }}" = success

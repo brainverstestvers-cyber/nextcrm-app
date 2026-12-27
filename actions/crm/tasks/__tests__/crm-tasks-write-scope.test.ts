@@ -12,8 +12,8 @@ jest.mock("@/lib/authz", () => ({
 jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts_Tasks: {
       findUnique: jest.fn().mockResolvedValue({ id: "t-1" }),
       delete: jest.fn().mockResolvedValue({ id: "t-1" }),
@@ -36,7 +36,7 @@ import {
   assertCanWriteCrmTask,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { addComment } from "@/actions/crm/tasks/add-comment";
 import {
   assignDocumentToCrmTask,
@@ -46,10 +46,10 @@ import { deleteTask } from "@/actions/crm/tasks/delete-task";
 
 const authed = requireAuthenticated as jest.Mock;
 const assertTask = assertCanWriteCrmTask as jest.Mock;
-const commentCreate = prismadb.tasksComments.create as jest.Mock;
-const docCreate = prismadb.documentsToCrmAccountsTasks.create as jest.Mock;
-const docDelete = prismadb.documentsToCrmAccountsTasks.delete as jest.Mock;
-const taskDelete = prismadb.crm_Accounts_Tasks.delete as jest.Mock;
+const commentCreate = crmDb.tasksComments.create as jest.Mock;
+const docCreate = crmDb.documentsToCrmAccountsTasks.create as jest.Mock;
+const docDelete = crmDb.documentsToCrmAccountsTasks.delete as jest.Mock;
+const taskDelete = crmDb.crm_Accounts_Tasks.delete as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

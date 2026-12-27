@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { optOut } from "@/lib/campaigns/suppressed-address";
 import { verifyResendSignature } from "@/lib/campaigns/resend-signature";
 
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const messageId = event.data.email_id ?? event.data.message_id;
   if (!messageId) return NextResponse.json({ ok: true });
 
-  const send = await prismadb.crm_campaign_sends.findFirst({
+  const send = await crmDb.crm_campaign_sends.findFirst({
     where: { resend_message_id: messageId },
   });
   if (!send) return NextResponse.json({ ok: true }); // unknown message
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   switch (event.type) {
     case "email.delivered":
       if (send.status === "sent") {
-        await prismadb.crm_campaign_sends.update({
+        await crmDb.crm_campaign_sends.update({
           where: { id: send.id },
           data: { status: "delivered" },
         });
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       break;
 
     case "email.bounced":
-      await prismadb.crm_campaign_sends.update({
+      await crmDb.crm_campaign_sends.update({
         where: { id: send.id },
         data: { status: "bounced", error_message: "Bounced" },
       });
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     case "email.opened":
       if (!send.opened_at) {
-        await prismadb.crm_campaign_sends.update({
+        await crmDb.crm_campaign_sends.update({
           where: { id: send.id },
           data: { opened_at: new Date() },
         });
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
 
     case "email.clicked":
       if (!send.clicked_at) {
-        await prismadb.crm_campaign_sends.update({
+        await crmDb.crm_campaign_sends.update({
           where: { id: send.id },
           data: { clicked_at: new Date() },
         });

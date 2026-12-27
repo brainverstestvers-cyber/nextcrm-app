@@ -4,6 +4,8 @@ const withNextIntl = require("next-intl/plugin")(
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  agentRules: false,
+  devIndicators: false,
   output: "standalone",
   serverExternalPackages: ["pdf-parse", "pdfjs-dist"],
   images: {

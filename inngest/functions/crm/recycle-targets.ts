@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deliver } from "@/lib/deliver";
 import { findRecycleCandidates, RECYCLED_LIST_NAME } from "@/lib/crm/recycle";
 import { getFunnelSettings } from "@/lib/crm/funnel-settings";
@@ -22,11 +22,11 @@ export const recycleTargets = inngest.createFunction(
     if (candidateIds.length === 0) return { recycled: 0 };
 
     const listId = await step.run("ensure-recycled-list", async () => {
-      const existing = await prismadb.crm_TargetLists.findFirst({
+      const existing = await crmDb.crm_TargetLists.findFirst({
         where: { name: RECYCLED_LIST_NAME, deletedAt: null },
       });
       if (existing) return existing.id;
-      const created = await prismadb.crm_TargetLists.create({
+      const created = await crmDb.crm_TargetLists.create({
         data: {
           name: RECYCLED_LIST_NAME,
           description: "Auto-managed: targets whose sequence finished with no response after the recycle window.",
@@ -36,14 +36,14 @@ export const recycleTargets = inngest.createFunction(
     });
 
     await step.run("add-to-list", async () => {
-      await prismadb.targetsToTargetLists.createMany({
+      await crmDb.targetsToTargetLists.createMany({
         data: candidateIds.map((target_id) => ({ target_id, target_list_id: listId })),
         skipDuplicates: true,
       });
     });
 
     await step.run("notify-admins", async () => {
-      const admins = await prismadb.users.findMany({
+      const admins = await crmDb.users.findMany({
         where: { role: "admin", userStatus: "ACTIVE" },
         select: { email: true },
       });

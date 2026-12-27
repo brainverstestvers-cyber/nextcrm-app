@@ -1,10 +1,10 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { encrypt, decrypt } from "@/lib/email-crypto";
-import { ApiKeyProvider } from "@prisma/client";
+import { ApiKeyProvider } from "@/lib/supabase/models";
 
 const PROVIDER_ENV_MAP: Record<ApiKeyProvider, string> = {
   OPENAI: "OPENAI_API_KEY",
@@ -41,7 +41,7 @@ export async function getUserApiKeys(): Promise<UserProviderStatus[]> {
       }
 
       // 2. Check SYSTEM row
-      const systemRow = await prismadb.apiKeys.findFirst({
+      const systemRow = await crmDb.apiKeys.findFirst({
         where: { scope: "SYSTEM", provider },
         select: { encryptedKey: true },
       });
@@ -57,7 +57,7 @@ export async function getUserApiKeys(): Promise<UserProviderStatus[]> {
       }
 
       // 3. Check USER row
-      const userRow = await prismadb.apiKeys.findFirst({
+      const userRow = await crmDb.apiKeys.findFirst({
         where: { scope: "USER", provider, userId },
         select: { encryptedKey: true },
       });
@@ -88,11 +88,11 @@ export async function upsertUserApiKey(
   const userId = session.user.id;
   const encryptedKey = encrypt(key);
 
-  await prismadb.$transaction([
-    prismadb.apiKeys.deleteMany({
+  await crmDb.$transaction([
+    crmDb.apiKeys.deleteMany({
       where: { scope: "USER", provider, userId },
     }),
-    prismadb.apiKeys.create({
+    crmDb.apiKeys.create({
       data: {
         scope: "USER",
         provider,
@@ -111,7 +111,7 @@ export async function deleteUserApiKey(provider: ApiKeyProvider): Promise<void> 
 
   const userId = session.user.id;
 
-  await prismadb.apiKeys.deleteMany({
+  await crmDb.apiKeys.deleteMany({
     where: { scope: "USER", provider, userId },
   });
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   opportunityReadScopeWhere,
@@ -18,7 +18,7 @@ export const getOpportunitiesFull = cache(async () => {
     throw e;
   }
 
-  const data = await prismadb.crm_Opportunities.findMany({
+  const data = await crmDb.crm_Opportunities.findMany({
     where: { ...opportunityReadScopeWhere(user) },
     include: {
       assigned_account: {

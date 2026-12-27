@@ -4,7 +4,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { seriesTemplateError } from "@/lib/invoices/numbering";
 
 async function ensureAdmin(): Promise<NextResponse | null> {
@@ -24,7 +24,7 @@ export async function GET() {
   const denied = await ensureAdmin();
   if (denied) return denied;
 
-  const series = await prismadb.invoice_Series.findMany({
+  const series = await crmDb.invoice_Series.findMany({
     orderBy: { name: "asc" },
   });
 
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   const templateError = seriesTemplateError(prefixTemplate, resetPolicy ?? "YEARLY");
   if (templateError) return NextResponse.json({ error: templateError }, { status: 400 });
 
-  const series = await prismadb.invoice_Series.create({
+  const series = await crmDb.invoice_Series.create({
     data: {
       name,
       prefixTemplate,

@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignsSeenBy, sendsSeenBy } from "@/lib/campaigns/recipient-count";
 import {
   requireAuthenticated,
@@ -24,7 +24,7 @@ export const getCampaign = async (id: string) => {
     throw e;
   }
 
-  const campaign = await prismadb.crm_campaigns.findUnique({
+  const campaign = await crmDb.crm_campaigns.findUnique({
     where: { id },
     include: {
       template: true,

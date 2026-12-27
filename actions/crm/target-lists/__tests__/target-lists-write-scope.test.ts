@@ -26,8 +26,8 @@ jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn(async () => unde
 jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_TargetLists: {
       create: jest.fn().mockResolvedValue({ id: "tl-1", targets: [] }),
       update: jest.fn().mockResolvedValue({ id: "tl-1" }),
@@ -48,7 +48,7 @@ import {
   filterAuthorizedTargetIds,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { updateTargetList } from "@/actions/crm/target-lists/update-target-list";
 import { deleteTargetList } from "@/actions/crm/target-lists/delete-target-list";
 import { addTargetsToList } from "@/actions/crm/target-lists/add-targets-to-list";
@@ -57,10 +57,10 @@ import { removeTargetFromList } from "@/actions/crm/target-lists/remove-target-f
 const authed = requireAuthenticated as jest.Mock;
 const assertList = assertCanWriteTargetList as jest.Mock;
 const filterTargets = filterAuthorizedTargetIds as jest.Mock;
-const tlUpdate = prismadb.crm_TargetLists.update as jest.Mock;
-const linkCreateMany = prismadb.targetsToTargetLists.createManyAndReturn as jest.Mock;
-const linkDelete = prismadb.targetsToTargetLists.deleteMany as jest.Mock;
-const linkFind = prismadb.targetsToTargetLists.findMany as jest.Mock;
+const tlUpdate = crmDb.crm_TargetLists.update as jest.Mock;
+const linkCreateMany = crmDb.targetsToTargetLists.createManyAndReturn as jest.Mock;
+const linkDelete = crmDb.targetsToTargetLists.deleteMany as jest.Mock;
+const linkFind = crmDb.targetsToTargetLists.findMany as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

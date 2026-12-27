@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { OPEN_STATUSES, overdueWhere } from "@/lib/invoices/overdue";
 
 /**
@@ -11,7 +11,7 @@ import { OPEN_STATUSES, overdueWhere } from "@/lib/invoices/overdue";
 export async function markOverdueInvoices(now: Date): Promise<number> {
   let marked = 0;
   for (const from of OPEN_STATUSES) {
-    marked += await prismadb.$transaction(
+    marked += await crmDb.$transaction(
       async (tx) => {
         const invoices = await tx.invoices.updateManyAndReturn({
           where: overdueWhere(from, now),

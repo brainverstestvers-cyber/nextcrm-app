@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isolate } from "@/i18n/isolate";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { formatCurrency } from "@/lib/currency-format";
 import { appLocale, intlLocale } from "@/i18n/intl-locale";
 

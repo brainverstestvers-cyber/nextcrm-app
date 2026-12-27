@@ -6,8 +6,8 @@ jest.mock("@/lib/authz", () => ({
   boardReadScopeWhere: jest.fn(() => ({ deletedAt: null, __scope: "read" })),
   AuthorizationError: jest.requireActual("@/lib/authz/errors").AuthorizationError,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     sections: {
       findUnique: jest.fn(),
       aggregate: jest.fn().mockResolvedValue({ _max: { position: null } }),
@@ -19,7 +19,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { assertCanWriteBoard, AuthorizationError } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { projectTools } from "@/lib/mcp/tools/projects";
 
 const USER = { id: "u1", role: "user" } as const;
@@ -31,7 +31,7 @@ const assertWrite = assertCanWriteBoard as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (prismadb.sections.aggregate as jest.Mock).mockResolvedValue({ _max: { position: null } });
+  (crmDb.sections.aggregate as jest.Mock).mockResolvedValue({ _max: { position: null } });
 });
 
 describe("projects_create_section", () => {
@@ -39,55 +39,55 @@ describe("projects_create_section", () => {
     assertWrite.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_create_section", { board: "b-victim", title: "S" })).rejects.toThrow("NOT_FOUND");
     expect(assertWrite).toHaveBeenCalledWith(USER, "b-victim");
-    expect(prismadb.sections.create).not.toHaveBeenCalled();
+    expect(crmDb.sections.create).not.toHaveBeenCalled();
   });
 
   it("creates for a writable parent board", async () => {
     assertWrite.mockResolvedValue(undefined);
-    (prismadb.sections.create as jest.Mock).mockResolvedValue({ id: "s-1" });
+    (crmDb.sections.create as jest.Mock).mockResolvedValue({ id: "s-1" });
     await call("projects_create_section", { board: "b-1", title: "S" });
-    expect(prismadb.sections.create).toHaveBeenCalled();
+    expect(crmDb.sections.create).toHaveBeenCalled();
   });
 });
 
 describe("projects_update_section", () => {
   it("resolves the parent board then denies write", async () => {
-    (prismadb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1" });
+    (crmDb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1" });
     assertWrite.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_update_section", { id: "s-1", title: "x" })).rejects.toThrow("NOT_FOUND");
     expect(assertWrite).toHaveBeenCalledWith(USER, "b-1");
-    expect(prismadb.sections.update).not.toHaveBeenCalled();
+    expect(crmDb.sections.update).not.toHaveBeenCalled();
   });
 
   it("NOT_FOUND when the section does not exist", async () => {
-    (prismadb.sections.findUnique as jest.Mock).mockResolvedValue(null);
+    (crmDb.sections.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(call("projects_update_section", { id: "missing" })).rejects.toThrow("NOT_FOUND");
     expect(assertWrite).not.toHaveBeenCalled();
   });
 
   it("updates for a writable parent board", async () => {
-    (prismadb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1" });
+    (crmDb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1" });
     assertWrite.mockResolvedValue(undefined);
-    (prismadb.sections.update as jest.Mock).mockResolvedValue({ id: "s-1" });
+    (crmDb.sections.update as jest.Mock).mockResolvedValue({ id: "s-1" });
     await call("projects_update_section", { id: "s-1", title: "x" });
-    expect(prismadb.sections.update).toHaveBeenCalled();
+    expect(crmDb.sections.update).toHaveBeenCalled();
   });
 });
 
 describe("projects_delete_section", () => {
   it("resolves the parent board then denies write", async () => {
-    (prismadb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1", _count: { tasks: 0 } });
+    (crmDb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1", _count: { tasks: 0 } });
     assertWrite.mockRejectedValue(new AuthorizationError());
     await expect(call("projects_delete_section", { id: "s-1" })).rejects.toThrow("NOT_FOUND");
     expect(assertWrite).toHaveBeenCalledWith(USER, "b-1");
-    expect(prismadb.sections.delete).not.toHaveBeenCalled();
+    expect(crmDb.sections.delete).not.toHaveBeenCalled();
   });
 
   it("deletes an empty section for a writable parent board", async () => {
-    (prismadb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1", _count: { tasks: 0 } });
+    (crmDb.sections.findUnique as jest.Mock).mockResolvedValue({ id: "s-1", board: "b-1", _count: { tasks: 0 } });
     assertWrite.mockResolvedValue(undefined);
-    (prismadb.sections.delete as jest.Mock).mockResolvedValue({});
+    (crmDb.sections.delete as jest.Mock).mockResolvedValue({});
     await call("projects_delete_section", { id: "s-1" });
-    expect(prismadb.sections.delete).toHaveBeenCalled();
+    expect(crmDb.sections.delete).toHaveBeenCalled();
   });
 });

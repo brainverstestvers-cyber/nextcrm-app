@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/audit-log";
 import { APP_ROLES, AppRole, requireRole, AuthorizationError } from "@/lib/authz";
@@ -32,7 +32,7 @@ export const setUserRole = async (userId: string, role: AppRole) => {
   };
 
   try {
-    const before = await prismadb.users.findUnique({
+    const before = await crmDb.users.findUnique({
       where: { id: userId },
       select: { role: true, partnerAccountId: true },
     });
@@ -40,7 +40,7 @@ export const setUserRole = async (userId: string, role: AppRole) => {
     if (before?.role === "partner" && role !== "partner") {
       // A former partner keeps no partner links: his own account and every
       // account that names him as partner are cleared together.
-      const cleared = await prismadb.$transaction(async (tx) => {
+      const cleared = await crmDb.$transaction(async (tx) => {
         const accounts = await tx.crm_Accounts.findMany({
           where: { partnerUserId: userId },
           select: { id: true },
@@ -77,7 +77,7 @@ export const setUserRole = async (userId: string, role: AppRole) => {
         });
       }
     } else {
-      user = await prismadb.users.update({
+      user = await crmDb.users.update({
         where: { id: userId },
         data: { role },
         select,

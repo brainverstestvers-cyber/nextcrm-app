@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 import { writeAuditLog } from "@/lib/audit-log";
 import type { PluginContext } from "@nextcrm/plugin-sdk";
 import type { InngestFunction } from "inngest";
@@ -89,7 +89,7 @@ export const pluginInstallFunction = inngest.createFunction(
     } catch (e) {
       writePluginLog(plugin.definition.id, "error", `onInstall failed: ${String(e)}`);
       // updateMany: the plugin may have been uninstalled while the job ran.
-      const { count } = await prismaBase.installedPlugin.updateMany({ where: { id: plugin.definition.id }, data: { status: "DISABLED" } });
+      const { count } = await storeBase.installedPlugin.updateMany({ where: { id: plugin.definition.id }, data: { status: "DISABLED" } });
       if (count > 0) await writeAuditLog({ entityType: "plugin", entityId: plugin.definition.id, action: "disabled", changes: null, userId: null });
       invalidatePluginCache();
       return { status: "failed" };
@@ -101,7 +101,7 @@ export const pluginLogRetention = inngest.createFunction(
   { id: "plugin-log-retention", name: "Plugin log retention", triggers: [{ cron: "30 3 * * *" }] },
   async () => {
     const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const { count } = await prismaBase.pluginLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    const { count } = await storeBase.pluginLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
     return { deleted: count };
   },
 );

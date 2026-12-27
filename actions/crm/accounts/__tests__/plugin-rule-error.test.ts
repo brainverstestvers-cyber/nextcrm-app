@@ -11,8 +11,8 @@ jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/plugins/action-errors", () => ({
   pluginRuleErrorMessage: jest.fn(async (e: any) => (e?.name === "PluginRuleError" ? "Firma je chráněná do 1. 1. 2027" : null)),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: {
       create: jest.fn(async () => { const e = new Error("rule"); e.name = "PluginRuleError"; throw e; }),
       findUnique: jest.fn().mockResolvedValue({ id: "acc-1" }),

@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import type { ExternalOrderInput, OrderLineInput, OrderUpdateInput } from "@nextcrm/plugin-sdk";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { getDefaultCurrency } from "@/lib/currency";
 import { allocateNumber } from "./numbering";
@@ -22,7 +22,7 @@ function orderDay(value: string): Date {
 /** EXTERNAL lines carry the external system's price as both list and unit price (spec § 3.3). */
 async function externalLines(lines: OrderLineInput[]) {
   return Promise.all(lines.map(async (l, position) => {
-    const product = await prismadb.crm_Products.findFirst({ where: { id: l.productId, deletedAt: null } });
+    const product = await crmDb.crm_Products.findFirst({ where: { id: l.productId, deletedAt: null } });
     if (!product) throw new Error(`Product not found: ${l.productId}`);
     const quantity = new Decimal(String(l.quantity));
     const price = round2(new Decimal(String(l.unitPrice)));
@@ -38,11 +38,11 @@ async function externalLines(lines: OrderLineInput[]) {
 export async function pluginCreateOrder(pluginId: string, input: ExternalOrderInput) {
   if (!CREATE_STATUSES.has(input.status)) throw new Error(`Plugins cannot create an order as ${input.status}`);
   const orderDate = input.orderDate !== undefined ? orderDay(input.orderDate) : undefined;
-  const account = await prismadb.crm_Accounts.findFirst({ where: { id: input.accountId, deletedAt: null } });
+  const account = await crmDb.crm_Accounts.findFirst({ where: { id: input.accountId, deletedAt: null } });
   if (!account) throw new Error(`Account not found: ${input.accountId}`);
   const lines = await externalLines(input.lines);
   const currency = input.currency ?? (await getDefaultCurrency());
-  const order = await prismadb.$transaction(async (tx) => {
+  const order = await crmDb.$transaction(async (tx) => {
     const { number, seriesId } = await allocateNumber(tx, "order");
     return tx.crm_Orders.create({
       data: {
@@ -58,7 +58,7 @@ export async function pluginCreateOrder(pluginId: string, input: ExternalOrderIn
 }
 
 export async function pluginUpdateOrder(pluginId: string, id: string, input: OrderUpdateInput) {
-  const order = await prismadb.crm_Orders.findUnique({ where: { id } });
+  const order = await crmDb.crm_Orders.findUnique({ where: { id } });
   if (!order) throw new Error(`Order not found: ${id}`);
   if ((input.lines || input.orderDate !== undefined) && order.source !== "EXTERNAL") throw new Error("Plugins may replace lines or set the order date on only EXTERNAL orders");
   const to = input.status as OrderStatus | undefined;
@@ -72,7 +72,7 @@ export async function pluginUpdateOrder(pluginId: string, id: string, input: Ord
   if (lines) Object.assign(extra, orderTotals(lines));
   if (!moving && !Object.keys(extra).length) return order;
   // Header, status and lines in one transaction; the status update only matches the status we read.
-  await prismadb.$transaction(async (tx) => {
+  await crmDb.$transaction(async (tx) => {
     if (moving) {
       const res = await tx.crm_Orders.updateMany({ where: { id, status: order.status }, data: { ...extra, status: to, updatedBy: null } });
       if (res.count === 0) throw new OrderError("changed");
@@ -89,5 +89,5 @@ export async function pluginUpdateOrder(pluginId: string, id: string, input: Ord
   if (fields.length || lines) {
     await writeAuditLog({ entityType: "order", entityId: id, action: "updated", changes: [...fields, ...(lines ? ["lines"] : [])].map((field) => ({ field, plugin: pluginId })) as never, userId: null });
   }
-  return (await prismadb.crm_Orders.findUnique({ where: { id }, include: { lines: true } })) ?? order;
+  return (await crmDb.crm_Orders.findUnique({ where: { id }, include: { lines: true } })) ?? order;
 }

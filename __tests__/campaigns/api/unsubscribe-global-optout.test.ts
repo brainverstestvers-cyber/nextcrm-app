@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_campaign_sends: {
       findUnique: jest.fn(),
       update: jest.fn(),
@@ -11,28 +11,28 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { NextRequest } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { GET } from "@/app/api/campaigns/unsubscribe/route";
 
 describe("unsubscribe global opt-out", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("suppresses all targets with the send's id or email", async () => {
-    (prismadb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
       id: "send-1",
       target_id: "t-1",
       email: "jane@acme.com",
       unsubscribed_at: null,
     });
-    (prismadb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
-    (prismadb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 2 });
+    (crmDb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
+    (crmDb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 2 });
 
     const res = await GET(
       new NextRequest("http://localhost/api/campaigns/unsubscribe?token=tok-1")
     );
 
     expect(res.status).toBe(200);
-    expect(prismadb.crm_Targets.updateMany).toHaveBeenCalledWith({
+    expect(crmDb.crm_Targets.updateMany).toHaveBeenCalledWith({
       where: {
         do_not_email: false,
         OR: [
@@ -45,29 +45,29 @@ describe("unsubscribe global opt-out", () => {
   });
 
   it("still suppresses targets when the send was already unsubscribed", async () => {
-    (prismadb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
       id: "send-1",
       target_id: "t-1",
       email: "jane@acme.com",
       unsubscribed_at: new Date("2026-01-01"),
     });
-    (prismadb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (crmDb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
 
     await GET(new NextRequest("http://localhost/api/campaigns/unsubscribe?token=tok-1"));
 
-    expect(prismadb.crm_campaign_sends.update).not.toHaveBeenCalled();
-    expect(prismadb.crm_Targets.updateMany).toHaveBeenCalledTimes(1);
+    expect(crmDb.crm_campaign_sends.update).not.toHaveBeenCalled();
+    expect(crmDb.crm_Targets.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("still returns 200 when the global suppression write fails", async () => {
-    (prismadb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
       id: "send-1",
       target_id: "t-1",
       email: "jane@acme.com",
       unsubscribed_at: null,
     });
-    (prismadb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
-    (prismadb.crm_Targets.updateMany as jest.Mock).mockRejectedValue(
+    (crmDb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
+    (crmDb.crm_Targets.updateMany as jest.Mock).mockRejectedValue(
       new Error("DB unavailable")
     );
 
@@ -79,21 +79,21 @@ describe("unsubscribe global opt-out", () => {
   });
 
   it("matches suppression by email case-insensitively", async () => {
-    (prismadb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue({
       id: "send-1",
       target_id: "t-1",
       email: "Jane@Acme.COM",
       unsubscribed_at: null,
     });
-    (prismadb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
-    (prismadb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 2 });
+    (crmDb.crm_campaign_sends.update as jest.Mock).mockResolvedValue({});
+    (crmDb.crm_Targets.updateMany as jest.Mock).mockResolvedValue({ count: 2 });
 
     const res = await GET(
       new NextRequest("http://localhost/api/campaigns/unsubscribe?token=tok-1")
     );
 
     expect(res.status).toBe(200);
-    expect(prismadb.crm_Targets.updateMany).toHaveBeenCalledWith({
+    expect(crmDb.crm_Targets.updateMany).toHaveBeenCalledWith({
       where: {
         do_not_email: false,
         OR: [
@@ -106,13 +106,13 @@ describe("unsubscribe global opt-out", () => {
   });
 
   it("does not touch targets for an unknown token", async () => {
-    (prismadb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_campaign_sends.findUnique as jest.Mock).mockResolvedValue(null);
 
     const res = await GET(
       new NextRequest("http://localhost/api/campaigns/unsubscribe?token=bad")
     );
 
     expect(res.status).toBe(404);
-    expect(prismadb.crm_Targets.updateMany).not.toHaveBeenCalled();
+    expect(crmDb.crm_Targets.updateMany).not.toHaveBeenCalled();
   });
 });

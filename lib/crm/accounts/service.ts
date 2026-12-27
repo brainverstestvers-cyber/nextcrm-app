@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteAccount, PARTNER_EDIT } from "@/lib/authz/scopes/crm";
@@ -38,14 +38,14 @@ async function assertPriceListChoice(user: AuthzUser, pricelistId: string | null
   if (pricelistId === undefined || (pricelistId || null) === current) return;
   if (!isManagerOrAdmin(user)) throw new AccountError("forbidden");
   if (!pricelistId) return;
-  const list = await prismadb.crm_PriceLists.findUnique({ where: { id: pricelistId }, select: { isActive: true } });
+  const list = await crmDb.crm_PriceLists.findUnique({ where: { id: pricelistId }, select: { isActive: true } });
   if (!list?.isActive) throw new AccountError("notFound", "Price list");
 }
 
 // assertCanWriteAccount ignores deletedAt for internal roles, so writes check it here. A soft-deleted account
 // is refused like an out-of-scope one, so the answer does not tell a deleted row from a foreign one.
 async function liveAccount(id: string) {
-  const row = await prismadb.crm_Accounts.findUnique({ where: { id, deletedAt: null } });
+  const row = await crmDb.crm_Accounts.findUnique({ where: { id, deletedAt: null } });
   if (!row) throw new AccountError("forbidden");
   return row;
 }
@@ -98,7 +98,7 @@ export async function updateAccount(user: AuthzUser, id: string, input: AccountI
   if (assigned_to && assigned_to !== before.assigned_to && assigned_to !== user.id)
     await guard(() => assertAssignableUser(user, assigned_to));
   await assertPriceListChoice(user, data.pricelist_id, before.pricelist_id);
-  const account = await prismadb.crm_Accounts.update({ where: { id }, data: { ...data, v: 0, updatedBy: user.id } });
+  const account = await crmDb.crm_Accounts.update({ where: { id }, data: { ...data, v: 0, updatedBy: user.id } });
   const changes = diffObjects(before as Record<string, unknown>, account as Record<string, unknown>);
   await writeAuditLog({ entityType: "account", entityId: id, action: "updated", changes, userId: user.id });
   emit("crm/account.saved", id);
@@ -109,7 +109,7 @@ export async function updateAccount(user: AuthzUser, id: string, input: AccountI
 export async function deleteAccount(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteAccount(user, id));
   await liveAccount(id);
-  const account = await prismadb.crm_Accounts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const account = await crmDb.crm_Accounts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "account", entityId: id, action: "deleted", changes: null, userId: user.id });
   emit("crm/account.deleted", id);
   return account;
@@ -119,7 +119,7 @@ export async function deleteAccount(user: AuthzUser, id: string) {
 // account and restore it. Refused (as AccountError "forbidden") for a missing id and a live account too.
 async function assertCanRestoreAccount(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteAccount(user, id));
-  const row = await prismadb.crm_Accounts.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_Accounts.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new AccountError("forbidden");
 }
 
@@ -141,7 +141,7 @@ export async function canRestoreAccount(user: AuthzUser, id: string): Promise<bo
 export async function restoreAccount(user: AuthzUser, id: string) {
   await assertCanRestoreAccount(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const account = await prismadb.crm_Accounts
+  const account = await crmDb.crm_Accounts
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new AccountError("forbidden") : e;

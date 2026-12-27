@@ -1,13 +1,13 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     boards: { findFirst: jest.fn() },
     tasks: { findUnique: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   boardReadScopeWhere,
   boardWriteScopeWhere,
@@ -17,11 +17,11 @@ import {
   assertCanWriteTask,
 } from "../scopes/crm";
 
-const findBoard = prismadb.boards.findFirst as jest.MockedFunction<
-  typeof prismadb.boards.findFirst
+const findBoard = crmDb.boards.findFirst as jest.MockedFunction<
+  typeof crmDb.boards.findFirst
 >;
-const findTask = prismadb.tasks.findUnique as jest.MockedFunction<
-  typeof prismadb.tasks.findUnique
+const findTask = crmDb.tasks.findUnique as jest.MockedFunction<
+  typeof crmDb.tasks.findUnique
 >;
 
 beforeEach(() => jest.clearAllMocks());

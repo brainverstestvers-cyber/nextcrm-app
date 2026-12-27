@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import {
   requireRole,
@@ -28,7 +28,7 @@ export const scheduleCampaign = async (id: string, scheduledAt: Date) => {
 
   if (!(await campaignHasFirstStep(id))) return { error: NO_FIRST_STEP_MESSAGE };
 
-  const campaign = await prismadb.crm_campaigns.update({
+  const campaign = await crmDb.crm_campaigns.update({
     where: { id },
     data: {
       status: "scheduled",

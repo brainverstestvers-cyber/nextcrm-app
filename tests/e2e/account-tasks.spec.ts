@@ -49,10 +49,7 @@ async function selectUserInCombobox(
   await comboTrigger.click();
   await page.waitForSelector("[cmdk-input]", { timeout: 3000 });
   await page.locator("[cmdk-input]").fill(searchTerm);
-  await page.waitForSelector('[data-state="open"] [cmdk-item]', {
-    timeout: 3000,
-  });
-  await page.locator('[data-state="open"] [cmdk-item]').first().click();
+  await page.locator('[data-state="open"] [cmdk-item]').first().click({ timeout: 15000 });
 }
 
 /** Assert that a Sonner success toast is visible */
@@ -68,8 +65,7 @@ async function assertSuccessToast(page: Page) {
  */
 async function gotoFirstAccountDetail(page: Page) {
   await page.goto("/en/crm/accounts");
-  await page.waitForURL(/crm\/accounts/, { timeout: 10000 });
-  await page.waitForLoadState("networkidle", { timeout: 15000 });
+  await page.waitForURL(/crm\/accounts/);
 
   await page
     .getByTestId("accounts-table")
@@ -77,8 +73,7 @@ async function gotoFirstAccountDetail(page: Page) {
     .first()
     .click();
 
-  await page.waitForURL(/crm\/accounts\/.+/, { timeout: 10000 });
-  await page.waitForLoadState("networkidle", { timeout: 15000 });
+  await page.waitForURL(/crm\/accounts\/.+/);
 
   const url = page.url();
   testData.accountId = url.split("/crm/accounts/")[1].split("?")[0];
@@ -138,7 +133,6 @@ test.describe.serial("CRM Account Tasks", () => {
     // The new task should appear in the Tasks data table on the detail page.
     // router.refresh() + revalidatePath from the createTask server action
     // may take a moment to propagate.
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await expect(
       page.locator("tr").filter({ hasText: uniqueTitle }).first()
     ).toBeVisible({ timeout: 15000 });
@@ -147,8 +141,7 @@ test.describe.serial("CRM Account Tasks", () => {
   test("should add a comment to the task", async ({ page }) => {
     // Return to the account detail page (new page, new context)
     await page.goto(`/en/crm/accounts/${testData.accountId}`);
-    await page.waitForURL(/crm\/accounts\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts\/.+/);
 
     // Find the task row we created and open its row-actions dropdown
     const taskRow = page
@@ -162,8 +155,7 @@ test.describe.serial("CRM Account Tasks", () => {
     await page.getByRole("menuitem", { name: "View" }).click();
 
     // Playwright sees the locale-prefixed URL after middleware runs
-    await page.waitForURL(/\/crm\/tasks\/viewtask\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/crm\/tasks\/viewtask\/.+/);
 
     // Capture the taskId from the URL for use in the next test
     const url = page.url();
@@ -184,7 +176,6 @@ test.describe.serial("CRM Account Tasks", () => {
     await assertSuccessToast(page);
 
     // The comment should appear in the "Team conversation" card below the form
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await expect(page.getByText(uniqueComment).first()).toBeVisible({
       timeout: 15000,
     });
@@ -195,8 +186,7 @@ test.describe.serial("CRM Account Tasks", () => {
   }) => {
     // Back to the account detail page
     await page.goto(`/en/crm/accounts/${testData.accountId}`);
-    await page.waitForURL(/crm\/accounts\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts\/.+/);
 
     const taskRow = page
       .locator("tr")
@@ -218,7 +208,6 @@ test.describe.serial("CRM Account Tasks", () => {
 
     // Success toast + row disappears after revalidatePath + router.refresh
     await assertSuccessToast(page);
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await expect(
       page.locator("tr").filter({ hasText: testData.taskTitle })
     ).toHaveCount(0, { timeout: 15000 });

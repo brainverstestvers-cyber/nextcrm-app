@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   AuthenticationError,
@@ -18,7 +18,7 @@ export const getUserLeads = async (userId: string) => {
   if (user.role === "user" && userId !== user.id) return [];
   if (isUnhandledRole(user)) return [];
 
-  const data = await prismadb.crm_Leads.findMany({
+  const data = await crmDb.crm_Leads.findMany({
     where: {
       assigned_to: userId,
       deletedAt: null,

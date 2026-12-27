@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteAccount,
@@ -34,7 +34,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
   const userId = user.id;
 
   try {
-    const product = await prismadb.crm_Products.findUnique({ where: { id: productId } });
+    const product = await crmDb.crm_Products.findUnique({ where: { id: productId } });
     if (!product || product.deletedAt) {
       return { error: "Product not found" };
     }
@@ -42,7 +42,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
       return { error: "Only active products can be assigned to accounts" };
     }
 
-    const existingAssignment = await prismadb.crm_AccountProducts.findFirst({
+    const existingAssignment = await crmDb.crm_AccountProducts.findFirst({
       where: { accountId, productId, status: { in: ["ACTIVE", "PENDING"] } },
     });
     if (existingAssignment) {
@@ -59,7 +59,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
     const defaultCurrency = await getDefaultCurrency();
     const snapshotRate = currency ? await getSnapshotRate(currency, defaultCurrency) : null;
 
-    const assignment = await prismadb.crm_AccountProducts.create({
+    const assignment = await crmDb.crm_AccountProducts.create({
       data: {
         accountId, productId, quantity,
         custom_price: custom_price ? parseFloat(custom_price) : undefined,

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -22,7 +22,7 @@ export async function getInvoicesByAccountId(accountId: string) {
     throw e;
   }
 
-  return prismadb.invoices.findMany({
+  return crmDb.invoices.findMany({
     where: { accountId, ...invoiceReadScopeWhere(user) },
     orderBy: { createdAt: "desc" },
     include: {

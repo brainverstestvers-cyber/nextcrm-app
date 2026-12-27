@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { ReportFilters, ChartDataPoint } from "./types";
 import { groupedToChartData, CAMPAIGN_NOT_DELETED, reportMonth } from "./types";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
@@ -19,9 +19,9 @@ export async function getCampaignPerformance(
     status: "sent",
     campaign: { AND: [scope.campaign, CAMPAIGN_NOT_DELETED] },
   };
-  const sent = await prismadb.crm_campaign_sends.count({ where: dateFilter });
-  const opened = await prismadb.crm_campaign_sends.count({ where: { ...dateFilter, opened_at: { not: null } } });
-  const clicked = await prismadb.crm_campaign_sends.count({ where: { ...dateFilter, clicked_at: { not: null } } });
+  const sent = await crmDb.crm_campaign_sends.count({ where: dateFilter });
+  const opened = await crmDb.crm_campaign_sends.count({ where: { ...dateFilter, opened_at: { not: null } } });
+  const clicked = await crmDb.crm_campaign_sends.count({ where: { ...dateFilter, clicked_at: { not: null } } });
   return {
     sent, opened, clicked,
     openRate: sent > 0 ? Math.round((opened / sent) * 100) : 0,
@@ -33,7 +33,7 @@ export async function getCampaignROI(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const campaigns = await prismadb.crm_campaigns.findMany({
+  const campaigns = await crmDb.crm_campaigns.findMany({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, AND: [CAMPAIGN_NOT_DELETED, { OR: ["sent", "sending"].map((s) => campaignStatusWhere(scope.seesOptOuts, s)) }], ...scope.campaign },
     select: { id: true, name: true },
   });
@@ -45,7 +45,7 @@ export async function getTopTemplates(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const campaigns = await prismadb.crm_campaigns.findMany({
+  const campaigns = await crmDb.crm_campaigns.findMany({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, AND: [CAMPAIGN_NOT_DELETED], ...scope.campaign },
     select: { id: true, template: { select: { name: true } } },
   });
@@ -61,7 +61,7 @@ export async function getTargetListGrowth(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const lists = await prismadb.crm_TargetLists.findMany({
+  const lists = await crmDb.crm_TargetLists.findMany({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.targetList },
     select: { created_on: true, _count: { select: { targets: { where: { target: { deletedAt: null } } } } } },
   });

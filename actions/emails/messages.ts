@@ -1,11 +1,11 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { decrypt } from "@/lib/email-crypto";
 import { assertPublicHost, HostNotAllowedError } from "@/lib/net/host-guard";
 import nodemailer from "nodemailer";
-import { EmailFolder } from "@prisma/client";
+import { EmailFolder } from "@/lib/supabase/models";
 
 const PAGE_SIZE = 50;
 const MAX_COUNT = 10_000;
@@ -45,7 +45,7 @@ export async function getEmails(
       : baseWhere;
 
   const [emails, rawCount] = await Promise.all([
-    prismadb.email.findMany({
+    crmDb.email.findMany({
       where,
       orderBy: { sentAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
@@ -60,7 +60,7 @@ export async function getEmails(
         folder: true,
       },
     }),
-    prismadb.email.count({ where }),
+    crmDb.email.count({ where }),
   ]);
 
   const total = Math.min(rawCount, MAX_COUNT);
@@ -69,7 +69,7 @@ export async function getEmails(
 
 export async function getEmail(id: string) {
   const userId = await requireSession();
-  const email = await prismadb.email.findFirst({
+  const email = await crmDb.email.findFirst({
     where: { id, userId, isDeleted: false },
     include: {
       contacts: { include: { contact: { select: { id: true, first_name: true, last_name: true } } } },
@@ -81,7 +81,7 @@ export async function getEmail(id: string) {
   // Lazy body fetch for emails not yet CRM-linked at sync time
   if (!email.bodyText && !email.bodyHtml && email.imapUid) {
     try {
-      const account = await prismadb.emailAccount.findUnique({
+      const account = await crmDb.emailAccount.findUnique({
         where: { id: email.emailAccountId },
         select: {
           username: true,
@@ -111,7 +111,7 @@ export async function getEmail(id: string) {
         );
 
         if (body.bodyText || body.bodyHtml) {
-          await prismadb.email.update({
+          await crmDb.email.update({
             where: { id },
             data: { bodyText: body.bodyText ?? null, bodyHtml: body.bodyHtml ?? null },
           });
@@ -133,7 +133,7 @@ export async function getEmail(id: string) {
 
   // Mark as read (fire-and-forget)
   if (!email.isRead) {
-    prismadb.email.update({ where: { id }, data: { isRead: true } }).catch(() => {});
+    crmDb.email.update({ where: { id }, data: { isRead: true } }).catch(() => {});
   }
 
   return email;
@@ -141,9 +141,9 @@ export async function getEmail(id: string) {
 
 export async function deleteEmail(id: string) {
   const userId = await requireSession();
-  const email = await prismadb.email.findFirst({ where: { id, userId, isDeleted: false } });
+  const email = await crmDb.email.findFirst({ where: { id, userId, isDeleted: false } });
   if (!email) throw new Error("Not found");
-  await prismadb.email.update({ where: { id }, data: { isDeleted: true } });
+  await crmDb.email.update({ where: { id }, data: { isDeleted: true } });
 }
 
 type SendInput = {
@@ -160,7 +160,7 @@ type SendInput = {
 export async function sendEmail(input: SendInput) {
   const userId = await requireSession();
 
-  const account = await prismadb.emailAccount.findFirst({
+  const account = await crmDb.emailAccount.findFirst({
     where: { id: input.accountId, userId },
   });
   if (!account) throw new Error("Account not found");
@@ -201,7 +201,7 @@ export async function sendEmail(input: SendInput) {
   });
 
   // Write sent message to DB immediately so it appears in Sent view
-  await prismadb.email.create({
+  await crmDb.email.create({
     data: {
       emailAccountId: input.accountId,
       userId,

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireRole, AuthenticationError, AuthorizationError } from "@/lib/authz";
 import { previewNumber } from "@/lib/orders/numbering";
 
@@ -15,12 +15,12 @@ const schema = z.object({
 }).refine((v) => v.resetPolicy !== "YEARLY" || v.template.includes("{YYYY}"), { path: ["template"] });
 
 async function defaultSeries() {
-  return prismadb.numberSeries.findFirst({ where: { scope: "order", isDefault: true }, orderBy: { createdAt: "asc" } });
+  return crmDb.numberSeries.findFirst({ where: { scope: "order", isDefault: true }, orderBy: { createdAt: "asc" } });
 }
 
 export async function getOrderSettings() {
   await requireRole(["admin"]);
-  const [series, setting] = await Promise.all([defaultSeries(), prismadb.crm_SystemSettings.findUnique({ where: { key: KEY } })]);
+  const [series, setting] = await Promise.all([defaultSeries(), crmDb.crm_SystemSettings.findUnique({ where: { key: KEY } })]);
   return {
     name: series?.name ?? "", template: series?.template ?? "", resetPolicy: (series?.resetPolicy ?? "YEARLY") as "YEARLY" | "NEVER",
     active: series?.active ?? false, emails: setting?.value !== "false",
@@ -39,8 +39,8 @@ export async function saveOrderSettings(input: z.input<typeof schema>): Promise<
   const series = await defaultSeries();
   if (!series) return { error: "invalid" };
   const { emails, ...data } = parsed.data;
-  await prismadb.numberSeries.update({ where: { id: series.id }, data });
-  await prismadb.crm_SystemSettings.upsert({ where: { key: KEY }, update: { value: String(emails) }, create: { key: KEY, value: String(emails) } });
+  await crmDb.numberSeries.update({ where: { id: series.id }, data });
+  await crmDb.crm_SystemSettings.upsert({ where: { key: KEY }, update: { value: String(emails) }, create: { key: KEY, value: String(emails) } });
   revalidatePath("/[locale]/(routes)/admin/orders", "page");
   return { data: { ok: true } };
 }

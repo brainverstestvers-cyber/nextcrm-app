@@ -11,7 +11,7 @@ const db: Record<string, any> = {
   $queryRaw: jest.fn(),
 };
 db.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(db));
-jest.mock("@/lib/prisma", () => ({ prismadb: db }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: db }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 jest.mock("@/lib/currency", () => ({ getDefaultCurrency: jest.fn().mockResolvedValue("CZK") }));
 jest.mock("@/lib/pricing/get-price", () => ({

@@ -5,7 +5,7 @@ import {
   notFoundOrForbiddenResponse,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { invoiceReadScopeWhere } from "@/lib/invoices/permissions";
 import { getInvoicePdfPresignedUrl } from "@/lib/invoices/storage";
 
@@ -24,7 +24,7 @@ export async function GET(
 
   // Same read scope as the invoice list: a partner can open the PDFs of
   // his accounts' invoices; every invoice write still refuses him.
-  const invoice = await prismadb.invoices.findFirst({
+  const invoice = await crmDb.invoices.findFirst({
     where: { id: invoiceId, ...invoiceReadScopeWhere(user) },
     select: { pdfStorageKey: true },
   });

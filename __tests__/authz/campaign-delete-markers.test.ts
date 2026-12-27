@@ -15,7 +15,7 @@ jest.mock("@/lib/audit-log", () => ({ ...jest.requireActual("@/lib/audit-log"), 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getCampaigns } from "@/actions/campaigns/get-campaigns";
 import { getCampaign } from "@/actions/campaigns/get-campaign";
@@ -32,7 +32,7 @@ const names = (rows: { name: string }[]) => rows.map((r) => r.name).sort();
 const VISIBLE = [`normal-${tag}`, `null-${tag}`];
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.creator, email: `c-${tag}@cdm.test`, name: `c-${tag}`, role: "user", userStatus: "ACTIVE" },
       { id: U.manager, email: `m-${tag}@cdm.test`, name: `m-${tag}`, role: "manager", userStatus: "ACTIVE" },
@@ -40,7 +40,7 @@ beforeAll(async () => {
       { id: U.rep, email: `r-${tag}@cdm.test`, name: `r-${tag}`, role: "user", userStatus: "ACTIVE" },
     ],
   });
-  await prismadb.crm_campaigns.createMany({
+  await crmDb.crm_campaigns.createMany({
     data: [
       { id: C.normal, name: `normal-${tag}`, status: "sent" },
       { id: C.nullStatus, name: `null-${tag}`, status: null },
@@ -51,9 +51,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: Object.values(C) } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: Object.values(C) } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 describe("campaigns list (getCampaigns)", () => {
@@ -78,11 +78,11 @@ describe("dashboard campaign count (getCampaignsCount)", () => {
     ["partner", []],
   ] as const)("%s's count matches only the normal and the NULL-status campaign", async (who, expected) => {
     as(who);
-    const spy = jest.spyOn(prismadb.crm_campaigns, "count");
+    const spy = jest.spyOn(crmDb.crm_campaigns, "count");
     await getCampaignsCount();
     const where = (spy.mock.calls[0][0] as { where: object }).where;
     spy.mockRestore();
-    const rows = await prismadb.crm_campaigns.findMany({ where: { AND: [where, { name: { contains: tag } }] } });
+    const rows = await crmDb.crm_campaigns.findMany({ where: { AND: [where, { name: { contains: tag } }] } });
     expect(names(rows)).toEqual(expected);
   });
 });
@@ -118,23 +118,23 @@ describe("convert to deal campaign credit (convertTargetToDeal)", () => {
   const steps: Partial<Record<K, string>> = {};
 
   beforeAll(async () => {
-    await prismadb.crm_campaign_templates.create({
+    await crmDb.crm_campaign_templates.create({
       data: { id: TEMPLATE, name: `cdm-tpl-${tag}`, content_html: "<p>x</p>", content_json: {} },
     });
     for (const k of Object.keys(C) as K[]) {
-      const step = await prismadb.crm_campaign_steps.create({
+      const step = await crmDb.crm_campaign_steps.create({
         data: { campaign_id: C[k], order: 1, template_id: TEMPLATE, subject: "s" },
       });
       steps[k] = step.id;
     }
     for (let i = 0; i < CASES.length; i++) {
       const [, owner, sends] = CASES[i];
-      await prismadb.crm_Targets.create({
+      await crmDb.crm_Targets.create({
         data: { id: targets[i], last_name: `cdm-t${i}-${tag}`, company: `cdm-co${i}-${tag}`, created_by: U[owner] },
       });
       for (let j = 0; j < sends.length; j++) {
         const k = sends[j];
-        await prismadb.crm_campaign_sends.create({
+        await crmDb.crm_campaign_sends.create({
           data: {
             campaign_id: C[k], step_id: steps[k]!, target_id: targets[i], email: `t${i}-${k}@cdm.test`,
             status: "sent", sent_at: new Date(Date.UTC(2002, 0, 1 + j)),
@@ -142,28 +142,28 @@ describe("convert to deal campaign credit (convertTargetToDeal)", () => {
         });
       }
     }
-    await prismadb.crm_campaign_sends.updateMany({
+    await crmDb.crm_campaign_sends.updateMany({
       where: { target_id: targets[CASES.length - 1], campaign_id: C.nullStatus }, data: { status: "skipped", sent_at: null },
     });
   });
 
   afterAll(async () => {
-    const converted = await prismadb.crm_Targets.findMany({ where: { id: { in: targets } } });
+    const converted = await crmDb.crm_Targets.findMany({ where: { id: { in: targets } } });
     const accounts = converted.map((t) => t.converted_account_id).filter((id): id is string => !!id);
-    await prismadb.crm_campaign_sends.deleteMany({ where: { target_id: { in: targets } } });
-    await prismadb.crm_Targets.deleteMany({ where: { id: { in: targets } } });
-    await prismadb.crm_Opportunities.deleteMany({ where: { account: { in: accounts } } });
-    await prismadb.crm_Contacts.deleteMany({ where: { accountsIDs: { in: accounts } } });
-    await prismadb.crm_Accounts.deleteMany({ where: { id: { in: accounts } } });
-    await prismadb.crm_campaign_steps.deleteMany({ where: { template_id: TEMPLATE } });
-    await prismadb.crm_campaign_templates.deleteMany({ where: { id: TEMPLATE } });
+    await crmDb.crm_campaign_sends.deleteMany({ where: { target_id: { in: targets } } });
+    await crmDb.crm_Targets.deleteMany({ where: { id: { in: targets } } });
+    await crmDb.crm_Opportunities.deleteMany({ where: { account: { in: accounts } } });
+    await crmDb.crm_Contacts.deleteMany({ where: { accountsIDs: { in: accounts } } });
+    await crmDb.crm_Accounts.deleteMany({ where: { id: { in: accounts } } });
+    await crmDb.crm_campaign_steps.deleteMany({ where: { template_id: TEMPLATE } });
+    await crmDb.crm_campaign_templates.deleteMany({ where: { id: TEMPLATE } });
   });
 
   it.each(CASES.map((c, i) => [...c, i] as const))("%s", async (_name, owner, _sends, credited, i) => {
     as(owner);
     const res = await convertTargetToDeal(targets[i]);
     if (!("opportunityId" in res)) throw new Error(`convert failed: ${JSON.stringify(res)}`);
-    const opp = await prismadb.crm_Opportunities.findUnique({ where: { id: res.opportunityId } });
+    const opp = await crmDb.crm_Opportunities.findUnique({ where: { id: res.opportunityId } });
     expect(opp?.campaign).toBe(credited ? C[credited] : null);
   });
 });
@@ -181,8 +181,8 @@ describe("plugin data API opportunity campaign (createDataApi)", () => {
   const laterDeleted = randomUUID();
 
   afterAll(async () => {
-    await prismadb.crm_Opportunities.deleteMany({ where: { name: { contains: `cdm-opp-${tag}` } } });
-    await prismadb.crm_campaigns.deleteMany({ where: { id: laterDeleted } });
+    await crmDb.crm_Opportunities.deleteMany({ where: { name: { contains: `cdm-opp-${tag}` } } });
+    await crmDb.crm_campaigns.deleteMany({ where: { id: laterDeleted } });
   });
 
   it.each(["normal", "nullStatus"] as const)("create links a %s campaign", async (k) => {
@@ -209,23 +209,23 @@ describe("plugin data API opportunity campaign (createDataApi)", () => {
   });
 
   it("update re-sending the stored campaign works after that campaign was deleted", async () => {
-    await prismadb.crm_campaigns.create({ data: { id: laterDeleted, name: `later-${tag}`, status: "sent", v: 0, created_by: U.creator } });
+    await crmDb.crm_campaigns.create({ data: { id: laterDeleted, name: `later-${tag}`, status: "sent", v: 0, created_by: U.creator } });
     const row = await api.opportunities.create({ name: `cdm-opp-${tag}-resend`, campaign: laterDeleted });
-    await prismadb.crm_campaigns.update({ where: { id: laterDeleted }, data: { status: "deleted" } });
+    await crmDb.crm_campaigns.update({ where: { id: laterDeleted }, data: { status: "deleted" } });
     await api.opportunities.update(row.id as string, { name: `cdm-opp-${tag}-resend-2`, campaign: laterDeleted });
     expect(await api.opportunities.get(row.id as string)).toMatchObject({ name: `cdm-opp-${tag}-resend-2`, campaign: laterDeleted });
   });
 
   it("update without a campaign runs no campaign lookup", async () => {
     const row = await api.opportunities.create({ name: `cdm-opp-${tag}-plain` });
-    const spy = jest.spyOn(prismadb.crm_campaigns, "findFirst");
+    const spy = jest.spyOn(crmDb.crm_campaigns, "findFirst");
     await api.opportunities.update(row.id as string, { name: `cdm-opp-${tag}-plain-2` });
     await api.opportunities.update(row.id as string, { campaign: null });
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 
-  // data goes to Prisma as is, so the relation and operator forms must not slip past the id check.
+  // data goes to SQL as is, so the relation and operator forms must not slip past the id check.
   it("create linking a deleted campaign through the relation is refused, nothing written, no event", async () => {
     const name = `cdm-opp-${tag}-connect`;
     await expect(

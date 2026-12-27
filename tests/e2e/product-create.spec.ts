@@ -28,7 +28,6 @@ test.describe("Product Creation", () => {
 
   test("should create a product with required fields only", async ({ page }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.locator('button:has-text("+")').click();
     await waitForSheet(page);
@@ -53,7 +52,6 @@ test.describe("Product Creation", () => {
 
   test("should create a product with all fields including recurring billing", async ({ page }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.locator('button:has-text("+")').click();
     await waitForSheet(page);
@@ -84,7 +82,6 @@ test.describe("Product Creation", () => {
 
   test("should show validation error when name is empty", async ({ page }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.locator('button:has-text("+")').click();
     await waitForSheet(page);
@@ -102,7 +99,6 @@ test.describe("Product Creation", () => {
 
   test("should handle duplicate SKU", async ({ page }) => {
     await page.goto("/en/crm/products");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const sharedSku = `DUP-SKU-${Date.now()}`;
 

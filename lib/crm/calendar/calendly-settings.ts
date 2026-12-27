@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { encrypt, decrypt } from "@/lib/email-crypto";
 
 const KEYS = {
@@ -8,12 +8,12 @@ const KEYS = {
 } as const;
 
 async function read(key: string): Promise<string | null> {
-  const row = await prismadb.crm_SystemSettings.findUnique({ where: { key } });
+  const row = await crmDb.crm_SystemSettings.findUnique({ where: { key } });
   return row?.value ?? null;
 }
 
 async function write(key: string, value: string): Promise<void> {
-  await prismadb.crm_SystemSettings.upsert({
+  await crmDb.crm_SystemSettings.upsert({
     where: { key },
     update: { value },
     create: { key, value },

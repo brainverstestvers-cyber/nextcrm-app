@@ -1,5 +1,5 @@
 // Runs the real campaign Inngest handlers (createFunction returns the handler)
-// against a mocked prismadb and Resend, with a fake `step` that JSON-serialises
+// against a mocked crmDb and Resend, with a fake `step` that JSON-serialises
 // step.run results the way Inngest does. The function config is kept on the
 // handler as `.config` so the cancelOn wiring can be checked too.
 jest.mock("@/inngest/client", () => ({
@@ -18,8 +18,8 @@ jest.mock("@/lib/campaigns/render-email", () => ({
   renderCampaignEmail: jest.fn(async () => "<html>rendered</html>"),
 }));
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_campaigns: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     crm_campaign_steps: { findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
     crm_campaign_sends: { createMany: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
@@ -28,7 +28,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignScheduleSend } from "@/inngest/functions/campaigns/schedule-send";
 import { campaignProcessFollowUp } from "@/inngest/functions/campaigns/process-follow-up";
 import { campaignSendStep } from "@/inngest/functions/campaigns/send-step";
@@ -36,7 +36,7 @@ import { campaignSendNow } from "@/inngest/functions/campaigns/send-now";
 
 type Handler = (ctx: { event: { data: Record<string, unknown> }; step: unknown }) => Promise<unknown>;
 
-const db = prismadb as unknown as {
+const db = crmDb as unknown as {
   crm_campaigns: Record<"findUnique" | "update" | "updateMany", jest.Mock>;
   crm_campaign_steps: Record<"findFirst" | "findUnique" | "findMany", jest.Mock>;
   crm_campaign_sends: Record<"createMany" | "findMany" | "findUnique" | "findUniqueOrThrow" | "update" | "updateMany" | "count", jest.Mock>;
@@ -89,7 +89,7 @@ function seedCampaign(campaign: { status: string; deletedAt: Date | null }, send
   // The recipients of a step; nothing for "may this send not go out?" (isWithheld) and claimSend.
   db.$queryRaw.mockImplementation(async (sql: { sql?: string }) =>
     !sql.sql || sql.sql.startsWith("SELECT 1") ? [] : [{ id: "t-1", email: "a@example.com" }]);
-  db.$transaction.mockImplementation((run: (tx: unknown) => unknown) => run(prismadb));
+  db.$transaction.mockImplementation((run: (tx: unknown) => unknown) => run(crmDb));
   db.crm_campaigns.updateMany.mockResolvedValue({ count: 0 });
   mockResendSend.mockResolvedValue({ data: { id: "resend-1" }, error: null });
 }

@@ -1,6 +1,6 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -47,13 +47,13 @@ export const updateKanbanPosition = async (data: {
     const boardOf = new Map<string, string>();
     for (const sectionId of [resourceSectionId, destinationSectionId]) {
       assertIdString(sectionId);
-      const sec = await prismadb.sections.findUnique({ where: { id: sectionId }, select: { board: true } });
+      const sec = await crmDb.sections.findUnique({ where: { id: sectionId }, select: { board: true } });
       if (!sec) throw new AuthorizationError();
       boardOf.set(sectionId, sec.board);
     }
     for (const move of moves) {
       await assertCanWriteTask(authzUser, move.id);
-      const task = await prismadb.tasks.findUnique({
+      const task = await crmDb.tasks.findUnique({
         where: { id: move.id },
         select: { assigned_section: { select: { board: true } } },
       });
@@ -77,7 +77,7 @@ export const updateKanbanPosition = async (data: {
     if (resourceSectionId !== destinationSectionId) {
       for (let key = 0; key < resourceListReverse.length; key++) {
         const task = resourceListReverse[key];
-        await prismadb.tasks.update({
+        await crmDb.tasks.update({
           where: { id: task.id },
           data: {
             section: resourceSectionId,
@@ -90,7 +90,7 @@ export const updateKanbanPosition = async (data: {
 
     for (let key = 0; key < destinationListReverse.length; key++) {
       const task = destinationListReverse[key];
-      await prismadb.tasks.update({
+      await crmDb.tasks.update({
         where: { id: task.id },
         data: {
           section: destinationSectionId,

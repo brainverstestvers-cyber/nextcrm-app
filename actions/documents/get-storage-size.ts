@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   documentReadScopeWhere,
@@ -14,7 +14,7 @@ export const getStorageSize = async () => {
     if (e instanceof AuthenticationError) return 0;
     throw e;
   }
-  const data = await prismadb.documents.findMany({
+  const data = await crmDb.documents.findMany({
     where: documentReadScopeWhere(user),
   });
 

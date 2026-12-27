@@ -1,18 +1,18 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     tasks: { findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getUserTasks } from "@/actions/projects/get-user-tasks";
 
 const mockUser = (role: "user" | "manager" | "admin" | "partner", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 describe("getUserTasks scope", () => {
@@ -22,26 +22,26 @@ describe("getUserTasks scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await getUserTasks("u1");
     expect(res).toEqual([]);
-    expect(prismadb.tasks.findMany).not.toHaveBeenCalled();
+    expect(crmDb.tasks.findMany).not.toHaveBeenCalled();
   });
 
   it("user requesting another user's tasks: returns []", async () => {
     mockUser("user", "u1");
     const res = await getUserTasks("u2");
     expect(res).toEqual([]);
-    expect(prismadb.tasks.findMany).not.toHaveBeenCalled();
+    expect(crmDb.tasks.findMany).not.toHaveBeenCalled();
   });
 
   it("user requesting own tasks: returns rows", async () => {
     mockUser("user", "u1");
-    (prismadb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t1" }]);
+    (crmDb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t1" }]);
     const res = await getUserTasks("u1");
     expect(res).toEqual([{ id: "t1" }]);
   });
 
   it("manager requesting another user's tasks: returns rows", async () => {
     mockUser("manager", "m1");
-    (prismadb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t9" }]);
+    (crmDb.tasks.findMany as jest.Mock).mockResolvedValue([{ id: "t9" }]);
     const res = await getUserTasks("u2");
     expect(res).toEqual([{ id: "t9" }]);
   });
@@ -50,6 +50,6 @@ describe("getUserTasks scope", () => {
     mockUser("partner", "p1");
     const res = await getUserTasks("u2");
     expect(res).toEqual([]);
-    expect(prismadb.tasks.findMany).not.toHaveBeenCalled();
+    expect(crmDb.tasks.findMany).not.toHaveBeenCalled();
   });
 });

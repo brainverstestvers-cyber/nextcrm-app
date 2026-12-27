@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import Link from "next/link";
 import { EnvelopeClosedIcon } from "@radix-ui/react-icons";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,7 @@ interface OppsViewProps {
 
 export async function BasicView({ data }: OppsViewProps) {
   //console.log(data, "data");
-  const users = await prismadb.users.findMany();
+  const users = await crmDb.users.findMany();
   const t = await getTranslations("CrmContactDetail");
   const td = await getTranslations("CrmDetail");
   const tf = await getTranslations("CrmContactForm");
@@ -194,7 +194,7 @@ export async function BasicView({ data }: OppsViewProps) {
             <div className="flex flex-col gap-2">
               <div>{t("tags")}</div>
               <div className="flex flex-wrap gap-2">
-                {data.tags.map((tag: string) => (
+                {data.tags?.map((tag: string) => (
                   <Badge key={tag} variant={"outline"}>
                     {tag}
                   </Badge>
@@ -358,7 +358,7 @@ export async function BasicView({ data }: OppsViewProps) {
           </CardHeader>
           <CardContent>
             <div className="space-y-1">
-              {data.notes.map((note: string) => (
+              {data.notes?.map((note: string) => (
                 <p className="text-sm text-muted-foreground" key={note}>
                   {note}
                 </p>

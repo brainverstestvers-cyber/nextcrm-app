@@ -36,10 +36,10 @@ jest.mock("@/inngest/client", () => ({
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/sendmail", () => ({ __esModule: true, default: jest.fn(async () => undefined) }));
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const none = { count: async () => 0 };
   return {
-    prismadb: {
+    crmDb: {
       crm_Opportunities: {
         findMany: async ({ where }: { where: Row }) => mockFind(where).map((d) => ({ ...d })),
         findFirst: mockFirst,
@@ -71,7 +71,7 @@ jest.mock("@/lib/crm/funnel-settings", () => {
 
 import { inngest } from "@/inngest/client";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { createAutoTask } from "@/lib/crm/auto-task";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
@@ -215,7 +215,7 @@ describe("the action", () => {
 
   it("an approval request that arrives between the read and the write stops it", async () => {
     mockDeals.push(deal("d", 30000));
-    const read = jest.spyOn(prismadb.crm_Opportunities, "findUnique").mockImplementationOnce((async () => {
+    const read = jest.spyOn(crmDb.crm_Opportunities, "findUnique").mockImplementationOnce((async () => {
       const before = { ...stored("d") };
       stored("d").approval_status = "PENDING";
       return before;

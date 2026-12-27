@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadBoard,
@@ -22,7 +22,7 @@ export const getBoardSections = async (boadId: string) => {
     throw e;
   }
 
-  const data = await prismadb.sections.findMany({
+  const data = await crmDb.sections.findMany({
     where: {
       board: boadId,
     },

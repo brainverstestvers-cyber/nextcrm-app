@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_AuditLog: { findMany: jest.fn(), count: jest.fn() },
     crm_Contacts: { findMany: jest.fn() },
@@ -11,17 +11,17 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getAuditLogAdmin } from "../get-audit-log-admin";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const auditFm = (prismadb as any).crm_AuditLog.findMany as jest.Mock;
-const contactsFm = (prismadb as any).crm_Contacts.findMany as jest.Mock;
-const targetsFm = (prismadb as any).crm_Targets.findMany as jest.Mock;
-const targetListsFm = (prismadb as any).crm_TargetLists.findMany as jest.Mock;
-const productsFm = (prismadb as any).crm_Products.findMany as jest.Mock;
-const auditCount = (prismadb as any).crm_AuditLog.count as jest.Mock;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const auditFm = (crmDb as any).crm_AuditLog.findMany as jest.Mock;
+const contactsFm = (crmDb as any).crm_Contacts.findMany as jest.Mock;
+const targetsFm = (crmDb as any).crm_Targets.findMany as jest.Mock;
+const targetListsFm = (crmDb as any).crm_TargetLists.findMany as jest.Mock;
+const productsFm = (crmDb as any).crm_Products.findMany as jest.Mock;
+const auditCount = (crmDb as any).crm_AuditLog.count as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
 

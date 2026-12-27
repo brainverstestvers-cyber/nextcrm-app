@@ -1,9 +1,9 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export const getCurrencies = async () => {
   try {
-    const currencies = await prismadb.currency.findMany({
+    const currencies = await crmDb.currency.findMany({
       where: { isEnabled: true },
       select: { code: true, name: true, symbol: true },
       orderBy: { code: "asc" },

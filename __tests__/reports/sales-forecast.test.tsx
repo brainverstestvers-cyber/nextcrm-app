@@ -30,8 +30,8 @@ const mockFind = ({ where }: { where: Row }) => {
   return mockDeals.filter((d) => mockMatches(d, where));
 };
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { findMany: async (q: { where: Row }) => mockFind(q), count: async (q: { where: Row }) => mockFind(q).length },
     // One USD is 0.5 EUR. There is no rate for GBP.
     exchangeRate: { findMany: async () => [{ fromCurrency: "USD", toCurrency: "EUR", rate: "0.5" }] },

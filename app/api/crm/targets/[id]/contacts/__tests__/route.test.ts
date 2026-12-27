@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Targets: { findFirst: jest.fn() },
     crm_Target_Contact: { create: jest.fn() },
@@ -9,18 +9,18 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { POST } from "../route";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedFindUniqueUser = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedFindUniqueUser = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const mockedFindFirstTarget = prismadb.crm_Targets.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_Targets.findFirst
+const mockedFindFirstTarget = crmDb.crm_Targets.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_Targets.findFirst
 >;
-const mockedCreateTC = prismadb.crm_Target_Contact.create as jest.MockedFunction<
-  typeof prismadb.crm_Target_Contact.create
+const mockedCreateTC = crmDb.crm_Target_Contact.create as jest.MockedFunction<
+  typeof crmDb.crm_Target_Contact.create
 >;
 
 function makeReq(body: unknown) {

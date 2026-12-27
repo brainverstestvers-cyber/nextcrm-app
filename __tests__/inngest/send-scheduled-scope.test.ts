@@ -8,8 +8,8 @@ jest.mock("resend", () => ({
   })),
 }));
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: {
       findUnique: jest.fn(),
     },

@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deliver } from "@/lib/deliver";
 import { isKillDue } from "@/lib/crm/funnel-timers";
 import { getFunnelSettings } from "@/lib/crm/funnel-settings";
@@ -20,7 +20,7 @@ export const killRule = inngest.createFunction(
   async ({ step }) => {
     const settings = await step.run("load-settings", async () => getFunnelSettings());
     const candidates = await step.run("find-qualified-deals", async () => {
-      return prismadb.crm_Opportunities.findMany({
+      return crmDb.crm_Opportunities.findMany({
         where: {
           status: "ACTIVE",
           deletedAt: null,
@@ -46,7 +46,7 @@ export const killRule = inngest.createFunction(
 
         try {
           // The deal may have been won, lost or deleted since the list was read.
-          await prismadb.crm_Opportunities.update({
+          await crmDb.crm_Opportunities.update({
             where: { id: opp.id, deletedAt: null, status: "ACTIVE" },
             data: { status: "INACTIVE", updatedBy: opp.assigned_to ?? undefined },
           });
@@ -65,7 +65,7 @@ export const killRule = inngest.createFunction(
           userId: opp.assigned_to ?? null,
         });
         if (opp.assigned_to) {
-          const rep = await prismadb.users.findUnique({ where: { id: opp.assigned_to } });
+          const rep = await crmDb.users.findUnique({ where: { id: opp.assigned_to } });
           if (rep?.email) {
             await deliver("killRule", {
               from: process.env.RESEND_FROM_EMAIL!,

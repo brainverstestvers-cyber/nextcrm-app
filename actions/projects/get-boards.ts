@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers } from "@/lib/junction-helpers";
 import {
   requireAuthenticated,
@@ -14,7 +14,7 @@ export const getBoards = async (_userId?: string) => {
     if (e instanceof AuthenticationError) return [];
     throw e;
   }
-  const data = await prismadb.boards.findMany({
+  const data = await crmDb.boards.findMany({
     where: boardReadScopeWhere(user),
     include: {
       assigned_user: {

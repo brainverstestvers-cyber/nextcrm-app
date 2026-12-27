@@ -6,7 +6,7 @@
 // - an audit field (createdBy, updatedBy, created_by, updated_by) must never be
 //   written from client input; it comes from the session.
 // The scan parses every "use server" file under actions/ and app/ and looks at
-// the explicit keys of Prisma create/createMany/update/updateMany/upsert data.
+// the explicit keys of SQL create/createMany/update/updateMany/upsert data.
 // A hit that is safe for another reason must be listed in REVIEWED with that
 // reason. Behaviour is tested in __tests__/authz/task-board-writes.test.ts and
 // action-input-fields.test.ts.
@@ -14,7 +14,7 @@
 // This is a tripwire for the common shapes, not a proof. Known limits:
 // - only explicit keys of an object-literal `data` are checked; fields inside
 //   a spread (`data: { ...input }` or `{ ...parsed.data }`) are not. Spreads of
-//   raw input are caught by no-raw-prisma-data.test.ts; parsed input is
+//   raw input are caught by no-raw-crmDb-data.test.ts; parsed input is
 //   checked by name in the actions (see action-input-fields.test.ts);
 // - only top-level function declarations and arrow/function expressions
 //   assigned to a const are scanned; functions passed to a wrapper call and
@@ -173,16 +173,16 @@ describe("the scan", () => {
   const hit = (body: string) => scanSource("x.ts", `"use server";\n${body}`);
 
   it.each([
-    ["an unchecked assignee", `export async function f(data: { user: string }) { const { user } = data; await prismadb.t.create({ data: { user } }); }`, ["x.ts#f: user"]],
-    ["an assignee checked under another name", `export async function f(input: { assigned_to: string; x: string }) { await assertAssignableUser(me, input.x); await prismadb.t.update({ where: { id: "1" }, data: { assigned_to: input.assigned_to } }); }`, ["x.ts#f: assigned_to"]],
-    ["an audit field from input", `export const f = async (data: { user: string }) => { await assertAssignableUser(me, data.user); await prismadb.t.create({ data: { user: data.user, createdBy: data.user } }); };`, ["x.ts#f: createdBy"]],
+    ["an unchecked assignee", `export async function f(data: { user: string }) { const { user } = data; await crmDb.t.create({ data: { user } }); }`, ["x.ts#f: user"]],
+    ["an assignee checked under another name", `export async function f(input: { assigned_to: string; x: string }) { await assertAssignableUser(me, input.x); await crmDb.t.update({ where: { id: "1" }, data: { assigned_to: input.assigned_to } }); }`, ["x.ts#f: assigned_to"]],
+    ["an audit field from input", `export const f = async (data: { user: string }) => { await assertAssignableUser(me, data.user); await crmDb.t.create({ data: { user: data.user, createdBy: data.user } }); };`, ["x.ts#f: createdBy"]],
   ])("flags %s", (_label, body, expected) => {
     expect(hit(body)).toEqual(expected);
   });
 
   it.each([
-    ["a checked assignee", `export async function f(data: { user: string }) { let { user } = data; if (user !== me.id) await assertAssignableUser(me, user); await prismadb.t.create({ data: { user, createdBy: me.id } }); }`],
-    ["server-set fields", `export async function f(id: string) { const s = await getSession(); await prismadb.t.update({ where: { id }, data: { user: s.user.id, updatedBy: s.user.id } }); }`],
+    ["a checked assignee", `export async function f(data: { user: string }) { let { user } = data; if (user !== me.id) await assertAssignableUser(me, user); await crmDb.t.create({ data: { user, createdBy: me.id } }); }`],
+    ["server-set fields", `export async function f(id: string) { const s = await getSession(); await crmDb.t.update({ where: { id }, data: { user: s.user.id, updatedBy: s.user.id } }); }`],
   ])("passes %s", (_label, body) => {
     expect(hit(body)).toEqual([]);
   });

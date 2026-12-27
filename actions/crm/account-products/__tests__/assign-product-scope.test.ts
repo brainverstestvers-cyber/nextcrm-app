@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     crm_AccountProducts: {
@@ -18,15 +18,15 @@ jest.mock("@/lib/currency", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { assignProduct } from "../assign-product";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const accFind = prismadb.crm_Accounts.findFirst as jest.MockedFunction<typeof prismadb.crm_Accounts.findFirst>;
-const apFindFirst = prismadb.crm_AccountProducts.findFirst as jest.MockedFunction<typeof prismadb.crm_AccountProducts.findFirst>;
-const apCreate = prismadb.crm_AccountProducts.create as jest.MockedFunction<typeof prismadb.crm_AccountProducts.create>;
-const prodFind = prismadb.crm_Products.findUnique as jest.MockedFunction<typeof prismadb.crm_Products.findUnique>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const accFind = crmDb.crm_Accounts.findFirst as jest.MockedFunction<typeof crmDb.crm_Accounts.findFirst>;
+const apFindFirst = crmDb.crm_AccountProducts.findFirst as jest.MockedFunction<typeof crmDb.crm_AccountProducts.findFirst>;
+const apCreate = crmDb.crm_AccountProducts.create as jest.MockedFunction<typeof crmDb.crm_AccountProducts.create>;
+const prodFind = crmDb.crm_Products.findUnique as jest.MockedFunction<typeof crmDb.crm_Products.findUnique>;
 
 const validInput = {
   accountId: "a1",

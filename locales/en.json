@@ -4,6 +4,7 @@
     "description": "NextCRM is an open source CRM build on top of NextJS."
   },
   "ModuleMenu": {
+    "astrotalk": "Astrotalk operations",
     "plugins": "Plugins",
     "dashboard": "Dashboard",
     "crm": {

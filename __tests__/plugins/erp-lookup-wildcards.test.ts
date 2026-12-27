@@ -6,7 +6,7 @@
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn().mockResolvedValue(undefined) } }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createDataApi } from "@/lib/plugins/data-api";
 import type { Permission } from "@nextcrm/plugin-sdk";
 import { company, mk as mkOdoo, odoo, person } from "@/plugins/odoo-connector/__tests__/helpers";
@@ -26,15 +26,15 @@ function onPostgres<T extends { data: unknown }>(ctx: T): T {
 }
 
 const user = (email: string) =>
-  prismadb.users.create({ data: { name: `Rep ${tag}`, email, role: "user", userStatus: "ACTIVE" } });
+  crmDb.users.create({ data: { name: `Rep ${tag}`, email, role: "user", userStatus: "ACTIVE" } });
 const account = (name: string) =>
-  prismadb.crm_Accounts.create({ data: { v: 0, name, billing_postal_code: "11000" } });
+  crmDb.crm_Accounts.create({ data: { v: 0, name, billing_postal_code: "11000" } });
 
 afterAll(async () => {
-  await prismadb.crm_Contacts.deleteMany({ where: { email: { contains: tag } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { name: { contains: tag } } });
-  await prismadb.users.deleteMany({ where: { email: { contains: tag } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Contacts.deleteMany({ where: { email: { contains: tag } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { name: { contains: tag } } });
+  await crmDb.users.deleteMany({ where: { email: { contains: tag } } });
+  await crmDb.$disconnect();
 });
 
 describe.each([
@@ -50,7 +50,7 @@ describe.each([
       const { ctx, client } = mkOdoo([]);
       ctx.http.fetch = odoo([company(id, { name, user_id: [9, "Rep"] })], [{ id: 9, login: `${value}@X.example`, email: false }]);
       await runSync(onPostgres(ctx), client, now);
-      return prismadb.crm_Accounts.findFirstOrThrow({ where: { name } });
+      return crmDb.crm_Accounts.findFirstOrThrow({ where: { name } });
     };
 
     await user(`${similar}@x.example`);
@@ -66,9 +66,9 @@ describe.each([
       const { ctx, client } = mkOdoo([company(1, { name }), person(2, 1, { name: "Jan Odoo", email: `${value}@x.example` })]);
       const { id: accountsIDs } = await account(name);
       await ctx.store.set("partner:1", { accountId: accountsIDs });
-      await prismadb.crm_Contacts.create({ data: { v: 0, last_name: "Crm", email, accountsIDs } });
+      await crmDb.crm_Contacts.create({ data: { v: 0, last_name: "Crm", email, accountsIDs } });
       await runSync(onPostgres(ctx), client, now);
-      const rows = await prismadb.crm_Contacts.findMany({ where: { accountsIDs } });
+      const rows = await crmDb.crm_Contacts.findMany({ where: { accountsIDs } });
       return rows.map((c) => c.last_name).sort();
     };
 
@@ -96,13 +96,13 @@ describe("an Odoo person and a deleted contact", () => {
     const name = `Deleted ${key} ${tag}`;
     const email = `${key}-${tag}@x.example`;
     const { id: accountsIDs } = await account(name);
-    const old = await prismadb.crm_Contacts.create({ data: { v: 0, last_name: "Old", email, accountsIDs, deletedAt } });
+    const old = await crmDb.crm_Contacts.create({ data: { v: 0, last_name: "Old", email, accountsIDs, deletedAt } });
     const jan = person(2, 1, { name: "Jan Odoo", email, function: "Buyer" });
     const { ctx, client } = mkOdoo([company(1, { name }), jan]);
     await ctx.store.set("partner:1", { accountId: accountsIDs });
     onPostgres(ctx);
     const contacts = async () =>
-      (await prismadb.crm_Contacts.findMany({ where: { accountsIDs }, orderBy: { deletedAt: "asc" } }))
+      (await crmDb.crm_Contacts.findMany({ where: { accountsIDs }, orderBy: { deletedAt: "asc" } }))
         .map((c) => [c.last_name, c.position, c.deletedAt !== null]);
     return { ctx, old, jan, sync: (at = now) => runSync(ctx, client, at), contacts };
   };

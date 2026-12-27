@@ -1,7 +1,7 @@
 "use server";
 
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   contractReadScopeWhere,
@@ -20,7 +20,7 @@ export const getContractsWithIncludes = cache(async () => {
     throw e;
   }
 
-  const data = await prismadb.crm_Contracts.findMany({
+  const data = await crmDb.crm_Contracts.findMany({
     where: { ...contractReadScopeWhere(user) },
     include: {
       assigned_to_user: {
@@ -57,7 +57,7 @@ export const getContractsByAccountId = async (accountId: string) => {
     throw e;
   }
 
-  const data = await prismadb.crm_Contracts.findMany({
+  const data = await crmDb.crm_Contracts.findMany({
     where: {
       account: accountId,
       ...contractReadScopeWhere(user),

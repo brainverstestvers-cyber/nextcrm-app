@@ -1,18 +1,18 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), delete: jest.fn().mockResolvedValue({ id: "x" }) },
   },
 }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deleteUser } from "../delete-user";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const del = prismadb.users.delete as jest.MockedFunction<typeof prismadb.users.delete>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const del = crmDb.users.delete as jest.MockedFunction<typeof crmDb.users.delete>;
 
 beforeEach(() => {
   jest.clearAllMocks();

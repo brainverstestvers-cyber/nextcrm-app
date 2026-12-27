@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     crm_AuditLog: { findMany: jest.fn() },
@@ -8,13 +8,13 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getAuditLogByEntity } from "../get-audit-log-by-entity";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const fa = (prismadb as any).crm_Accounts.findFirst as jest.Mock;
-const auditFm = (prismadb as any).crm_AuditLog.findMany as jest.Mock;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const fa = (crmDb as any).crm_Accounts.findFirst as jest.Mock;
+const auditFm = (crmDb as any).crm_AuditLog.findMany as jest.Mock;
 
 const ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
 

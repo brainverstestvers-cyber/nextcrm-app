@@ -2,7 +2,7 @@
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { userDirectoryWhere } from "@/lib/authz/scopes/users";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 const PAGE_SIZE_MAX = 100;
 
@@ -34,15 +34,15 @@ export async function searchUsers({
       : {}),
   };
 
-  const [users, total] = await prismadb.$transaction([
-    prismadb.users.findMany({
+  const [users, total] = await crmDb.$transaction([
+    crmDb.users.findMany({
       where,
       select: { id: true, name: true, avatar: true },
       orderBy: { name: "asc" },
       skip: safeSkip,
       take: safeTake,
     }),
-    prismadb.users.count({ where }),
+    crmDb.users.count({ where }),
   ]);
 
   return { users, total, hasMore: safeSkip + safeTake < total };

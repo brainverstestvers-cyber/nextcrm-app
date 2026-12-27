@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { writeAuditLog } from "@/lib/audit-log";
 import { loadOrder, priceLine, saveDraft } from "./service";
@@ -19,7 +19,7 @@ export async function auditStatus(id: string, from: string, to: OrderStatus, use
  */
 export async function move(order: { id: string; status: string }, to: OrderStatus, userId: string | null, data: Record<string, unknown> = {}, meta: Record<string, unknown> = {}, seenAt?: Date) {
   const where = { id: order.id, status: order.status as OrderStatus, ...(seenAt ? { updatedAt: seenAt } : {}) };
-  const res = await prismadb.crm_Orders.updateMany({ where, data: { ...data, status: to, updatedBy: userId } });
+  const res = await crmDb.crm_Orders.updateMany({ where, data: { ...data, status: to, updatedBy: userId } });
   if (res.count === 0) throw new OrderError("changed");
   await auditStatus(order.id, order.status, to, userId, meta);
 }

@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { WizardShell } from "./components/WizardShell";
 import { getTemplates } from "@/actions/campaigns/templates/get-templates";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, targetListReadScopeWhere } from "@/lib/authz";
 
 export default async function NewCampaignPage() {
@@ -9,7 +9,7 @@ export default async function NewCampaignPage() {
   const user = await requireAuthenticated();
   const [templates, targetLists] = await Promise.all([
     getTemplates(),
-    prismadb.crm_TargetLists.findMany({
+    crmDb.crm_TargetLists.findMany({
       where: { status: true, ...targetListReadScopeWhere(user) },
       orderBy: { name: "asc" },
       include: { _count: { select: { targets: { where: { target: { deletedAt: null } } } } } },

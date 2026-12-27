@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import Container from "../../../components/ui/Container";
 import { getPriceList, getPriceLists } from "@/actions/crm/price-lists/queries";
 import { requireAuthenticated } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getEnabledCurrencies } from "@/lib/currency";
 import { PriceListHeader } from "../components/PriceListHeader";
 import { RulesTable } from "../components/RulesTable";
@@ -16,8 +16,8 @@ export default async function PriceListDetailPage(props: { params: Promise<{ pri
   if (!list) notFound();
   const t = await getTranslations("PriceListsPage");
   const [products, categories, lists, currencies] = await Promise.all([
-    prismadb.crm_Products.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prismadb.crm_ProductCategories.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    crmDb.crm_Products.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    crmDb.crm_ProductCategories.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     getPriceLists({ includeArchived: true }),
     getEnabledCurrencies(),
   ]);

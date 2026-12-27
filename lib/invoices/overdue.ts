@@ -19,7 +19,7 @@ export function isPastDue(dueDate: Date | string, now: Date): boolean {
 export const OVERDUE_TYPE = "INVOICE";
 
 /**
- * The invoices the daily job marks OVERDUE, as a Prisma filter for one of the open statuses: an invoice with money
+ * The invoices the daily job marks OVERDUE, as a SQL filter for one of the open statuses: an invoice with money
  * still owed, due before today. `isOverdue` below is the same rule for one row; a test runs both on the same rows.
  */
 export function overdueWhere(status: (typeof OPEN_STATUSES)[number], now: Date) {
@@ -30,7 +30,7 @@ export interface OverdueRow {
   type: string;
   status: string;
   dueDate: Date | string | null;
-  /** A Prisma Decimal, or the string it turns into on its way to the browser. */
+  /** A SQL Decimal, or the string it turns into on its way to the browser. */
   balanceDue: { toString(): string } | null;
 }
 

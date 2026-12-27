@@ -1,5 +1,5 @@
 // app/[locale]/(routes)/profile/components/ProfileHero.tsx
-import { Users } from "@prisma/client";
+import { Users } from "@/lib/supabase/models";
 import { getTranslations } from "next-intl/server";
 import { ProfileHeroAvatar } from "./ProfileHeroAvatar";
 

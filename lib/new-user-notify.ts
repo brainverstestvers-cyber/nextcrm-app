@@ -1,10 +1,10 @@
-import { Users } from "@prisma/client";
+import { Users } from "@/lib/supabase/models";
 
-import { prismadb } from "./prisma";
+import { crmDb } from "./supabase/db";
 import sendEmail from "./sendmail";
 
 export async function newUserNotify(newUser: Users) {
-  const admins = await prismadb.users.findMany({
+  const admins = await crmDb.users.findMany({
     where: {
       role: "admin",
     },

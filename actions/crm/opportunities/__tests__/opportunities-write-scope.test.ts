@@ -15,8 +15,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   assertCanReadCampaign: jest.fn(),
 }));
 jest.mock("@/lib/authz/assignable-user", () => ({ assertAssignableUser: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: {
       update: jest.fn().mockResolvedValue({ id: "o-1", sales_stage: null }),
       findUnique: jest.fn().mockResolvedValue({ id: "o-1", sales_stage: null, approval_status: "NONE" }),
@@ -45,7 +45,7 @@ import {
   assertCanReadCampaign,
 } from "@/lib/authz/scopes/crm";
 import { AuthorizationError } from "@/lib/authz/errors";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createOpportunity } from "@/actions/crm/opportunities/create-opportunity";
 import { updateOpportunity } from "@/actions/crm/opportunities/update-opportunity";
 import { deleteOpportunity } from "@/actions/crm/opportunities/delete-opportunity";
@@ -53,10 +53,10 @@ import { deleteOpportunity } from "@/actions/crm/opportunities/delete-opportunit
 const authed = requireAuthenticated as jest.Mock;
 const assertOpp = assertCanWriteOpportunity as jest.Mock;
 const assertAccount = assertCanWriteAccount as jest.Mock;
-const oUpdate = prismadb.crm_Opportunities.update as jest.Mock;
-const oCreate = prismadb.crm_Opportunities.create as jest.Mock;
+const oUpdate = crmDb.crm_Opportunities.update as jest.Mock;
+const oCreate = crmDb.crm_Opportunities.create as jest.Mock;
 const assertCampaign = assertCanReadCampaign as jest.Mock;
-const oFind = prismadb.crm_Opportunities.findUnique as jest.Mock;
+const oFind = crmDb.crm_Opportunities.findUnique as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 

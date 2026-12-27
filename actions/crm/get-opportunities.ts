@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   opportunityReadScopeWhere,
@@ -14,7 +14,7 @@ export const getOpportunities = async () => {
     throw e;
   }
 
-  const data = await prismadb.crm_Opportunities.findMany({
+  const data = await crmDb.crm_Opportunities.findMany({
     where: { ...opportunityReadScopeWhere(user) },
     include: {
       // Include assigned user (uses "assigned_to_user_relation")
@@ -60,7 +60,7 @@ export const getOpportunities = async () => {
 
 //Get opportunities by month for chart
 export const getOpportunitiesByMonth = async () => {
-  const opportunities = await prismadb.crm_Opportunities.findMany({
+  const opportunities = await crmDb.crm_Opportunities.findMany({
     where: { deletedAt: null },
     select: {
       created_on: true,
@@ -94,7 +94,7 @@ export const getOpportunitiesByMonth = async () => {
 
 //Get opportunities by sales_stage name for chart
 export const getOpportunitiesByStage = async () => {
-  const opportunities = await prismadb.crm_Opportunities.findMany({
+  const opportunities = await crmDb.crm_Opportunities.findMany({
     where: { deletedAt: null },
     select: {
       assigned_sales_stage: {

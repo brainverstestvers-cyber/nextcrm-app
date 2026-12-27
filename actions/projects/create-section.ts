@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -32,11 +32,11 @@ export const createSection = async (data: {
   }
 
   try {
-    const sectionPosition = await prismadb.sections.count({
+    const sectionPosition = await crmDb.sections.count({
       where: { board: boardId },
     });
 
-    const newSection = await prismadb.sections.create({
+    const newSection = await crmDb.sections.create({
       data: {
         v: 0,
         board: boardId,

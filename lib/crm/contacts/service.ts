@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { emailTranslator } from "@/lib/email-i18n";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -46,14 +46,14 @@ function fields(input: ContactInput): ContactInput {
 // assertCanWriteContact ignores deletedAt for internal roles, so writes check it here. A soft-deleted contact
 // is refused like an out-of-scope one, so the answer does not tell a deleted row from a foreign one.
 async function liveContact(id: string) {
-  const row = await prismadb.crm_Contacts.findUnique({ where: { id, deletedAt: null } });
+  const row = await crmDb.crm_Contacts.findUnique({ where: { id, deletedAt: null } });
   if (!row) throw new ContactError("forbidden");
   return row;
 }
 
 // Linking to an account is a write on that account. A soft-deleted account is refused like a foreign one.
 // `db` lets a transaction link the account it has just created.
-async function assertLinkableAccount(user: AuthzUser, accountId: string, db: AccountsReader = prismadb) {
+async function assertLinkableAccount(user: AuthzUser, accountId: string, db: AccountsReader = crmDb) {
   const row = await db.crm_Accounts.findFirst({ where: { id: accountId, deletedAt: null }, select: { id: true } });
   if (!row) throw new ContactError("forbidden");
   await guard(() => assertCanWriteAccount(user, accountId, PARTNER_EDIT, db));
@@ -63,7 +63,7 @@ async function notifyAssignee(
   contact: { id: string; first_name: string | null; last_name: string },
   assigneeId: string,
 ) {
-  const recipient = await prismadb.users.findFirst({ where: { id: assigneeId } });
+  const recipient = await crmDb.users.findFirst({ where: { id: assigneeId } });
   if (!recipient?.email) return;
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const url = `${process.env.NEXT_PUBLIC_APP_URL}/crm/contacts/${contact.id}`;
@@ -107,7 +107,7 @@ export async function createContact(user: AuthzUser, input: ContactCreateInput, 
 /** Contacts from the create-from-remote route (NEXTCRM_TOKEN): no signed-in user, so no scope check and no assignee. */
 export async function createRemoteContact(input: RemoteContactInput) {
   const { first_name, last_name, email, mobile_phone, tags, notes } = input;
-  const contact = await prismadb.crm_Contacts.create({ data: { first_name, last_name, email, mobile_phone, tags, notes } });
+  const contact = await crmDb.crm_Contacts.create({ data: { first_name, last_name, email, mobile_phone, tags, notes } });
   // Marks the row as the remote route's, as createWebLead does for the web form.
   await writeAuditLog({ entityType: "contact", entityId: contact.id, action: "created", changes: [{ field: "remote_form", old: null, new: "create-from-remote" }], userId: null });
   emitSaved(contact.id);
@@ -131,7 +131,7 @@ export async function updateContact(user: AuthzUser, id: string, input: ContactI
   if (accountsIDs && accountsIDs !== before.accountsIDs) await assertLinkableAccount(user, accountsIDs);
   if (assigned_to && assigned_to !== before.assigned_to && assigned_to !== user.id)
     await guard(() => assertAssignableUser(user, assigned_to));
-  const contact = await prismadb.crm_Contacts.update({ where: { id }, data: { ...data, v: 0, updatedBy: user.id } });
+  const contact = await crmDb.crm_Contacts.update({ where: { id }, data: { ...data, v: 0, updatedBy: user.id } });
   const changes = diffObjects(before as Record<string, unknown>, contact as Record<string, unknown>);
   await writeAuditLog({ entityType: "contact", entityId: id, action: "updated", changes, userId: user.id });
   emitSaved(id);
@@ -148,7 +148,7 @@ export async function updateContactFields(user: AuthzUser, id: string, input: Co
     const value = input[key];
     if (typeof value === "string") data[key] = value;
   }
-  const before = await prismadb.crm_Contacts.findUnique({ where: { id, deletedAt: null } });
+  const before = await crmDb.crm_Contacts.findUnique({ where: { id, deletedAt: null } });
   if (!before || !(await tryScopedUpdateContact(user, id, data))) throw new ContactError("notFound", "Contact");
   const old = Object.fromEntries(Object.keys(data).map((k) => [k, (before as Record<string, unknown>)[k]]));
   await writeAuditLog({ entityType: "contact", entityId: id, action: "updated", changes: diffObjects(old, data), userId: user.id });
@@ -159,7 +159,7 @@ export async function updateContactFields(user: AuthzUser, id: string, input: Co
 export async function deleteContact(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteContact(user, id));
   await liveContact(id);
-  const contact = await prismadb.crm_Contacts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
+  const contact = await crmDb.crm_Contacts.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: user.id } });
   await writeAuditLog({ entityType: "contact", entityId: id, action: "deleted", changes: null, userId: user.id });
   return contact;
 }
@@ -168,7 +168,7 @@ export async function deleteContact(user: AuthzUser, id: string) {
 // contact and restore it. Refused (as ContactError "forbidden") for a missing id and a live contact too.
 async function assertCanRestoreContact(user: AuthzUser, id: string) {
   await guard(() => assertCanWriteContact(user, id));
-  const row = await prismadb.crm_Contacts.findUnique({ where: { id }, select: { deletedAt: true } });
+  const row = await crmDb.crm_Contacts.findUnique({ where: { id }, select: { deletedAt: true } });
   if (!row?.deletedAt) throw new ContactError("forbidden");
 }
 
@@ -190,7 +190,7 @@ export async function canRestoreContact(user: AuthzUser, id: string): Promise<bo
 export async function restoreContact(user: AuthzUser, id: string) {
   await assertCanRestoreContact(user, id);
   // The where repeats the check, so the loser of two parallel restores gets the same refusal (P2025).
-  const contact = await prismadb.crm_Contacts
+  const contact = await crmDb.crm_Contacts
     .update({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } })
     .catch((e) => {
       throw (e as { code?: string }).code === "P2025" ? new ContactError("forbidden") : e;

@@ -3,8 +3,8 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/crm/calendar/outbound-emit", () => ({
   emitCalendarOutbound: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Activities: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     crm_ActivityLinks: { findMany: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn() },
@@ -13,18 +13,18 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { emitCalendarOutbound } from "@/lib/crm/calendar/outbound-emit";
 import { updateActivity } from "../update-activity";
 import { deleteActivity } from "../delete-activity";
 
 const gs = getSession as jest.Mock;
-const findUser = prismadb.users.findUnique as jest.Mock;
-const findActivity = (prismadb as any).crm_Activities.findFirst as jest.Mock;
-const updateActivityRow = (prismadb as any).crm_Activities.update as jest.Mock;
-const findFullActivity = (prismadb as any).crm_Activities.findUnique as jest.Mock;
-const findLinks = (prismadb as any).crm_ActivityLinks.findMany as jest.Mock;
-const transaction = (prismadb as any).$transaction as jest.Mock;
+const findUser = crmDb.users.findUnique as jest.Mock;
+const findActivity = (crmDb as any).crm_Activities.findFirst as jest.Mock;
+const updateActivityRow = (crmDb as any).crm_Activities.update as jest.Mock;
+const findFullActivity = (crmDb as any).crm_Activities.findUnique as jest.Mock;
+const findLinks = (crmDb as any).crm_ActivityLinks.findMany as jest.Mock;
+const transaction = (crmDb as any).$transaction as jest.Mock;
 const emit = emitCalendarOutbound as jest.Mock;
 
 const ACTIVITY_ID = "22222222-2222-4222-8222-222222222222";
@@ -42,7 +42,7 @@ beforeEach(() => {
   // updateActivity runs its write inside $transaction — execute the callback
   // against the same mocked client.
   transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
-    fn(prismadb)
+    fn(crmDb)
   );
 });
 

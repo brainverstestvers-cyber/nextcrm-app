@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { optOut } from "@/lib/campaigns/suppressed-address";
 
 export async function GET(req: NextRequest) {
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Invalid unsubscribe link.", { status: 400 });
   }
 
-  const send = await prismadb.crm_campaign_sends.findUnique({
+  const send = await crmDb.crm_campaign_sends.findUnique({
     where: { unsubscribe_token: token },
   });
 

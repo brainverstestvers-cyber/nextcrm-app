@@ -3,20 +3,20 @@ jest.mock("react", () => ({
   cache: <T extends (...a: unknown[]) => unknown>(fn: T) => fn,
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     documents: { findMany: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getDocuments } from "@/actions/documents/get-documents";
 
 const mockUser = (role: "user" | "manager" | "admin", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 describe("getDocuments scope", () => {
@@ -26,14 +26,14 @@ describe("getDocuments scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await getDocuments();
     expect(res).toEqual([]);
-    expect(prismadb.documents.findMany).not.toHaveBeenCalled();
+    expect(crmDb.documents.findMany).not.toHaveBeenCalled();
   });
 
   it("user role: where contains parent_document_id:null + deletedAt:null + OR scope", async () => {
     mockUser("user", "u1");
-    (prismadb.documents.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.documents.findMany as jest.Mock).mockResolvedValue([]);
     await getDocuments();
-    const call = (prismadb.documents.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.parent_document_id).toBeNull();
     expect(call.where.deletedAt).toBeNull();
     expect(Array.isArray(call.where.OR)).toBe(true);
@@ -43,16 +43,16 @@ describe("getDocuments scope", () => {
   it("user role: returns rows from findMany", async () => {
     mockUser("user", "u1");
     const rows = [{ id: "d1" }];
-    (prismadb.documents.findMany as jest.Mock).mockResolvedValue(rows);
+    (crmDb.documents.findMany as jest.Mock).mockResolvedValue(rows);
     const res = await getDocuments();
     expect(res).toEqual(rows);
   });
 
   it("manager: where = parent_document_id:null + deletedAt:null (no OR)", async () => {
     mockUser("manager", "m1");
-    (prismadb.documents.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.documents.findMany as jest.Mock).mockResolvedValue([]);
     await getDocuments();
-    const call = (prismadb.documents.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.parent_document_id).toBeNull();
     expect(call.where.deletedAt).toBeNull();
     expect(call.where.OR).toBeUndefined();

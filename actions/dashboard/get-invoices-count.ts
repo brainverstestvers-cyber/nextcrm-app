@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 import { invoiceReadScopeWhere } from "@/lib/invoices/permissions";
 
@@ -6,7 +6,7 @@ import { invoiceReadScopeWhere } from "@/lib/invoices/permissions";
 export const getInvoicesCount = async () => {
   try {
     const user = await requireAuthenticated({ partner: true });
-    return await prismadb.invoices.count({ where: invoiceReadScopeWhere(user) });
+    return await crmDb.invoices.count({ where: invoiceReadScopeWhere(user) });
   } catch (e) {
     if (e instanceof AuthenticationError) return 0;
     throw e;

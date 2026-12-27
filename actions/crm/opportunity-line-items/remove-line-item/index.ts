@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
 import { sumLineTotals } from "@/lib/line-items";
@@ -26,19 +26,19 @@ export const removeOpportunityLineItem = async (id: string) => {
   }
 
   try {
-    const lineItem = await prismadb.crm_OpportunityLineItems.findUnique({ where: { id } });
+    const lineItem = await crmDb.crm_OpportunityLineItems.findUnique({ where: { id } });
     if (!lineItem) {
       return { error: "Line item not found" };
     }
 
-    await prismadb.crm_OpportunityLineItems.delete({ where: { id } });
+    await crmDb.crm_OpportunityLineItems.delete({ where: { id } });
 
-    const remaining = await prismadb.crm_OpportunityLineItems.findMany({
+    const remaining = await crmDb.crm_OpportunityLineItems.findMany({
       where: { opportunityId: lineItem.opportunityId },
     });
     if (remaining.length > 0) {
       const newTotal = sumLineTotals(remaining);
-      await prismadb.crm_Opportunities.update({
+      await crmDb.crm_Opportunities.update({
         where: { id: lineItem.opportunityId },
         data: { expected_revenue: newTotal },
       });

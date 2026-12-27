@@ -19,7 +19,7 @@ it("provides in-memory data, store, logs and notifications", async () => {
   await expect(ctx.http.fetch("https://x")).rejects.toThrow("No fetch mock configured");
 });
 
-it("filters with `in` and sorts with orderBy like Prisma", async () => {
+it("filters with `in` and sorts with orderBy like SQL", async () => {
   const ctx = createTestContext({ pluginId: "p", data: { orders: [
     { id: "a", accountId: "x", status: "PAID", orderDate: "2026-01-05" },
     { id: "b", accountId: "x", status: "CANCELLED", orderDate: "2026-06-01" },

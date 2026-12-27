@@ -7,10 +7,9 @@ async function assertSuccessToast(page: Page) {
 }
 
 async function waitForRows(page: Page) {
-  await expect(async () => {
-    const empty = await page.getByText("No results.").isVisible();
-    expect(empty).toBe(false);
-  }).toPass({ timeout: 10000 });
+  await expect(page.locator("table tbody tr button").first()).toBeVisible({
+    timeout: 10000,
+  });
 }
 
 test.describe.serial("Campaign Targets", () => {
@@ -18,7 +17,6 @@ test.describe.serial("Campaign Targets", () => {
 
   test("should display targets page with table", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(
       page.locator("h2").filter({ hasText: "Targets" })
@@ -33,7 +31,6 @@ test.describe.serial("Campaign Targets", () => {
 
   test("should create a new target with all fields", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Open the new target sheet
     await page.getByRole("button", { name: /\+ New Target/i }).click();
@@ -81,12 +78,14 @@ test.describe.serial("Campaign Targets", () => {
     await assertSuccessToast(page);
 
     // Verify the sheet closed and table refreshed
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await expect(page.getByText("Create new Target")).toBeHidden();
+    await expect(
+      page.getByRole("row").filter({ hasText: "PW-Target-Last" }).first()
+    ).toBeVisible({ timeout: 10000 });
   });
 
   test("should filter targets by last name", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const filterInput = page.getByPlaceholder("Filter by last name ...");
     await expect(filterInput).toBeVisible({ timeout: 10000 });
@@ -106,7 +105,6 @@ test.describe.serial("Campaign Targets", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const firstRow = page.locator("table tbody tr").first();
@@ -115,15 +113,11 @@ test.describe.serial("Campaign Targets", () => {
     await firstRow.locator("button:has(.sr-only)").first().click();
 
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/targets\/[a-z0-9-]+$/, {
-      timeout: 10000,
-    });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/targets\/[a-z0-9-]+$/);
   });
 
   test("should update a target via row action", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const firstRow = page.locator("table tbody tr").first();
@@ -149,7 +143,6 @@ test.describe.serial("Campaign Targets", () => {
 
   test("should display target detail with all fields", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     // Navigate to the PW-created target detail via View row action
@@ -157,10 +150,7 @@ test.describe.serial("Campaign Targets", () => {
     await firstRow.hover();
     await firstRow.locator("button:has(.sr-only)").first().click();
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/campaigns\/targets\/[a-z0-9-]+$/, {
-      timeout: 10000,
-    });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/targets\/[a-z0-9-]+$/);
 
     // Verify header with target name
     await expect(
@@ -186,7 +176,6 @@ test.describe.serial("Campaign Targets", () => {
 
   test("should convert target to account + contact", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     // Open Update modal for the target (convert is inside the update form)
@@ -223,9 +212,8 @@ test.describe.serial("Campaign Targets", () => {
 test.describe.serial("Campaign Target Lists", () => {
   test.use({ storageState: "playwright/.auth/user.json" });
 
-  test("should display target lists page with table", async ({ page }) => {
+  test("should display target lists or the empty state", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(
       page.locator("h2").filter({ hasText: "Target Lists" })
@@ -235,12 +223,14 @@ test.describe.serial("Campaign Target Lists", () => {
       page.getByRole("button", { name: /\+ New List/i })
     ).toBeVisible();
 
-    await expect(page.locator("table")).toBeVisible({ timeout: 10000 });
+    // A fresh database has no lists until the next test creates one.
+    await expect(
+      page.getByRole("table").or(page.getByText("No target lists found"))
+    ).toBeVisible({ timeout: 10000 });
   });
 
   test("should create a new target list", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Open create modal
     await page.getByRole("button", { name: /\+ New List/i }).click();
@@ -257,13 +247,13 @@ test.describe.serial("Campaign Target Lists", () => {
     await page.getByRole("button", { name: "Create" }).click();
 
     await assertSuccessToast(page);
-
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await expect(
+      page.getByRole("table").getByText("PW-Target-List", { exact: true }).first()
+    ).toBeVisible({ timeout: 10000 });
   });
 
   test("should navigate to target list detail", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const firstRow = page.locator("table tbody tr").first();
@@ -272,15 +262,11 @@ test.describe.serial("Campaign Target Lists", () => {
     await firstRow.locator("button:has(.sr-only)").first().click();
 
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/, {
-      timeout: 10000,
-    });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/);
   });
 
   test("should add a target to the list", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     // Navigate to PW-Target-List detail
@@ -288,10 +274,7 @@ test.describe.serial("Campaign Target Lists", () => {
     await firstRow.hover();
     await firstRow.locator("button:has(.sr-only)").first().click();
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/, {
-      timeout: 10000,
-    });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/);
 
     // Click "+ Add Target" button
     await page.getByRole("button", { name: /\+ Add Target/i }).click();
@@ -320,7 +303,6 @@ test.describe.serial("Campaign Target Lists", () => {
 
   test("should remove a target from the list", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     // Navigate to PW-Target-List detail
@@ -328,10 +310,7 @@ test.describe.serial("Campaign Target Lists", () => {
     await firstRow.hover();
     await firstRow.locator("button:has(.sr-only)").first().click();
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/, {
-      timeout: 10000,
-    });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/target-lists\/[a-z0-9-]+$/);
 
     // Check if there are any targets in the list
     const noTargets = await page.getByText("No targets in this list yet.").isVisible();
@@ -355,7 +334,6 @@ test.describe.serial("Campaign Target Lists", () => {
 
   test("should delete a target list via row action", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const lastRow = page.locator("table tbody tr").last();
@@ -379,7 +357,6 @@ test.describe.serial("Target Cleanup", () => {
 
   test("should delete a target via row action", async ({ page }) => {
     await page.goto("/en/campaigns/targets");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const lastRow = page.locator("table tbody tr").last();

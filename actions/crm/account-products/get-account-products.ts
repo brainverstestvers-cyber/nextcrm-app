@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadAccount,
@@ -22,7 +22,7 @@ export const getAccountProducts = cache(async (accountId: string) => {
     throw e;
   }
 
-  const assignments = await prismadb.crm_AccountProducts.findMany({
+  const assignments = await crmDb.crm_AccountProducts.findMany({
     where: { accountId },
     include: {
       product: {

@@ -50,7 +50,7 @@ ENV DATABASE_URL="postgresql://placeholder:[REDACTED]@placeholder:5432/placehold
     SKIP_ENV_VALIDATION=1
 
 # Run build steps in a single layer to reduce intermediate images
-RUN node scripts/plugins/generate-registry.mjs && pnpm prisma generate && pnpm next build
+RUN node scripts/plugins/generate-registry.mjs && pnpm next build
 
 # ============================================
 # Stage 3: Production runner
@@ -70,15 +70,11 @@ ENV NODE_ENV=production \
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-# Install Prisma CLI + tsx + dotenv into /opt/tools to avoid conflicts
-# with Next.js standalone node_modules (pnpm-symlinked structure).
-# We'll expose these via PATH and NODE_PATH for Prisma/tsx discovery.
+# Runtime migration and seed tools
 WORKDIR /opt/tools
 RUN printf '{"name":"nextcrm-tools","version":"0.0.0","private":true}\n' > package.json && \
     npm install --no-audit --no-fund \
-      prisma@7.10.1 \
-      @prisma/client@7.10.1 \
-      @prisma/adapter-pg@7.10.1 \
+      decimal.js@10.6.0 \
       pg@8.18.0 \
       tsx@4.21.0 \
       dotenv@17.3.1 \
@@ -88,49 +84,29 @@ RUN printf '{"name":"nextcrm-tools","version":"0.0.0","private":true}\n' > packa
 WORKDIR /app
 
 # Copy standalone build output with proper ownership
-# (includes minimal node_modules with @prisma/client the app needs)
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=build --chown=nextjs:nodejs /app/public ./public
 
-# Copy Prisma schema + migrations for runtime migrate deploy
-COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=build --chown=nextjs:nodejs /app/supabase ./supabase
+COPY --from=build --chown=nextjs:nodejs /app/scripts/supabase ./scripts/supabase
+COPY --from=build --chown=nextjs:nodejs /app/lib/supabase ./lib/supabase
 
 # Copy and set permissions for entrypoint in one command
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
-# Write a Docker-specific prisma.config.ts that does not import dotenv
-# (env vars are injected by docker-compose, not loaded from .env files).
-RUN printf '%s\n' \
-    'import { defineConfig, env } from "prisma/config";' \
-    '' \
-    'export default defineConfig({' \
-    '  datasource: {' \
-    '    url: env("DATABASE_URL"),' \
-    '  },' \
-    '  migrations: {' \
-    '    seed: "tsx prisma/seeds/seed.ts",' \
-    '  },' \
-    '});' \
-    > /app/prisma.config.ts && \
-    chown nextjs:nodejs /app/prisma.config.ts
-
-# Merge /opt/tools packages into /app/node_modules for ESM resolution.
-# ESM ignores NODE_PATH, so packages like @prisma/adapter-pg must exist
-# as real directories. The `-n` flag prevents overwriting pnpm symlinks.
 # /app/data holds generated secrets (see docker-entrypoint.sh); mount a volume
 # there so they survive container re-creation.
-RUN mkdir -p /app/data /app/node_modules/@prisma && \
-    cp -rn /opt/tools/node_modules/@prisma/adapter-pg /app/node_modules/@prisma/ 2>/dev/null || true && \
-    cp -rn /opt/tools/node_modules/pg-cloudflare /app/node_modules/ 2>/dev/null || true && \
+RUN mkdir -p /app/data && \
+    cp -rn /opt/tools/node_modules/. /app/node_modules/ && \
     chown -R nextjs:nodejs /app /opt/tools
 
 USER nextjs
 
 EXPOSE 3000
 
-# Set PATH to expose Prisma/tsx CLIs and NODE_PATH for module resolution
+# Set PATH to expose tsx CLIs and NODE_PATH for module resolution
 ENV PATH="/opt/tools/node_modules/.bin:$PATH" \
     NODE_PATH="/opt/tools/node_modules"
 

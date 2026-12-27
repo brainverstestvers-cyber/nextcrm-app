@@ -9,9 +9,8 @@
 
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { PrismaClient } from '@prisma/client';
+import { createStore, type Store } from "../lib/supabase/store";
 import { Pool } from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
 import {
   validateRowCounts,
   validateSampleRecords,
@@ -56,18 +55,16 @@ async function runValidation(): Promise<void> {
   console.log('Phase 1: Initialization');
   console.log('  - Connecting to databases...');
 
-  // Initialize Prisma client with adapter (required for Prisma 7 with @prisma/adapter-pg)
   const pgConnectionString = process.env.DATABASE_URL_POSTGRES || process.env.DATABASE_URL;
   if (!pgConnectionString) {
     console.error('  ✗ DATABASE_URL or DATABASE_URL_POSTGRES environment variable not set');
     process.exit(1);
   }
   const pgPool = new Pool({ connectionString: pgConnectionString });
-  const pgAdapter = new PrismaPg(pgPool);
 
   // Both "mongoDb" and "postgresDb" now validate the PostgreSQL database
   // (the MongoDB source is no longer directly compared; validation checks PG data integrity)
-  const mongoDb = new PrismaClient({ adapter: pgAdapter });
+  const mongoDb = createStore(pgPool);
   const postgresDb = mongoDb; // same instance — both validate PG data
 
   try {
@@ -312,7 +309,7 @@ async function runValidation(): Promise<void> {
 
   // Clean up
   await mongoDb.$disconnect();
-  await pgPool.end();
+
 
   // Exit with appropriate code
   const exitCode = getExitCode(validationReport);
@@ -336,7 +333,7 @@ async function loadUuidMapping(): Promise<Record<string, string>> {
 }
 
 /**
- * Get count from a Prisma model
+ * Get count from a SQL model
  */
 async function getModelCount(db: any, tableName: string): Promise<number> {
   try {

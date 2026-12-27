@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz";
 import {
   assertCanReadBoard,
@@ -29,13 +29,13 @@ export const projectTools = [
     async handler(args: { limit: number; offset: number }, _userId: string, user: AuthzUser) {
       const where = boardReadScopeWhere(user);
       const [data, total] = await Promise.all([
-        prismadb.boards.findMany({
+        crmDb.boards.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: { _count: { select: { sections: true } } },
         }),
-        prismadb.boards.count({ where }),
+        crmDb.boards.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -45,7 +45,7 @@ export const projectTools = [
     description: "Get a project board with its sections and tasks",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const board = await prismadb.boards.findFirst({
+      const board = await crmDb.boards.findFirst({
         where: { id: args.id, ...boardReadScopeWhere(user) },
         include: {
           sections: {
@@ -78,7 +78,7 @@ export const projectTools = [
       _userId: string,
       user: AuthzUser
     ) {
-      const board = await prismadb.boards.create({
+      const board = await crmDb.boards.create({
         data: {
           v: 0,
           title: args.title,
@@ -106,7 +106,7 @@ export const projectTools = [
     async handler(args: Record<string, any>, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, args.id), "Board");
       const { id, ...updateData } = args;
-      const board = await prismadb.boards.update({
+      const board = await crmDb.boards.update({
         where: { id },
         data: { ...updateData, updatedBy: user.id },
       });
@@ -119,7 +119,7 @@ export const projectTools = [
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, args.id), "Board");
-      const board = await prismadb.boards.update({
+      const board = await crmDb.boards.update({
         where: { id: args.id },
         data: softDeleteData(user.id),
       });
@@ -137,11 +137,11 @@ export const projectTools = [
     }),
     async handler(args: { board: string; title: string }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, args.board), "Board");
-      const maxPos = await prismadb.sections.aggregate({
+      const maxPos = await crmDb.sections.aggregate({
         where: { board: args.board },
         _max: { position: true },
       });
-      const section = await prismadb.sections.create({
+      const section = await crmDb.sections.create({
         data: {
           v: 0,
           board: args.board,
@@ -161,11 +161,11 @@ export const projectTools = [
       position: z.number().int().optional(),
     }),
     async handler(args: { id: string; title?: string; position?: number }, _userId: string, user: AuthzUser) {
-      const existing = await prismadb.sections.findUnique({ where: { id: args.id } });
+      const existing = await crmDb.sections.findUnique({ where: { id: args.id } });
       if (!existing) notFound("Section");
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, existing.board), "Board");
       const { id, position, ...rest } = args;
-      const section = await prismadb.sections.update({
+      const section = await crmDb.sections.update({
         where: { id },
         data: { ...rest, ...(position !== undefined && { position: BigInt(position) }) },
       });
@@ -177,14 +177,14 @@ export const projectTools = [
     description: "Delete a section (must be empty — no tasks)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const section = await prismadb.sections.findUnique({
+      const section = await crmDb.sections.findUnique({
         where: { id: args.id },
         include: { _count: { select: { tasks: true } } },
       });
       if (!section) notFound("Section");
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, section.board), "Board");
       if (section._count.tasks > 0) conflict("Cannot delete section with tasks. Move or delete tasks first.");
-      await prismadb.sections.delete({ where: { id: args.id } });
+      await crmDb.sections.delete({ where: { id: args.id } });
       return itemResponse({ id: args.id, deleted: true });
     },
   },
@@ -218,12 +218,12 @@ export const projectTools = [
         },
       };
       const [data, total] = await Promise.all([
-        prismadb.tasks.findMany({
+        crmDb.tasks.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         }),
-        prismadb.tasks.count({ where }),
+        crmDb.tasks.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -234,7 +234,7 @@ export const projectTools = [
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanReadTask(user, args.id), "Task");
-      const task = await prismadb.tasks.findUnique({
+      const task = await crmDb.tasks.findUnique({
         where: { id: args.id },
         include: {
           comments: { orderBy: { createdAt: "desc" }, take: 20 },
@@ -261,14 +261,14 @@ export const projectTools = [
       _userId: string,
       user: AuthzUser
     ) {
-      const sec = await prismadb.sections.findUnique({ where: { id: args.section } });
+      const sec = await crmDb.sections.findUnique({ where: { id: args.section } });
       if (!sec) notFound("Section");
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, sec.board), "Board");
-      const maxPos = await prismadb.tasks.aggregate({
+      const maxPos = await crmDb.tasks.aggregate({
         where: { section: args.section },
         _max: { position: true },
       });
-      const task = await prismadb.tasks.create({
+      const task = await crmDb.tasks.create({
         data: {
           v: 0,
           title: args.title,
@@ -299,7 +299,7 @@ export const projectTools = [
     async handler(args: Record<string, any>, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteTask(user, args.id), "Task");
       const { id, dueDateAt, ...rest } = args;
-      const task = await prismadb.tasks.update({
+      const task = await crmDb.tasks.update({
         where: { id },
         data: {
           ...rest,
@@ -320,12 +320,12 @@ export const projectTools = [
     }),
     async handler(args: { id: string; section: string; position?: number }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteTask(user, args.id), "Task");
-      const sec = await prismadb.sections.findUnique({ where: { id: args.section } });
+      const sec = await crmDb.sections.findUnique({ where: { id: args.section } });
       if (!sec) notFound("Section");
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, sec.board), "Board");
       // The assignee bypass in assertCanWriteTask covers moves within the
       // task's board only: moving it to another board needs write on both.
-      const current = await prismadb.tasks.findUnique({
+      const current = await crmDb.tasks.findUnique({
         where: { id: args.id },
         select: { assigned_section: { select: { board: true } } },
       });
@@ -334,7 +334,7 @@ export const projectTools = [
         if (!from) notFound("Task");
         await assertScopeOrNotFound(() => assertCanWriteBoard(user, from), "Board");
       }
-      const task = await prismadb.tasks.update({
+      const task = await crmDb.tasks.update({
         where: { id: args.id },
         data: {
           section: args.section,
@@ -350,7 +350,7 @@ export const projectTools = [
     description: "Delete a task and its comments (needs write access to its board, like the UI)",
     schema: z.object({ id: z.string().uuid() }),
     async handler(args: { id: string }, _userId: string, user: AuthzUser) {
-      const task = await prismadb.tasks.findUnique({
+      const task = await crmDb.tasks.findUnique({
         where: { id: args.id },
         select: { assigned_section: { select: { board: true } } },
       });
@@ -358,7 +358,7 @@ export const projectTools = [
       if (!boardId) notFound("Task");
       await assertScopeOrNotFound(() => assertCanWriteBoard(user, boardId), "Task");
       // Comments and document links go with it (onDelete: Cascade).
-      await prismadb.tasks.delete({ where: { id: args.id } });
+      await crmDb.tasks.delete({ where: { id: args.id } });
       return itemResponse({ id: args.id, deleted: true });
     },
   },
@@ -373,7 +373,7 @@ export const projectTools = [
     }),
     async handler(args: { task: string; comment: string }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteTask(user, args.task), "Task");
-      const tc = await prismadb.tasksComments.create({
+      const tc = await crmDb.tasksComments.create({
         data: { v: 0, task: args.task, comment: args.comment, user: user.id },
       });
       return itemResponse(tc);
@@ -390,13 +390,13 @@ export const projectTools = [
       await assertScopeOrNotFound(() => assertCanReadTask(user, args.task), "Task");
       const where = { task: args.task };
       const [data, total] = await Promise.all([
-        prismadb.tasksComments.findMany({
+        crmDb.tasksComments.findMany({
           where,
           ...paginationArgs(args),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: { assigned_user: { select: { id: true, name: true } } },
         }),
-        prismadb.tasksComments.count({ where }),
+        crmDb.tasksComments.count({ where }),
       ]);
       return listResponse(data, total, args.offset);
     },
@@ -413,7 +413,7 @@ export const projectTools = [
     async handler(args: { task_id: string; document_id: string }, _userId: string, user: AuthzUser) {
       await assertScopeOrNotFound(() => assertCanWriteTask(user, args.task_id), "Task");
       await assertScopeOrNotFound(() => assertCanReadDocument(user, args.document_id), "Document");
-      await prismadb.documentsToTasks.create({
+      await crmDb.documentsToTasks.create({
         data: { task_id: args.task_id, document_id: args.document_id },
       });
       return itemResponse({ task_id: args.task_id, document_id: args.document_id });
@@ -434,11 +434,11 @@ export const projectTools = [
       // the caller cannot see.
       await assertScopeOrNotFound(() => assertCanReadBoard(user, args.board_id), "Board");
       if (args.watch) {
-        await prismadb.boardWatchers.create({
+        await crmDb.boardWatchers.create({
           data: { board_id: args.board_id, user_id: user.id },
         }).catch(() => {}); // Already watching — ignore duplicate
       } else {
-        await prismadb.boardWatchers.delete({
+        await crmDb.boardWatchers.delete({
           where: { board_id_user_id: { board_id: args.board_id, user_id: user.id } },
         }).catch(() => {}); // Not watching — ignore
       }

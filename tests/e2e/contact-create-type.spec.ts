@@ -8,7 +8,6 @@ test.describe("New contact with a contact type", () => {
   test("is created with the chosen type", async ({ page }) => {
     const lastName = `Typed ${Date.now()}`;
     await page.goto("/en/crm/contacts");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await page.getByTestId("add-contact-btn").first().click();
     await page.waitForSelector('[role="dialog"][data-state="open"]', { timeout: 10000 });
 

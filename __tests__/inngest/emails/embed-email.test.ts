@@ -1,6 +1,6 @@
 // Tests the content-hash short-circuit path
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     email: {
       findUnique: jest.fn(),
     },
@@ -18,22 +18,22 @@ jest.mock("@/inngest/lib/embedding-utils", () => ({
 }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { computeContentHash } from "@/inngest/lib/embedding-utils";
 
 describe("embed-email: hash-skip path", () => {
   it("skips embedding when content hash is unchanged", async () => {
     const mockEmail = { id: "e1", subject: "Hi", bodyText: "Hello", fromEmail: "a@b.com" };
-    (prismadb.email.findUnique as jest.Mock).mockResolvedValue(mockEmail);
-    (prismadb.emailEmbedding.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.email.findUnique as jest.Mock).mockResolvedValue(mockEmail);
+    (crmDb.emailEmbedding.findUnique as jest.Mock).mockResolvedValue({
       contentHash: "hash-abc",
     });
 
     const text = "subject body";
     const newHash = (computeContentHash as jest.Mock)(text);
-    const existing = await prismadb.emailEmbedding.findUnique({ where: { emailId: "e1" }, select: { contentHash: true } });
+    const existing = await crmDb.emailEmbedding.findUnique({ where: { emailId: "e1" }, select: { contentHash: true } });
 
     expect(existing?.contentHash).toBe(newHash);
-    expect(prismadb.$executeRaw).not.toHaveBeenCalled();
+    expect(crmDb.$executeRaw).not.toHaveBeenCalled();
   });
 });

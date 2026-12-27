@@ -2,8 +2,8 @@
 // stricter than the web UI: an admin/manager token only ever saw its own rows.
 // They now share the role-aware scope helpers in lib/authz/scopes/crm.ts.
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
     crm_Accounts: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
     crm_Contacts: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
@@ -11,7 +11,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmOpportunityTools } from "@/lib/mcp/tools/crm-opportunities";
 import { crmAccountTools } from "@/lib/mcp/tools/crm-accounts";
 import { crmContactTools } from "@/lib/mcp/tools/crm-contacts";
@@ -40,24 +40,24 @@ const ownershipKeys = (where: any) =>
   (where.OR ?? []).flatMap((clause: any) => Object.keys(clause));
 
 const listMocks = {
-  crm_list_opportunities: prismadb.crm_Opportunities,
-  crm_list_accounts: prismadb.crm_Accounts,
-  crm_list_contacts: prismadb.crm_Contacts,
-  crm_list_leads: prismadb.crm_Leads,
+  crm_list_opportunities: crmDb.crm_Opportunities,
+  crm_list_accounts: crmDb.crm_Accounts,
+  crm_list_contacts: crmDb.crm_Contacts,
+  crm_list_leads: crmDb.crm_Leads,
 } as const;
 
 const searchMocks = {
-  crm_search_opportunities: prismadb.crm_Opportunities,
-  crm_search_accounts: prismadb.crm_Accounts,
-  crm_search_contacts: prismadb.crm_Contacts,
-  crm_search_leads: prismadb.crm_Leads,
+  crm_search_opportunities: crmDb.crm_Opportunities,
+  crm_search_accounts: crmDb.crm_Accounts,
+  crm_search_contacts: crmDb.crm_Contacts,
+  crm_search_leads: crmDb.crm_Leads,
 } as const;
 
 const getMocks = {
-  crm_get_opportunity: prismadb.crm_Opportunities,
-  crm_get_account: prismadb.crm_Accounts,
-  crm_get_contact: prismadb.crm_Contacts,
-  crm_get_lead: prismadb.crm_Leads,
+  crm_get_opportunity: crmDb.crm_Opportunities,
+  crm_get_account: crmDb.crm_Accounts,
+  crm_get_contact: crmDb.crm_Contacts,
+  crm_get_lead: crmDb.crm_Leads,
 } as const;
 
 beforeEach(() => jest.clearAllMocks());

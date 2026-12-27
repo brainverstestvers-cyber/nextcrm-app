@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { EnrichmentField } from "@/lib/enrichment/types";
 
 export const enrichContactsBulk = inngest.createFunction(
@@ -19,7 +19,7 @@ export const enrichContactsBulk = inngest.createFunction(
     const records = await step.run("create-enrichment-records", async () => {
       const created = await Promise.all(
         contactIds.map((contactId) =>
-          prismadb.crm_Contact_Enrichment.create({
+          crmDb.crm_Contact_Enrichment.create({
             data: {
               contactId,
               status: "PENDING",

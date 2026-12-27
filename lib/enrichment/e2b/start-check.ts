@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getApiKey } from "@/lib/api-keys";
 import { REASONS } from "@/lib/enrichment/runs";
 import { BULK_TARGET_CHOICES, BULK_TARGET_FIELDS, CONTACTS_OPTION } from "@/lib/enrichment/presets/target-fields";
@@ -42,7 +42,7 @@ export interface AgentJob {
 }
 
 /** What a run still has to look for, or why it has nothing to do. */
-export async function planTargetRun(db: Pick<typeof prismadb, "crm_Targets" | "crm_Target_Enrichment">, { targetId, enrichmentId, fields, force }: TargetRun) {
+export async function planTargetRun(db: Pick<typeof crmDb, "crm_Targets" | "crm_Target_Enrichment">, { targetId, enrichmentId, fields, force }: TargetRun) {
   const target = await db.crm_Targets.findFirst({
     where: { id: targetId, deletedAt: null },
     select: {
@@ -94,14 +94,14 @@ export async function planTargetRun(db: Pick<typeof prismadb, "crm_Targets" | "c
  * one of two equal runs through when both get their turn at once.
  */
 export async function checkAgentStart({ triggeredBy, run, contactId, env }: AgentJob): Promise<AgentStop | AgentEnv> {
-  const user = triggeredBy && (await prismadb.users.findFirst({ where: { id: triggeredBy, userStatus: "ACTIVE" }, select: { id: true } }));
+  const user = triggeredBy && (await crmDb.users.findFirst({ where: { id: triggeredBy, userStatus: "ACTIVE" }, select: { id: true } }));
   if (!user) return skip(REASONS.userInactive);
 
   const ANTHROPIC_API_KEY = await getApiKey("ANTHROPIC", triggeredBy);
   if (!ANTHROPIC_API_KEY) return { stopped: "FAILED", reason: REASONS.noAnthropicKey };
 
   if (!run) {
-    const contact = await prismadb.crm_Target_Contact.findFirst({
+    const contact = await crmDb.crm_Target_Contact.findFirst({
       where: { id: contactId, target: { deletedAt: null } },
       select: { enrichStatus: true },
     });
@@ -111,7 +111,7 @@ export async function checkAgentStart({ triggeredBy, run, contactId, env }: Agen
     return { ...env, ANTHROPIC_API_KEY };
   }
 
-  return prismadb.$transaction(async (tx) => {
+  return crmDb.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "crm_Targets" WHERE id = ${run.targetId}::uuid FOR UPDATE`;
     const plan = await planTargetRun(tx, run);
     if ("stopped" in plan) return plan;

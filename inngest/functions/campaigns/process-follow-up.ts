@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { markFollowUpDone } from "@/lib/campaigns/follow-up-dates";
 import { createSends, followUpRecipients } from "@/lib/campaigns/recipients";
 import { campaignSkipReason } from "@/lib/authz/scopes/campaign-not-deleted";
@@ -19,7 +19,7 @@ export const campaignProcessFollowUp = inngest.createFunction(
     onFailure: async ({ event, step }) => {
       const { stepId } = event.data.event.data as { stepId: string };
       await step.run("mark-follow-up-failed", () =>
-        prismadb.crm_campaign_steps.updateMany({ where: { id: stepId }, data: { scheduled_at: null } })
+        crmDb.crm_campaign_steps.updateMany({ where: { id: stepId }, data: { scheduled_at: null } })
       );
     },
   },
@@ -34,8 +34,8 @@ export const campaignProcessFollowUp = inngest.createFunction(
 
     const [campaign, followUpStep] = await step.run("load-step", async () => {
       return Promise.all([
-        prismadb.crm_campaigns.findUnique({ where: { id: campaignId }, select: { status: true, deletedAt: true } }),
-        prismadb.crm_campaign_steps.findUnique({ where: { id: stepId } }),
+        crmDb.crm_campaigns.findUnique({ where: { id: campaignId }, select: { status: true, deletedAt: true } }),
+        crmDb.crm_campaign_steps.findUnique({ where: { id: stepId } }),
       ]);
     });
 
@@ -46,7 +46,7 @@ export const campaignProcessFollowUp = inngest.createFunction(
 
     // Get step 0 to determine eligible recipients
     const step0 = await step.run("get-step-0", async () => {
-      return prismadb.crm_campaign_steps.findFirst({ where: { campaign_id: campaignId, order: 0 } });
+      return crmDb.crm_campaign_steps.findFirst({ where: { campaign_id: campaignId, order: 0 } });
     });
     if (!step0) return { skipped: true, reason: "no step 0" };
 

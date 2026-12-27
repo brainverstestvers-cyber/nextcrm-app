@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
     crm_AccountProducts: {
@@ -13,14 +13,14 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { removeAssignment } from "../remove-assignment";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const accFind = prismadb.crm_Accounts.findFirst as jest.MockedFunction<typeof prismadb.crm_Accounts.findFirst>;
-const apFindUnique = prismadb.crm_AccountProducts.findUnique as jest.MockedFunction<typeof prismadb.crm_AccountProducts.findUnique>;
-const apUpdate = prismadb.crm_AccountProducts.update as jest.MockedFunction<typeof prismadb.crm_AccountProducts.update>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const accFind = crmDb.crm_Accounts.findFirst as jest.MockedFunction<typeof crmDb.crm_Accounts.findFirst>;
+const apFindUnique = crmDb.crm_AccountProducts.findUnique as jest.MockedFunction<typeof crmDb.crm_AccountProducts.findUnique>;
+const apUpdate = crmDb.crm_AccountProducts.update as jest.MockedFunction<typeof crmDb.crm_AccountProducts.update>;
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
   },
 }));
@@ -14,16 +14,16 @@ jest.mock("@/lib/resend", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/audit-log";
 import resendHelper from "@/lib/resend";
 import { inviteUser } from "../invite-user";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<typeof prismadb.users.findUnique>;
-const ff = prismadb.users.findFirst as jest.MockedFunction<typeof prismadb.users.findFirst>;
-const create = prismadb.users.create as jest.MockedFunction<typeof prismadb.users.create>;
+const fu = crmDb.users.findUnique as jest.MockedFunction<typeof crmDb.users.findUnique>;
+const ff = crmDb.users.findFirst as jest.MockedFunction<typeof crmDb.users.findFirst>;
+const create = crmDb.users.create as jest.MockedFunction<typeof crmDb.users.create>;
 
 const input = { name: "New User", email: "new@example.com", language: "en" };
 

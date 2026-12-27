@@ -1,8 +1,8 @@
 // The MCP target tools accept only the names the target job knows.
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 const create = jest.fn(async (_args: { data: object }) => ({ id: "e1" }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Targets: { findUnique: async () => ({ id: "t1", email: "a@acme.example" }), findFirst: async () => ({ id: "t1" }) },
     crm_Target_Enrichment: { create: (args: { data: object }) => create(args) },
   },

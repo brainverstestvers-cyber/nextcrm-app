@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers } from "@/lib/junction-helpers";
 import {
   requireAuthenticated,
@@ -29,7 +29,7 @@ export const watchAccount = async (accountId: string) => {
   }
 
   try {
-    await prismadb.crm_Accounts.update({
+    await crmDb.crm_Accounts.update({
       where: { id: accountId },
       data: {
         watchers: junctionTableHelpers.addWatcher(user.id),

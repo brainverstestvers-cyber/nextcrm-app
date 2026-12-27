@@ -23,7 +23,7 @@ cd nextcrm-app
 ### Create `.env`
 
 ```sh
-cp .env.docker .env
+# Configure .env in the application root.
 ```
 
 Edit `.env` and set at least:
@@ -34,7 +34,7 @@ Edit `.env` and set at least:
 
 On a server, also set `APP_URL` and `MINIO_PUBLIC_URL` (see [Public URLs](#public-urls)).
 
-`.env` is listed in `.gitignore`, so your values are never committed. On Windows, copy the file with `Copy-Item .env.docker .env` (PowerShell) or `copy .env.docker .env` (Command Prompt) and edit it with `notepad .env`.
+`.env` is listed in `.gitignore`, so your values are never committed. On Windows, copy the file with `Copy-Item .env .env` (PowerShell) or `copy .env .env` (Command Prompt) and edit it with `notepad .env`.
 
 </Step>
 <Step>
@@ -52,7 +52,7 @@ Watch the startup with `docker compose logs -f app`. Open `http://localhost:3000
 
 ## Which variables reach the app
 
-Docker Compose uses `.env` to fill in the `${...}` placeholders in `docker-compose.yml`, and the app container receives the variables listed under `services.app.environment`. That list covers every variable in `.env.docker`: database, MinIO, Inngest, auth secrets, email (Resend and SMTP), AI keys, Google login and calendar, Firecrawl, E2B, `NEXTCRM_TOKEN` and the advanced switches. See the [configuration reference](/docs/admins/configuration) for what each one does.
+Docker Compose uses `.env` to fill in the `${...}` placeholders in `docker-compose.yml`, and the app container receives the variables listed under `services.app.environment`. That list covers every variable in `.env`: database, MinIO, Inngest, auth secrets, email (Resend and SMTP), AI keys, Google login and calendar, Firecrawl, E2B, `NEXTCRM_TOKEN` and the advanced switches. See the [configuration reference](/docs/admins/configuration) for what each one does.
 
 Optional API keys left empty stay empty, so keys you save in the admin panel are used. A value set in `.env` always wins over the admin panel.
 

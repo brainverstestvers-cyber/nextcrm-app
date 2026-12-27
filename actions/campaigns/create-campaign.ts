@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTemplate,
@@ -85,7 +85,7 @@ export const createCampaign = async (data: {
   }
 
   if (input.target_list_ids?.length) {
-    const accessible = await prismadb.crm_TargetLists.findMany({
+    const accessible = await crmDb.crm_TargetLists.findMany({
       where: {
         id: { in: input.target_list_ids },
         ...targetListReadScopeWhere(user),
@@ -99,7 +99,7 @@ export const createCampaign = async (data: {
 
   const { target_list_ids, steps, ...campaignData } = input;
 
-  return prismadb.crm_campaigns.create({
+  return crmDb.crm_campaigns.create({
     data: {
       ...campaignData,
       v: 0,

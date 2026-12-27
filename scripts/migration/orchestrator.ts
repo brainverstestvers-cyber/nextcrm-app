@@ -4,7 +4,7 @@
  */
 
 import { MongoClient, Db, Collection } from 'mongodb';
-import { PrismaClient as PrismaClientPG } from '@prisma/client';
+import { CrmStore as CrmStorePG } from '@/lib/supabase/models';
 import { CheckpointManager } from './checkpoint-manager';
 import { ProgressTracker } from './progress-tracker';
 import { ErrorLogger } from './error-logger';
@@ -24,13 +24,13 @@ import {
   extractAccountWatchers,
   extractBoardWatchers,
   extractContactsToOpportunities,
-  junctionRecordToPrisma,
+  junctionRecordToSQL,
 } from './junction-populator';
 
 export class MigrationOrchestrator {
   private mongoClient: MongoClient;
   private mongoDb: Db;
-  private pgClient: PrismaClientPG;
+  private pgClient: CrmStorePG;
   private checkpointManager: CheckpointManager;
   private progressTracker: ProgressTracker;
   private errorLogger: ErrorLogger;
@@ -41,7 +41,7 @@ export class MigrationOrchestrator {
 
   constructor(
     mongoClient: MongoClient,
-    pgClient: PrismaClientPG,
+    pgClient: CrmStorePG,
     checkpointManager: CheckpointManager,
     progressTracker: ProgressTracker,
     errorLogger: ErrorLogger,
@@ -402,11 +402,11 @@ export class MigrationOrchestrator {
 
     console.log(`   ${tableName}: ${records.length} records`);
 
-    const prismaRecords = records.map(junctionRecordToPrisma);
+    const crmDbRecords = records.map(junctionRecordToSQL);
     let inserted = 0;
 
-    for (let i = 0; i < prismaRecords.length; i += this.batchProcessor.getBatchSize()) {
-      const batch = prismaRecords.slice(i, i + this.batchProcessor.getBatchSize());
+    for (let i = 0; i < crmDbRecords.length; i += this.batchProcessor.getBatchSize()) {
+      const batch = crmDbRecords.slice(i, i + this.batchProcessor.getBatchSize());
       const count = await this.batchProcessor.migrateJunctionBatch(
         this.pgClient,
         tableName,

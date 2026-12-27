@@ -1,7 +1,7 @@
 const send = jest.fn(async (): Promise<unknown> => ({ data: { id: "m1" }, error: null }));
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_SystemSettings: { findUnique: jest.fn(async () => null) },
     users: { findMany: jest.fn(async () => [{ email: "a@oxo.test" }, { email: "b@oxo.test" }, { email: null }]) },
   },

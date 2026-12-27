@@ -4,7 +4,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 async function ensureAdmin(): Promise<NextResponse | null> {
   try {
@@ -28,7 +28,7 @@ export async function PATCH(
   if (denied) return denied;
 
   const body = await request.json();
-  const taxRate = await prismadb.invoice_TaxRates.update({
+  const taxRate = await crmDb.invoice_TaxRates.update({
     where: { id },
     data: {
       ...(body.name !== undefined && { name: body.name }),
@@ -49,6 +49,6 @@ export async function DELETE(
   const denied = await ensureAdmin();
   if (denied) return denied;
 
-  await prismadb.invoice_TaxRates.delete({ where: { id } });
+  await crmDb.invoice_TaxRates.delete({ where: { id } });
   return NextResponse.json({ success: true });
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { google } from "googleapis";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { encrypt } from "@/lib/email-crypto";
 import {
   getGoogleOAuthClient,
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
       return redirectAndClearState(`${appUrl}/profile?tab=calendar&calendar=error`);
     }
 
-    await prismadb.calendarConnection.upsert({
+    await crmDb.calendarConnection.upsert({
       where: {
         userId_provider_accountEmail: {
           userId: session.user.id,

@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { crm_Activity_Type } from "@prisma/client";
+import { crm_Activity_Type } from "@/lib/supabase/models";
 import { Card, CardContent } from "@/components/ui/card";
 import { ReportPageLayout } from "@/components/reports/ReportPageLayout";
 import { ReportChart } from "@/components/reports/ReportChart";

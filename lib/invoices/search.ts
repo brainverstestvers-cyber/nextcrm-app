@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { SQL } from "@/lib/supabase/models";
 import type { InvoiceStatus } from "./permissions";
 
 export interface SearchFilters {
@@ -12,8 +12,8 @@ export interface SearchFilters {
   amountMax?: number;
 }
 
-export function buildSearchWhere(f: SearchFilters): Prisma.InvoicesWhereInput {
-  const where: Prisma.InvoicesWhereInput = {};
+export function buildSearchWhere(f: SearchFilters): SQL.Filter {
+  const where: SQL.Filter = {};
   if (f.status?.length) where.status = { in: f.status as any };
   if (f.accountId) where.accountId = f.accountId;
   if (f.seriesId) where.seriesId = f.seriesId;

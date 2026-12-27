@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     currency: { findFirst: jest.fn() },
     crm_PriceLists: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -15,12 +15,12 @@ jest.mock("@/lib/pricing/get-price", () => ({ getPrice: jest.fn() }));
 
 import { Decimal } from "decimal.js";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { writeAuditLog } from "@/lib/audit-log";
 import { getPrice } from "@/lib/pricing/get-price";
 import { checkPrice, createPriceList, deletePriceList, updatePriceList, upsertPriceListRule } from "../price-lists";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const as = (role: "user" | "manager" | "admin") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
   db.users.findUnique.mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });

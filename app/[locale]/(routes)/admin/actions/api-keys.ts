@@ -1,8 +1,8 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { encrypt, decrypt } from "@/lib/email-crypto";
-import { ApiKeyProvider } from "@prisma/client";
+import { ApiKeyProvider } from "@/lib/supabase/models";
 import {
   requireRole,
   AuthenticationError,
@@ -48,7 +48,7 @@ export async function getSystemApiKeys(): Promise<ProviderStatus[]> {
         };
       }
 
-      const row = await prismadb.apiKeys.findFirst({
+      const row = await crmDb.apiKeys.findFirst({
         where: { scope: "SYSTEM", provider },
         select: { encryptedKey: true },
       });
@@ -75,11 +75,11 @@ export async function upsertSystemApiKey(
 
   const encryptedKey = encrypt(key);
 
-  await prismadb.$transaction([
-    prismadb.apiKeys.deleteMany({
+  await crmDb.$transaction([
+    crmDb.apiKeys.deleteMany({
       where: { scope: "SYSTEM", provider },
     }),
-    prismadb.apiKeys.create({
+    crmDb.apiKeys.create({
       data: {
         scope: "SYSTEM",
         provider,
@@ -94,7 +94,7 @@ export async function upsertSystemApiKey(
 export async function deleteSystemApiKey(provider: ApiKeyProvider): Promise<void> {
   await ensureAdmin();
 
-  await prismadb.apiKeys.deleteMany({
+  await crmDb.apiKeys.deleteMany({
     where: { scope: "SYSTEM", provider },
   });
 

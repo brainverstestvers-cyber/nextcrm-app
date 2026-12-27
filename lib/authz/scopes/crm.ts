@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AuthzUser } from "../session";
 import { AuthorizationError } from "../errors";
 import { assertIdString, assertIdStrings, isIdString } from "../ids";
@@ -37,7 +37,7 @@ async function partnerCanWrite(
 const live = (opts?: WriteOptions) => (opts?.deleted ? {} : { deletedAt: null });
 
 type ContactWhere = NonNullable<
-  Parameters<typeof prismadb.crm_Contacts.updateMany>[0]
+  Parameters<typeof crmDb.crm_Contacts.updateMany>[0]
 >["where"];
 
 function contactScopedWhere(user: AuthzUser, contactId: string): ContactWhere {
@@ -60,7 +60,7 @@ export async function tryScopedUpdateContact(
   data: Record<string, string>,
 ): Promise<boolean> {
   if (isUnhandledRole(user) || !isIdString(contactId)) return false;
-  const result = await prismadb.crm_Contacts.updateMany({
+  const result = await crmDb.crm_Contacts.updateMany({
     where: contactScopedWhere(user, contactId),
     data: { ...data, updatedBy: user.id },
   });
@@ -72,12 +72,12 @@ export async function tryScopedUpdateContact(
 async function findContactInScope(user: AuthzUser, contactId: string) {
   if (isUnhandledRole(user)) return null;
   if (isManagerOrAdmin(user)) {
-    return prismadb.crm_Contacts.findFirst({
+    return crmDb.crm_Contacts.findFirst({
       where: { id: contactId },
       select: { id: true },
     });
   }
-  return prismadb.crm_Contacts.findFirst({
+  return crmDb.crm_Contacts.findFirst({
     where: {
       id: contactId,
       OR: [
@@ -92,12 +92,12 @@ async function findContactInScope(user: AuthzUser, contactId: string) {
 async function findTargetInScope(user: AuthzUser, targetId: string) {
   if (isUnhandledRole(user)) return null;
   if (isManagerOrAdmin(user)) {
-    return prismadb.crm_Targets.findFirst({
+    return crmDb.crm_Targets.findFirst({
       where: { id: targetId },
       select: { id: true },
     });
   }
-  return prismadb.crm_Targets.findFirst({
+  return crmDb.crm_Targets.findFirst({
     where: { id: targetId, created_by: user.id },
     select: { id: true },
   });
@@ -108,7 +108,7 @@ export async function assertCanReadContact(
   contactId: string,
 ): Promise<void> {
   assertIdString(contactId);
-  const row = await prismadb.crm_Contacts.findFirst({
+  const row = await crmDb.crm_Contacts.findFirst({
     where: { id: contactId, ...contactReadScopeWhere(user) },
     select: { id: true },
   });
@@ -123,7 +123,7 @@ export async function assertCanWriteContact(
   assertIdString(contactId);
   if (user.role === "partner") {
     return partnerCanWrite(user, opts, (account) =>
-      prismadb.crm_Contacts.findFirst({
+      crmDb.crm_Contacts.findFirst({
         where: { id: contactId, deletedAt: null, assigned_accounts: account },
         select: { id: true },
       }),
@@ -157,7 +157,7 @@ export async function filterAuthorizedContactIds(
 ): Promise<string[]> {
   assertIdStrings(contactIds);
   if (contactIds.length === 0) return [];
-  const rows = await prismadb.crm_Contacts.findMany({
+  const rows = await crmDb.crm_Contacts.findMany({
     where: { id: { in: contactIds }, ...contactReadScopeWhere(user) },
     select: { id: true },
   });
@@ -181,7 +181,7 @@ export async function filterAuthorizedAccountIds(
 ): Promise<string[]> {
   assertIdStrings(accountIds);
   if (accountIds.length === 0) return [];
-  const rows = await prismadb.crm_Accounts.findMany({
+  const rows = await crmDb.crm_Accounts.findMany({
     where: { id: { in: accountIds }, ...accountReadScopeWhere(user) },
     select: { id: true },
   });
@@ -194,7 +194,7 @@ export async function filterAuthorizedLeadIds(
 ): Promise<string[]> {
   assertIdStrings(leadIds);
   if (leadIds.length === 0) return [];
-  const rows = await prismadb.crm_Leads.findMany({
+  const rows = await crmDb.crm_Leads.findMany({
     where: { id: { in: leadIds }, ...leadReadScopeWhere(user) },
     select: { id: true },
   });
@@ -207,7 +207,7 @@ export async function filterAuthorizedOpportunityIds(
 ): Promise<string[]> {
   assertIdStrings(opportunityIds);
   if (opportunityIds.length === 0) return [];
-  const rows = await prismadb.crm_Opportunities.findMany({
+  const rows = await crmDb.crm_Opportunities.findMany({
     where: { id: { in: opportunityIds }, ...opportunityReadScopeWhere(user) },
     select: { id: true },
   });
@@ -220,7 +220,7 @@ export async function assertCanCancelContactEnrichment(
 ): Promise<void> {
   assertIdString(enrichmentId);
   assertHandledRole(user);
-  const row = (await prismadb.crm_Contact_Enrichment.findUnique({
+  const row = (await crmDb.crm_Contact_Enrichment.findUnique({
     where: { id: enrichmentId },
     select: { id: true, triggeredBy: true },
   })) as { id: string; triggeredBy: string | null } | null;
@@ -239,7 +239,7 @@ export async function filterAuthorizedTargetIds(
     isManagerOrAdmin(user)
       ? { id: { in: targetIds }, deletedAt: null }
       : { id: { in: targetIds }, deletedAt: null, created_by: user.id };
-  const rows = await prismadb.crm_Targets.findMany({
+  const rows = await crmDb.crm_Targets.findMany({
     where: baseWhere,
     select: { id: true },
   });
@@ -256,7 +256,7 @@ export function accountUserScopeOR(userId: string) {
   ];
 }
 
-// Build a Prisma where for "this user can read this account".
+// Build a SQL where for "this user can read this account".
 // Manager/admin: { deletedAt: null }
 // User:           { deletedAt: null, OR: accountUserScopeOR(user.id) }
 export function accountReadScopeWhere(user: AuthzUser) {
@@ -279,7 +279,7 @@ export async function assertCanReadAccount(
   accountId: string,
 ): Promise<void> {
   assertIdString(accountId);
-  const row = await prismadb.crm_Accounts.findFirst({
+  const row = await crmDb.crm_Accounts.findFirst({
     where: { id: accountId, ...accountReadScopeWhere(user) },
     select: { id: true },
   });
@@ -291,7 +291,7 @@ export async function assertCanWriteAccount(
   user: AuthzUser,
   accountId: string,
   opts?: WriteOptions,
-  db: AccountsReader = prismadb,
+  db: AccountsReader = crmDb,
 ): Promise<void> {
   assertIdString(accountId);
   if (user.role === "partner") {
@@ -400,7 +400,7 @@ export async function assertCanReadLead(
   leadId: string,
 ): Promise<void> {
   assertIdString(leadId);
-  const row = await prismadb.crm_Leads.findFirst({
+  const row = await crmDb.crm_Leads.findFirst({
     where: { id: leadId, ...leadReadScopeWhere(user) },
     select: { id: true },
   });
@@ -412,7 +412,7 @@ export async function assertCanReadOpportunity(
   opportunityId: string,
 ): Promise<void> {
   assertIdString(opportunityId);
-  const row = await prismadb.crm_Opportunities.findFirst({
+  const row = await crmDb.crm_Opportunities.findFirst({
     where: { id: opportunityId, ...opportunityReadScopeWhere(user) },
     select: { id: true },
   });
@@ -424,7 +424,7 @@ export async function assertCanReadContract(
   contractId: string,
 ): Promise<void> {
   assertIdString(contractId);
-  const row = await prismadb.crm_Contracts.findFirst({
+  const row = await crmDb.crm_Contracts.findFirst({
     where: { id: contractId, ...contractReadScopeWhere(user) },
     select: { id: true },
   });
@@ -454,7 +454,7 @@ export async function assertCanReadTargetList(
   listId: string,
 ): Promise<void> {
   assertIdString(listId);
-  const row = await prismadb.crm_TargetLists.findFirst({
+  const row = await crmDb.crm_TargetLists.findFirst({
     where: { id: listId, ...targetListReadScopeWhere(user) },
     select: { id: true },
   });
@@ -473,7 +473,7 @@ export async function assertCanWriteLead(
   assertIdString(leadId);
   if (user.role === "partner") {
     return partnerCanWrite(user, opts, (account) =>
-      prismadb.crm_Leads.findFirst({
+      crmDb.crm_Leads.findFirst({
         where: { id: leadId, deletedAt: null, assigned_accounts: account },
         select: { id: true },
       }),
@@ -484,7 +484,7 @@ export async function assertCanWriteLead(
     isManagerOrAdmin(user)
       ? { id: leadId, ...live(opts) }
       : { id: leadId, ...live(opts), OR: [{ assigned_to: user.id }, { createdBy: user.id }] };
-  const row = await prismadb.crm_Leads.findFirst({ where, select: { id: true } });
+  const row = await crmDb.crm_Leads.findFirst({ where, select: { id: true } });
   if (!row) throw new AuthorizationError();
 }
 
@@ -496,7 +496,7 @@ export async function assertCanWriteOpportunity(
   assertIdString(opportunityId);
   if (user.role === "partner") {
     return partnerCanWrite(user, opts, (account) =>
-      prismadb.crm_Opportunities.findFirst({
+      crmDb.crm_Opportunities.findFirst({
         where: { id: opportunityId, deletedAt: null, assigned_account: account },
         select: { id: true },
       }),
@@ -507,7 +507,7 @@ export async function assertCanWriteOpportunity(
     isManagerOrAdmin(user)
       ? { id: opportunityId, ...live(opts) }
       : { id: opportunityId, ...live(opts), OR: [{ assigned_to: user.id }, { createdBy: user.id }] };
-  const row = await prismadb.crm_Opportunities.findFirst({ where, select: { id: true } });
+  const row = await crmDb.crm_Opportunities.findFirst({ where, select: { id: true } });
   if (!row) throw new AuthorizationError();
 }
 
@@ -522,7 +522,7 @@ export async function assertCanWriteContract(
     isManagerOrAdmin(user)
       ? { id: contractId, ...live(opts) }
       : { id: contractId, ...live(opts), OR: [{ assigned_to: user.id }, { createdBy: user.id }] };
-  const row = await prismadb.crm_Contracts.findFirst({ where, select: { id: true } });
+  const row = await crmDb.crm_Contracts.findFirst({ where, select: { id: true } });
   if (!row) throw new AuthorizationError();
 }
 
@@ -538,7 +538,7 @@ export async function assertCanWriteTargetList(
     isManagerOrAdmin(user)
       ? { id: listId, ...live(opts) }
       : { id: listId, ...live(opts), created_by: user.id };
-  const row = await prismadb.crm_TargetLists.findFirst({ where, select: { id: true } });
+  const row = await crmDb.crm_TargetLists.findFirst({ where, select: { id: true } });
   if (!row) throw new AuthorizationError();
 }
 
@@ -553,7 +553,7 @@ export async function assertCanWriteCrmTask(
   assertIdString(taskId);
   if (user.role === "partner") {
     return partnerCanWrite(user, opts, (account) =>
-      prismadb.crm_Accounts_Tasks.findFirst({
+      crmDb.crm_Accounts_Tasks.findFirst({
         where: {
           id: taskId,
           OR: [{ crm_accounts: account }, { opportunity: { assigned_account: account } }],
@@ -567,7 +567,7 @@ export async function assertCanWriteCrmTask(
     isManagerOrAdmin(user)
       ? { id: taskId }
       : { id: taskId, OR: [{ createdBy: user.id }, { user: user.id }] };
-  const row = await prismadb.crm_Accounts_Tasks.findFirst({ where, select: { id: true } });
+  const row = await crmDb.crm_Accounts_Tasks.findFirst({ where, select: { id: true } });
   if (!row) throw new AuthorizationError();
 }
 
@@ -603,7 +603,7 @@ export async function assertCanWriteOpportunityLineItem(
   lineItemId: string,
 ): Promise<void> {
   assertIdString(lineItemId);
-  const row = await prismadb.crm_OpportunityLineItems.findUnique({
+  const row = await crmDb.crm_OpportunityLineItems.findUnique({
     where: { id: lineItemId },
     select: { opportunityId: true },
   });
@@ -616,7 +616,7 @@ export async function assertCanWriteContractLineItem(
   lineItemId: string,
 ): Promise<void> {
   assertIdString(lineItemId);
-  const row = await prismadb.crm_ContractLineItems.findUnique({
+  const row = await crmDb.crm_ContractLineItems.findUnique({
     where: { id: lineItemId },
     select: { contractId: true },
   });
@@ -699,7 +699,7 @@ export async function assertCanReadDocument(
   documentId: string,
 ): Promise<void> {
   assertIdString(documentId);
-  const row = await prismadb.documents.findFirst({
+  const row = await crmDb.documents.findFirst({
     where: { id: documentId, ...documentReadScopeWhere(user) },
     select: { id: true },
   });
@@ -721,7 +721,7 @@ export async function filterAuthorizedDocumentIds(
 ): Promise<string[]> {
   assertIdStrings(documentIds);
   if (documentIds.length === 0) return [];
-  const rows = await prismadb.documents.findMany({
+  const rows = await crmDb.documents.findMany({
     where: { id: { in: documentIds }, ...documentReadScopeWhere(user) },
     select: { id: true },
   });
@@ -758,8 +758,8 @@ export async function assertCanReadActivityForEntity(
     const account = partnerAccountWhere(user.id);
     const row =
       type === "account"
-        ? await prismadb.crm_Accounts.findFirst({ where: { id: entityId, ...account }, select: { id: true } })
-        : await prismadb.crm_Contacts.findFirst({
+        ? await crmDb.crm_Accounts.findFirst({ where: { id: entityId, ...account }, select: { id: true } })
+        : await crmDb.crm_Contacts.findFirst({
             where: { id: entityId, deletedAt: null, assigned_accounts: account },
             select: { id: true },
           });
@@ -818,7 +818,7 @@ export async function assertCanReadCampaign(
   id: string,
 ): Promise<void> {
   assertIdString(id);
-  const row = await prismadb.crm_campaigns.findFirst({
+  const row = await crmDb.crm_campaigns.findFirst({
     where: { id, ...campaignReadScopeWhere(user) },
     select: { id: true },
   });
@@ -838,7 +838,7 @@ export async function assertCanReadTemplate(
   id: string,
 ): Promise<void> {
   assertIdString(id);
-  const row = await prismadb.crm_campaign_templates.findFirst({
+  const row = await crmDb.crm_campaign_templates.findFirst({
     where: { id, ...campaignTemplateReadScopeWhere(user) },
     select: { id: true },
   });
@@ -890,7 +890,7 @@ export async function assertCanReadBoard(
   boardId: string,
 ): Promise<void> {
   assertIdString(boardId);
-  const row = await prismadb.boards.findFirst({
+  const row = await crmDb.boards.findFirst({
     where: { id: boardId, ...boardReadScopeWhere(user) },
     select: { id: true },
   });
@@ -902,7 +902,7 @@ export async function assertCanWriteBoard(
   boardId: string,
 ): Promise<void> {
   assertIdString(boardId);
-  const row = await prismadb.boards.findFirst({
+  const row = await crmDb.boards.findFirst({
     where: { id: boardId, ...boardWriteScopeWhere(user) },
     select: { id: true },
   });
@@ -914,7 +914,7 @@ export async function assertCanReadTask(
   taskId: string,
 ): Promise<void> {
   assertIdString(taskId);
-  const task = await prismadb.tasks.findUnique({
+  const task = await crmDb.tasks.findUnique({
     where: { id: taskId },
     select: {
       assigned_section: {
@@ -932,7 +932,7 @@ export async function assertCanWriteTask(
   taskId: string,
 ): Promise<void> {
   assertIdString(taskId);
-  const task = await prismadb.tasks.findUnique({
+  const task = await crmDb.tasks.findUnique({
     where: { id: taskId },
     select: {
       user: true,
@@ -969,14 +969,14 @@ export async function assertCanWriteActivity(
   assertIdString(activityId);
   if (user.role === "partner") {
     if (!opts?.partnerEdit) throw new AuthorizationError();
-    const links = await prismadb.crm_ActivityLinks.findMany({
+    const links = await crmDb.crm_ActivityLinks.findMany({
       where: { activityId, activity: { deletedAt: null } },
       select: { entityType: true, entityId: true },
     });
     return assertPartnerCanLinkActivity(user, links);
   }
   assertHandledRole(user);
-  const activity = await prismadb.crm_Activities.findFirst({
+  const activity = await crmDb.crm_Activities.findFirst({
     where: { id: activityId, deletedAt: null },
     select: { createdBy: true },
   });

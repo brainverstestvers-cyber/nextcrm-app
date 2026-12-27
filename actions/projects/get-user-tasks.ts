@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   AuthenticationError,
@@ -21,7 +21,7 @@ export const getUserTasks = async (userId: string) => {
   // Any role without rules here (partner) gets nothing.
   if (isUnhandledRole(user)) return [];
 
-  const data = await prismadb.tasks.findMany({
+  const data = await crmDb.tasks.findMany({
     where: {
       user: userId,
     },

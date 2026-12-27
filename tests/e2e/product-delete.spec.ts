@@ -19,7 +19,6 @@ async function selectFormOption(page: Page, fieldLabel: string, optionName: stri
 
 async function createDisposableProduct(page: Page, name: string) {
   await page.goto("/en/crm/products");
-  await page.waitForLoadState("networkidle", { timeout: 15000 });
 
   await page.locator('button:has-text("+")').click();
   await waitForSheet(page);

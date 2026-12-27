@@ -1,4 +1,4 @@
-import type { DbClient } from "@/lib/prisma";
+import type { DbClient } from "@/lib/supabase/db";
 
 export function formatNumber(template: string, year: number, counter: number): string {
   return template

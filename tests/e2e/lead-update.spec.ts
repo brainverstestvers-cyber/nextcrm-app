@@ -19,8 +19,7 @@ test.describe("Update Lead", () => {
     page,
   }) => {
     await page.goto("/en/crm/leads");
-    await page.waitForURL(/crm\/leads/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/leads/);
 
     const firstRow = page
       .getByTestId("leads-table")

@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { mapLegacyRole } from "@/lib/authz";
 import { canReadInvoice, type InvoiceStatus } from "@/lib/invoices/permissions";
@@ -19,7 +19,7 @@ interface SendInvoiceEmailInput {
 export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
   const user = await getUser();
 
-  const invoice = await prismadb.invoices.findUniqueOrThrow({
+  const invoice = await crmDb.invoices.findUniqueOrThrow({
     where: { id: input.invoiceId },
     select: {
       id: true,
@@ -87,7 +87,7 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
   if (!delivery.sent) return { success: false };
 
   // SENT only where the invoice is still ISSUED: it may have been paid or cancelled during the send
-  await prismadb.$transaction(async (tx) => {
+  await crmDb.$transaction(async (tx) => {
     const { count } = await tx.invoices.updateMany({
       where: { id: invoice.id, status: "ISSUED" },
       data: { status: "SENT" },

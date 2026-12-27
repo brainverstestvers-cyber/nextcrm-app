@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     invoice_TaxRates: {
       update: jest.fn(),
@@ -11,18 +11,18 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { PATCH, DELETE } from "../route";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedFindUser = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedFindUser = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const mockedUpdate = prismadb.invoice_TaxRates.update as jest.MockedFunction<
-  typeof prismadb.invoice_TaxRates.update
+const mockedUpdate = crmDb.invoice_TaxRates.update as jest.MockedFunction<
+  typeof crmDb.invoice_TaxRates.update
 >;
-const mockedDelete = prismadb.invoice_TaxRates.delete as jest.MockedFunction<
-  typeof prismadb.invoice_TaxRates.delete
+const mockedDelete = crmDb.invoice_TaxRates.delete as jest.MockedFunction<
+  typeof crmDb.invoice_TaxRates.delete
 >;
 
 beforeEach(() => jest.clearAllMocks());

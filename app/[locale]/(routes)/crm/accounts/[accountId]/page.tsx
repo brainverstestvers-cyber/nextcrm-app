@@ -41,7 +41,7 @@ import {
   crm_Contracts,
   crm_Leads,
   crm_Opportunities,
-} from "@prisma/client";
+} from "@/lib/supabase/models";
 
 import AccountsTasksView from "./components/TasksView";
 import ContractsView from "../../components/ContractsView";

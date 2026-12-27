@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { MINIO_BUCKET, MINIO_PUBLIC_URL } from "@/lib/minio";
 import { isDocumentKey } from "./file-key";
 
@@ -11,7 +11,7 @@ import { isDocumentKey } from "./file-key";
 export async function newDocumentFile(key: string) {
   const taken =
     isDocumentKey(key) &&
-    (await prismadb.documents.count({
+    (await crmDb.documents.count({
       where: {
         OR: [
           { key },

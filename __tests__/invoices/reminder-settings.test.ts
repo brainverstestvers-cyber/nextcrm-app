@@ -1,4 +1,4 @@
-jest.mock("@/lib/prisma", () => ({ prismadb: { invoice_Settings: { findFirst: jest.fn(async () => ({ id: "s1" })), update: jest.fn() } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { invoice_Settings: { findFirst: jest.fn(async () => ({ id: "s1" })), update: jest.fn() } } }));
 jest.mock("@/lib/authz", () => ({
   requireRole: jest.fn(),
   AuthenticationError: class extends Error {},
@@ -7,7 +7,7 @@ jest.mock("@/lib/authz", () => ({
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AuthorizationError, requireRole } from "@/lib/authz";
 import { saveInvoiceSettings, type InvoiceSettingsInput } from "@/app/[locale]/(routes)/admin/invoices/settings/_actions/invoice-settings";
 
@@ -18,7 +18,7 @@ const save = (reminderDays: number[]) =>
     ...Object.fromEntries(["bankName", "bankAccount", "iban", "swift", "footerText", "companyVatId", "companyTaxId", "companyEmail", "companyPhone", "companyWebsite"].map((k) => [k, null])),
   } as InvoiceSettingsInput);
 
-const update = prismadb.invoice_Settings.update as jest.Mock;
+const update = crmDb.invoice_Settings.update as jest.Mock;
 beforeEach(() => jest.clearAllMocks());
 
 it.each([

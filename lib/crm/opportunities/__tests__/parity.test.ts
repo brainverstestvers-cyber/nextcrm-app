@@ -1,6 +1,6 @@
 // The server action and the MCP tool are two doors to the same opportunity
 // service, so each operation must leave the same side effects: audit row, Inngest
-// event and assignee email. Prisma, the mailer, Inngest and the exchange rate are
+// event and assignee email. SQL, the mailer, Inngest and the exchange rate are
 // mocked; the authz checks, the approval gate, the diff and the service run for real.
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
@@ -15,8 +15,8 @@ jest.mock("@/lib/audit-log", () => ({
   ...jest.requireActual("@/lib/audit-log"),
   writeAuditLog: jest.fn(async () => undefined),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), findFirst: jest.fn() },
     crm_Opportunities: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
@@ -26,7 +26,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import sendEmail from "@/lib/sendmail";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -35,7 +35,7 @@ import { updateOpportunity } from "@/actions/crm/opportunities/update-opportunit
 import { deleteOpportunity } from "@/actions/crm/opportunities/delete-opportunity";
 import { crmOpportunityTools } from "@/lib/mcp/tools/crm-opportunities";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const OWNER = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
 const REP = "22222222-2222-4222-8222-222222222222";
 const OPP = "33333333-3333-4333-8333-333333333333";
@@ -48,7 +48,7 @@ const STORED = {
   last_activity_by: OWNER.id, deletedAt: null, deletedBy: null,
 };
 
-// Prisma ignores undefined keys; the mocks do too, so the diff sees what the database would.
+// SQL ignores undefined keys; the mocks do too, so the diff sees what the database would.
 const defined = (data: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
 
@@ -65,7 +65,7 @@ function signIn(user: Caller) {
   db.users.findUnique.mockResolvedValue({ id: user.id, role: user.role });
 }
 
-// A small evaluator for the Prisma `where` shapes the authz scopes build (equality,
+// A small evaluator for the SQL `where` shapes the authz scopes build (equality,
 // OR, NOT, the assigned_account relation, `some` on a list relation), so the real
 // scope checks decide who may write. List relations (watchers, partner_own_users)
 // are empty here.

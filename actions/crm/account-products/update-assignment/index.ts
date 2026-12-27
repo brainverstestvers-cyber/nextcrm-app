@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanWriteAccount,
@@ -24,7 +24,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
   const userId = user.id;
   const { id, ...updateData } = data;
 
-  const existing = await prismadb.crm_AccountProducts.findUnique({ where: { id } });
+  const existing = await crmDb.crm_AccountProducts.findUnique({ where: { id } });
   if (!existing) {
     return { error: "Assignment not found" };
   }
@@ -46,7 +46,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
       return { error: "Renewal date must be after start date" };
     }
 
-    const assignment = await prismadb.crm_AccountProducts.update({
+    const assignment = await crmDb.crm_AccountProducts.update({
       where: { id },
       data: {
         ...(updateData.quantity !== undefined && { quantity: updateData.quantity }),

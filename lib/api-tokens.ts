@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 const TOKEN_PREFIX = "nxtc__";
 const TOKEN_BYTES = 24; // 48 hex chars
@@ -14,7 +14,7 @@ export async function generateApiToken(
   name: string,
   expiresAt?: Date
 ): Promise<{ rawToken: string; tokenId: string }> {
-  const activeCount = await prismadb.apiToken.count({
+  const activeCount = await crmDb.apiToken.count({
     where: {
       userId,
       revokedAt: null,
@@ -31,7 +31,7 @@ export async function generateApiToken(
   const tokenHash = hashToken(rawToken);
   const tokenPrefix = rawSuffix.slice(0, 8);
 
-  const created = await prismadb.apiToken.create({
+  const created = await crmDb.apiToken.create({
     data: {
       name,
       tokenHash,
@@ -48,7 +48,7 @@ export async function validateApiToken(rawToken: string): Promise<string> {
   if (!rawToken.startsWith("nxtc__")) throw new Error("Invalid token");
   const tokenHash = hashToken(rawToken);
 
-  const token = await prismadb.apiToken.findUnique({
+  const token = await crmDb.apiToken.findUnique({
     where: { tokenHash },
   });
 
@@ -58,7 +58,7 @@ export async function validateApiToken(rawToken: string): Promise<string> {
 
   // Fire-and-forget lastUsedAt update — failures are intentionally silenced
   void Promise.resolve(
-    prismadb.apiToken.update({ where: { id: token.id }, data: { lastUsedAt: new Date() } })
+    crmDb.apiToken.update({ where: { id: token.id }, data: { lastUsedAt: new Date() } })
   ).catch(() => {});
 
   return token.userId;
@@ -68,17 +68,17 @@ export async function revokeApiToken(
   tokenId: string,
   userId: string
 ): Promise<void> {
-  const token = await prismadb.apiToken.findUnique({ where: { id: tokenId } });
+  const token = await crmDb.apiToken.findUnique({ where: { id: tokenId } });
   if (!token || token.userId !== userId) throw new Error("Not found");
 
-  await prismadb.apiToken.update({
+  await crmDb.apiToken.update({
     where: { id: tokenId },
     data: { revokedAt: new Date() },
   });
 }
 
 export async function revokeAllApiTokens(userId: string): Promise<number> {
-  const { count } = await prismadb.apiToken.updateMany({
+  const { count } = await crmDb.apiToken.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
@@ -86,7 +86,7 @@ export async function revokeAllApiTokens(userId: string): Promise<number> {
 }
 
 export async function listApiTokens(userId: string) {
-  return prismadb.apiToken.findMany({
+  return crmDb.apiToken.findMany({
     where: { userId },
     select: {
       id: true,

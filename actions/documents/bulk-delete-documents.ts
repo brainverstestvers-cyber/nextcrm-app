@@ -4,7 +4,7 @@ import {
   filterWritableDocumentIds,
   AuthenticationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { minioClient, MINIO_BUCKET } from "@/lib/minio";
@@ -26,7 +26,7 @@ export async function bulkDeleteDocuments(documentIds: string[]) {
     throw new Error("Forbidden");
   }
 
-  const documents = await prismadb.documents.findMany({
+  const documents = await crmDb.documents.findMany({
     where: { id: { in: documentIds } },
     select: { id: true, key: true },
   });
@@ -41,7 +41,7 @@ export async function bulkDeleteDocuments(documentIds: string[]) {
   );
 
   // Delete from DB (cascade handles chunks, embeddings, junction tables)
-  await prismadb.documents.deleteMany({
+  await crmDb.documents.deleteMany({
     where: { id: { in: documentIds } },
   });
 

@@ -1,12 +1,12 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import InviteUserEmail from "@/emails/InviteUser";
 import resendHelper from "@/lib/resend";
 import { deliver } from "@/lib/deliver";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/audit-log";
 import { emailTranslator } from "@/lib/email-i18n";
-import { Language, type Users } from "@prisma/client";
+import { Language, type Users } from "@/lib/supabase/models";
 import type en from "@/locales/en.json";
 import {
   requireRole,
@@ -30,7 +30,7 @@ export const inviteUser = async (data: {
     throw e;
   }
 
-  const inviter = await prismadb.users.findUnique({
+  const inviter = await crmDb.users.findUnique({
     where: { id: actor.id },
     select: { name: true },
   });
@@ -48,7 +48,7 @@ export const inviteUser = async (data: {
     return { error: "notConfigured" };
   }
 
-  const checkexisting = await prismadb.users.findFirst({
+  const checkexisting = await crmDb.users.findFirst({
     where: { email },
   });
 
@@ -57,7 +57,7 @@ export const inviteUser = async (data: {
   }
 
   try {
-    const user = await prismadb.users.create({
+    const user = await crmDb.users.create({
       data: {
         name,
         email,

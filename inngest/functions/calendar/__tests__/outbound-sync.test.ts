@@ -2,8 +2,8 @@ jest.mock("@/inngest/client", () => ({
   inngest: { createFunction: jest.fn((_config: unknown, handler: unknown) => handler) },
 }));
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Activities: { findUnique: jest.fn(), update: jest.fn() },
     crm_CalendarEvents: {
       findMany: jest.fn(),
@@ -17,7 +17,7 @@ jest.mock("@/lib/prisma", () => ({
       update: jest.fn(),
     },
     // The repoint + soft-delete pair is issued as one atomic batch; the mock
-    // just awaits the operations the way Prisma would.
+    // just awaits the operations the way SQL would.
     $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   },
 }));
@@ -37,7 +37,7 @@ jest.mock("@/inngest/functions/calendar/google-sync-connection", () => ({
 }));
 
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getCalendarClientForConnection } from "@/lib/crm/calendar/google";
 import {
   decideOutboundAction,
@@ -52,16 +52,16 @@ import { calendarOutboundSync } from "../outbound-sync";
 // mock's call history.
 const registeredConfig = (inngest.createFunction as jest.Mock).mock.calls[0][0];
 
-const findActivity = prismadb.crm_Activities.findUnique as jest.Mock;
-const updateActivity = prismadb.crm_Activities.update as jest.Mock;
-const findMappingRows = prismadb.crm_CalendarEvents.findMany as jest.Mock;
-const findMappingByExternalId = prismadb.crm_CalendarEvents.findUnique as jest.Mock;
-const updateMapping = prismadb.crm_CalendarEvents.update as jest.Mock;
-const updateManyMapping = prismadb.crm_CalendarEvents.updateMany as jest.Mock;
-const createMapping = prismadb.crm_CalendarEvents.create as jest.Mock;
-const findConnection = prismadb.calendarConnection.findFirst as jest.Mock;
-const updateConnection = prismadb.calendarConnection.update as jest.Mock;
-const transaction = prismadb.$transaction as unknown as jest.Mock;
+const findActivity = crmDb.crm_Activities.findUnique as jest.Mock;
+const updateActivity = crmDb.crm_Activities.update as jest.Mock;
+const findMappingRows = crmDb.crm_CalendarEvents.findMany as jest.Mock;
+const findMappingByExternalId = crmDb.crm_CalendarEvents.findUnique as jest.Mock;
+const updateMapping = crmDb.crm_CalendarEvents.update as jest.Mock;
+const updateManyMapping = crmDb.crm_CalendarEvents.updateMany as jest.Mock;
+const createMapping = crmDb.crm_CalendarEvents.create as jest.Mock;
+const findConnection = crmDb.calendarConnection.findFirst as jest.Mock;
+const updateConnection = crmDb.calendarConnection.update as jest.Mock;
+const transaction = crmDb.$transaction as unknown as jest.Mock;
 const getClient = getCalendarClientForConnection as jest.Mock;
 const decide = decideOutboundAction as jest.Mock;
 const build = buildOutboundEvent as jest.Mock;
@@ -688,7 +688,7 @@ describe("calendarOutboundSync", () => {
       const { result } = run("act1");
       await expect(result).rejects.toThrow("dup");
       expect(updateMapping).not.toHaveBeenCalled();
-      // A Prisma-side conflict is not a connection-level sync error.
+      // A SQL-side conflict is not a connection-level sync error.
       expect(updateConnection).not.toHaveBeenCalled();
     });
   });

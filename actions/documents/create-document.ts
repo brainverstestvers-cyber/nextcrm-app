@@ -5,7 +5,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { inngest } from "@/inngest/client";
 import { newDocumentFile } from "@/lib/documents/new-document-file";
@@ -39,7 +39,7 @@ export async function createDocument(input: CreateDocumentInput) {
 
   const file = await newDocumentFile(input.key);
 
-  const document = await prismadb.documents.create({
+  const document = await crmDb.documents.create({
     data: {
       v: 0,
       document_name: input.name,

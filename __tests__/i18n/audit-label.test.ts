@@ -1,7 +1,8 @@
+import catalog from "@/lib/supabase/catalog.json";
 import fs from "node:fs";
 import path from "node:path";
 import { createTranslator } from "next-intl";
-import { Prisma, crm_AuditLog_Action } from "@prisma/client";
+import { SQL, crm_AuditLog_Action } from "@/lib/supabase/models";
 import { auditLabel } from "@/lib/audit-label";
 import type { AuditEntityType } from "@/lib/audit-log";
 import { intlLocale } from "@/i18n/intl-locale";
@@ -56,7 +57,7 @@ const MODELS = {
   user: null,
   target: "crm_Targets",
   target_list: "crm_TargetLists",
-} satisfies Record<AuditEntityType, Prisma.ModelName | null>;
+} satisfies Record<AuditEntityType, SQL.ModelName | null>;
 
 // The log stores these names as text, so i18n:check does not see a missing label.
 describe("labels of what the log records", () => {
@@ -71,8 +72,7 @@ describe("labels of what the log records", () => {
   const INTERNAL = ["id", "updatedAt", "updatedBy", "createdAt", "createdBy", "created_on", "cratedAt", "v", "deletedAt", "deletedBy"];
 
   it.each(Object.values(MODELS).filter((name) => name !== null))("every field of %s", (name) => {
-    const model = Prisma.dmmf.datamodel.models.find((m) => m.name === name);
-    const fields = model!.fields.filter((f) => f.kind !== "object" && !INTERNAL.includes(f.name)).map((f) => f.name);
+    const fields = Object.keys(catalog[name!].fields).filter(k => !INTERNAL.includes(k));
     expect(fields.length).toBeGreaterThan(0);
     expect(unlabelled(fields, en.AuditLog.field)).toEqual([]);
   });

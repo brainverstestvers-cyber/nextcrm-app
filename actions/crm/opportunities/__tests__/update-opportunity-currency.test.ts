@@ -10,8 +10,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
   PARTNER_EDIT: { partnerEdit: true },
   assertCanWriteOpportunity: jest.fn(),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: { update: jest.fn(), findUnique: jest.fn() },
     crm_Opportunities_Sales_Stages: { findUnique: jest.fn() },
     users: { findFirst: jest.fn() },
@@ -31,7 +31,7 @@ jest.mock("@/lib/currency", () => ({
 }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { requireAuthenticated } from "@/lib/authz";
 import { assertCanWriteOpportunity } from "@/lib/authz/scopes/crm";
@@ -43,21 +43,21 @@ describe("updateOpportunity currency handling", () => {
     (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
     (requireAuthenticated as jest.Mock).mockResolvedValue({ id: "u1", role: "admin" });
     (assertCanWriteOpportunity as jest.Mock).mockResolvedValue(undefined);
-    (prismadb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({ id: "opp-1" });
-    (prismadb.crm_Opportunities.update as jest.Mock).mockResolvedValue({ id: "opp-1" });
+    (crmDb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({ id: "opp-1" });
+    (crmDb.crm_Opportunities.update as jest.Mock).mockResolvedValue({ id: "opp-1" });
   });
 
   it("omits currency when the form sends an empty string (no-currency deal)", async () => {
     // The update form defaults null FK fields to "" — writing "" to the
     // Currency FK column fails; it must be dropped like the other FKs.
     await updateOpportunity({ id: "opp-1", name: "Deal", currency: "" } as any);
-    const data = (prismadb.crm_Opportunities.update as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.update as jest.Mock).mock.calls[0][0].data;
     expect(data.currency).toBeUndefined();
   });
 
   it("passes currency through when set", async () => {
     await updateOpportunity({ id: "opp-1", name: "Deal", currency: "USD" } as any);
-    const data = (prismadb.crm_Opportunities.update as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Opportunities.update as jest.Mock).mock.calls[0][0].data;
     expect(data.currency).toBe("USD");
   });
 });
@@ -66,28 +66,28 @@ describe("updateOpportunity approval gate", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
-    (prismadb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({
       id: "opp-1", sales_stage: "s-old", approval_status: "NONE",
     });
-    (prismadb.crm_Opportunities.update as jest.Mock).mockResolvedValue({ id: "opp-1" });
+    (crmDb.crm_Opportunities.update as jest.Mock).mockResolvedValue({ id: "opp-1" });
   });
 
   it("blocks moving an unapproved deal into a qualified-kind stage", async () => {
-    (prismadb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
       stage_kind: "qualified",
     });
     const res = await updateOpportunity({
       id: "opp-1", name: "Deal", sales_stage: "s-qualified",
     } as any);
     expect(res.error).toContain("approval");
-    expect(prismadb.crm_Opportunities.update).not.toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.update).not.toHaveBeenCalled();
   });
 
   it("allows the move when the deal is APPROVED", async () => {
-    (prismadb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities.findUnique as jest.Mock).mockResolvedValue({
       id: "opp-1", sales_stage: "s-old", approval_status: "APPROVED",
     });
-    (prismadb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Opportunities_Sales_Stages.findUnique as jest.Mock).mockResolvedValue({
       stage_kind: "qualified",
     });
     const res = await updateOpportunity({

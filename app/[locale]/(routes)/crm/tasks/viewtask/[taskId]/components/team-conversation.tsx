@@ -29,7 +29,7 @@ import { addComment } from "@/actions/crm/tasks/add-comment";
 
 // Shape matches the `comments` relation select in actions/crm/account/get-task.ts.
 // Kept permissive on the nullable user fields because the relation returns
-// `name` and `avatar` as `string | null` straight out of Prisma.
+// `name` and `avatar` as `string | null` straight out of SQL.
 interface TeamConversationsProps {
   data: Array<{
     id: string;

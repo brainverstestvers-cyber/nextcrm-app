@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { users: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { users: { findUnique: jest.fn() } },
 }));
 
 jest.mock("@/actions/reports/sales", () => ({
@@ -29,13 +29,13 @@ jest.mock("@/actions/reports/export-csv", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import * as salesActions from "@/actions/reports/sales";
 import { GET } from "../route";
 
 const gs = getSession as jest.MockedFunction<typeof getSession>;
-const fu = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const fu = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
 
 beforeEach(() => jest.clearAllMocks());

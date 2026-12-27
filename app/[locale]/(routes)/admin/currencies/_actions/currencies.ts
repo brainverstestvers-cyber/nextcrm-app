@@ -1,9 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
-import { ExchangeRateSource } from "@prisma/client";
+import { ExchangeRateSource } from "@/lib/supabase/models";
 import { requireRole, AuthenticationError, AuthorizationError } from "@/lib/authz";
 
 async function ensureAdmin(): Promise<{ error: string } | null> {
@@ -50,7 +50,7 @@ const rateSchema = z.object({
 export async function getCurrencies(): Promise<CurrencyValue[]> {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  const currencies = await prismadb.currency.findMany({ orderBy: { code: "asc" } });
+  const currencies = await crmDb.currency.findMany({ orderBy: { code: "asc" } });
   return currencies.map((c) => ({
     code: c.code,
     name: c.name,
@@ -63,7 +63,7 @@ export async function getCurrencies(): Promise<CurrencyValue[]> {
 export async function getExchangeRatesAdmin(): Promise<ExchangeRateValue[]> {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  const rates = await prismadb.exchangeRate.findMany({
+  const rates = await crmDb.exchangeRate.findMany({
     orderBy: [{ fromCurrency: "asc" }, { toCurrency: "asc" }],
   });
   return rates.map((r) => ({
@@ -81,24 +81,24 @@ export async function createCurrency(data: { code: string; name: string; symbol:
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
   const parsed = currencySchema.parse(data);
-  await prismadb.currency.create({ data: { ...parsed, isEnabled: true, isDefault: false } });
+  await crmDb.currency.create({ data: { ...parsed, isEnabled: true, isDefault: false } });
   revalidatePath("/", "layout");
 }
 
 export async function toggleCurrency(code: string, isEnabled: boolean) {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  await prismadb.currency.update({ where: { code }, data: { isEnabled } });
+  await crmDb.currency.update({ where: { code }, data: { isEnabled } });
   revalidatePath("/", "layout");
 }
 
 export async function setDefaultCurrency(code: string) {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  await prismadb.$transaction([
-    prismadb.currency.updateMany({ data: { isDefault: false } }),
-    prismadb.currency.update({ where: { code }, data: { isDefault: true, isEnabled: true } }),
-    prismadb.crm_SystemSettings.upsert({
+  await crmDb.$transaction([
+    crmDb.currency.updateMany({ data: { isDefault: false } }),
+    crmDb.currency.update({ where: { code }, data: { isDefault: true, isEnabled: true } }),
+    crmDb.crm_SystemSettings.upsert({
       where: { key: "default_currency" },
       update: { value: code },
       create: { key: "default_currency", value: code },
@@ -115,7 +115,7 @@ export async function updateExchangeRate(data: {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
   const parsed = rateSchema.parse(data);
-  await prismadb.exchangeRate.upsert({
+  await crmDb.exchangeRate.upsert({
     where: {
       fromCurrency_toCurrency: {
         fromCurrency: parsed.fromCurrency,
@@ -141,7 +141,7 @@ export async function updateExchangeRate(data: {
 export async function getEcbAutoUpdate(): Promise<boolean> {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  const setting = await prismadb.crm_SystemSettings.findUnique({
+  const setting = await crmDb.crm_SystemSettings.findUnique({
     where: { key: "ecb_auto_update" },
   });
   return setting?.value === "true";
@@ -150,7 +150,7 @@ export async function getEcbAutoUpdate(): Promise<boolean> {
 export async function setEcbAutoUpdate(enabled: boolean) {
   const denied = await ensureAdmin();
   if (denied) throw new Error(denied.error);
-  await prismadb.crm_SystemSettings.upsert({
+  await crmDb.crm_SystemSettings.upsert({
     where: { key: "ecb_auto_update" },
     update: { value: enabled ? "true" : "false" },
     create: { key: "ecb_auto_update", value: enabled ? "true" : "false" },

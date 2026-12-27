@@ -5,7 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { crm_Opportunities } from "@prisma/client";
+import { crm_Opportunities } from "@/lib/supabase/models";
 import {
   CalendarDays,
   ClipboardList,
@@ -18,7 +18,7 @@ import {
   User,
 } from "lucide-react";
 import { Clapperboard } from "lucide-react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getAllCrmData } from "@/actions/crm/get-crm-data";
 import { OpportunityDetailActions } from "./OpportunityDetailActions";
 import RequestApprovalButton from "./RequestApprovalButton";
@@ -29,7 +29,7 @@ import { appLocale, intlLocale } from "@/i18n/intl-locale";
 import { isolate } from "@/i18n/isolate";
 import { formatInAppTimeZone } from "@/i18n/time-zone";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import { cookies } from "next/headers";
 import { serializeDecimals } from "@/lib/serialize-decimals";
 
@@ -49,7 +49,7 @@ export async function BasicView({ data }: OppsViewProps) {
   const tf = await getTranslations("CrmOpportunityForm");
   const tc = await getTranslations("Common");
   const locale = intlLocale(appLocale(await getLocale()));
-  const users = await prismadb.users.findMany();
+  const users = await crmDb.users.findMany();
   const crmData = await getAllCrmData();
   const { saleTypes, saleStages, campaigns, currencies } = crmData;
   const cookieStore = await cookies();

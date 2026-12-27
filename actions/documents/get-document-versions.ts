@@ -5,7 +5,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 export async function getDocumentVersions(documentId: string) {
   let user;
@@ -24,7 +24,7 @@ export async function getDocumentVersions(documentId: string) {
     throw e;
   }
 
-  const versions = await prismadb.documents.findMany({
+  const versions = await crmDb.documents.findMany({
     where: {
       OR: [
         { id: documentId },

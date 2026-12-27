@@ -16,8 +16,8 @@ export function assertHandledRole(user: AuthzUser): void {
 }
 
 /**
- * A Prisma where that matches no rows: an OR whose only branch is false.
- * Not a bare `OR: []`: Prisma treats an empty OR as "no rows" at the top of a
+ * A SQL where that matches no rows: an OR whose only branch is false.
+ * Not a bare `OR: []`: SQL treats an empty OR as "no rows" at the top of a
  * where, but as "all rows" inside `AND: [...]` (checked on Postgres).
  */
 export const NO_ROWS = { OR: [{ id: { in: [] as string[] } }] };

@@ -1,7 +1,7 @@
 "use server";
 import { getSession } from "@/lib/auth-server";
 import { emailTranslator } from "@/lib/email-i18n";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import NewTaskFromProject from "@/emails/NewTaskFromProject";
 import { deliver } from "@/lib/deliver";
@@ -41,7 +41,7 @@ export const createTaskInBoard = async (data: {
   try {
     await assertCanWriteBoard(authzUser, boardId);
     assertIdString(section);
-    const sec = await prismadb.sections.findUnique({ where: { id: section }, select: { board: true } });
+    const sec = await crmDb.sections.findUnique({ where: { id: section }, select: { board: true } });
     if (sec?.board !== boardId) throw new AuthorizationError();
     if (user && user !== authzUser.id) await assertAssignableUser(authzUser, user);
   } catch (e) {
@@ -52,11 +52,11 @@ export const createTaskInBoard = async (data: {
   // Quick-add path: no title/user/priority/content - create a blank task
   if (!title || !user || !priority || !content) {
     try {
-      const tasksCount = await prismadb.tasks.count({
+      const tasksCount = await crmDb.tasks.count({
         where: { section },
       });
 
-      await prismadb.tasks.create({
+      await crmDb.tasks.create({
         data: {
           v: 0,
           priority: "normal",
@@ -71,7 +71,7 @@ export const createTaskInBoard = async (data: {
         },
       });
 
-      await prismadb.boards.update({
+      await crmDb.boards.update({
         where: { id: boardId },
         data: { updatedAt: new Date() },
       });
@@ -86,11 +86,11 @@ export const createTaskInBoard = async (data: {
 
   // Full-detail path
   try {
-    const tasksCount = await prismadb.tasks.count({
+    const tasksCount = await crmDb.tasks.count({
       where: { section },
     });
 
-    const task = await prismadb.tasks.create({
+    const task = await crmDb.tasks.create({
       data: {
         v: 0,
         priority,
@@ -106,7 +106,7 @@ export const createTaskInBoard = async (data: {
       },
     });
 
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: boardId },
       data: { updatedAt: new Date() },
     });
@@ -114,11 +114,11 @@ export const createTaskInBoard = async (data: {
     // Send email notification if assigning to a different user
     if (user !== session.user.id) {
       try {
-        const notifyRecipient = await prismadb.users.findUnique({
+        const notifyRecipient = await crmDb.users.findUnique({
           where: { id: user },
         });
 
-        const boardData = await prismadb.boards.findUnique({
+        const boardData = await crmDb.boards.findUnique({
           where: { id: boardId },
         });
 

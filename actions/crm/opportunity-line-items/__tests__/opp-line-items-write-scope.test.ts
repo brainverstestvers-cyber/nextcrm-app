@@ -17,8 +17,8 @@ jest.mock("@/lib/auth-server", () => ({
 jest.mock("@/lib/create-safe-action", () => ({
   createSafeAction: (_schema: unknown, handler: any) => handler,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: {
       findUnique: jest.fn().mockResolvedValue({ id: "o-1", currency: "EUR", deletedAt: null }),
       update: jest.fn().mockResolvedValue({ id: "o-1" }),
@@ -50,7 +50,7 @@ import {
   assertCanWriteOpportunityLineItem,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { addOpportunityLineItem } from "@/actions/crm/opportunity-line-items/add-line-item";
 import { updateOpportunityLineItem } from "@/actions/crm/opportunity-line-items/update-line-item";
 import { removeOpportunityLineItem } from "@/actions/crm/opportunity-line-items/remove-line-item";
@@ -59,11 +59,11 @@ import { reorderOpportunityLineItems } from "@/actions/crm/opportunity-line-item
 const authed = requireAuthenticated as jest.Mock;
 const assertOpp = assertCanWriteOpportunity as jest.Mock;
 const assertLI = assertCanWriteOpportunityLineItem as jest.Mock;
-const liCreate = prismadb.crm_OpportunityLineItems.create as jest.Mock;
-const liUpdate = prismadb.crm_OpportunityLineItems.update as jest.Mock;
-const liDelete = prismadb.crm_OpportunityLineItems.delete as jest.Mock;
-const liFindMany = prismadb.crm_OpportunityLineItems.findMany as jest.Mock;
-const tx = prismadb.$transaction as jest.Mock;
+const liCreate = crmDb.crm_OpportunityLineItems.create as jest.Mock;
+const liUpdate = crmDb.crm_OpportunityLineItems.update as jest.Mock;
+const liDelete = crmDb.crm_OpportunityLineItems.delete as jest.Mock;
+const liFindMany = crmDb.crm_OpportunityLineItems.findMany as jest.Mock;
+const tx = crmDb.$transaction as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 const ADD_INPUT = {

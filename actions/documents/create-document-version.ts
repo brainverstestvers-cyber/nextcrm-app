@@ -5,7 +5,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { inngest } from "@/inngest/client";
 import { newDocumentFile } from "@/lib/documents/new-document-file";
@@ -36,7 +36,7 @@ export async function createDocumentVersion(input: CreateVersionInput) {
 
   const file = await newDocumentFile(input.key);
 
-  const parent = await prismadb.documents.findUnique({
+  const parent = await crmDb.documents.findUnique({
     where: { id: input.parentDocumentId },
     select: { id: true, document_name: true, version: true, accounts: { select: { account_id: true } } },
   });
@@ -44,8 +44,8 @@ export async function createDocumentVersion(input: CreateVersionInput) {
 
   const newVersion = parent.version + 1;
 
-  const [newDoc] = await prismadb.$transaction([
-    prismadb.documents.create({
+  const [newDoc] = await crmDb.$transaction([
+    crmDb.documents.create({
       data: {
         v: 0,
         document_name: parent.document_name,
@@ -61,7 +61,7 @@ export async function createDocumentVersion(input: CreateVersionInput) {
         assigned_user: user.id,
       },
     }),
-    prismadb.documents.update({
+    crmDb.documents.update({
       where: { id: input.parentDocumentId },
       data: {
         ...file,

@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { UpdateContractLineItem } from "./schema";
 import { InputType, ReturnType } from "./types";
 import { createSafeAction } from "@/lib/create-safe-action";
@@ -32,7 +32,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
   const userId = user.id;
 
   try {
-    const existing = await prismadb.crm_ContractLineItems.findUnique({ where: { id } });
+    const existing = await crmDb.crm_ContractLineItems.findUnique({ where: { id } });
     if (!existing) {
       return { error: "Line item not found" };
     }
@@ -48,7 +48,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
 
     const lineTotal = calculateLineTotal(qty, price, discType, discVal);
 
-    const lineItem = await prismadb.crm_ContractLineItems.update({
+    const lineItem = await crmDb.crm_ContractLineItems.update({
       where: { id },
       data: {
         ...(updateData.name !== undefined && { name: updateData.name }),
@@ -64,11 +64,11 @@ const handler = async (data: InputType): Promise<ReturnType> => {
       },
     });
 
-    const allLineItems = await prismadb.crm_ContractLineItems.findMany({
+    const allLineItems = await crmDb.crm_ContractLineItems.findMany({
       where: { contractId: existing.contractId },
     });
     const newTotal = sumLineTotals(allLineItems);
-    await prismadb.crm_Contracts.update({
+    await crmDb.crm_Contracts.update({
       where: { id: existing.contractId },
       data: { value: newTotal },
     });

@@ -21,7 +21,7 @@ jest.mock("@/lib/campaigns/render-email", () => ({
 }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { campaignSendStep } from "@/inngest/functions/campaigns/send-step";
 import { campaignSendNow } from "@/inngest/functions/campaigns/send-now";
 import { campaignScheduleSend } from "@/inngest/functions/campaigns/schedule-send";
@@ -54,8 +54,8 @@ async function seed(status: string, recipients: Array<{ do_not_email?: boolean; 
   const campaignId = randomUUID();
   const stepId = randomUUID();
   campaignIds.push(campaignId);
-  await prismadb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `ms-${tag}`, status } });
-  await prismadb.crm_campaign_steps.create({
+  await crmDb.crm_campaigns.create({ data: { id: campaignId, v: 0, name: `ms-${tag}`, status } });
+  await crmDb.crm_campaign_steps.create({
     data: { id: stepId, campaign_id: campaignId, order: 0, template_id: templateId, subject: "Hi" },
   });
   const sendIds: string[] = [];
@@ -63,10 +63,10 @@ async function seed(status: string, recipients: Array<{ do_not_email?: boolean; 
     const targetId = randomUUID();
     targetIds.push(targetId);
     const email = `r${i}-${randomUUID().slice(0, 6)}@ms-${tag}.test`;
-    await prismadb.crm_Targets.create({
+    await crmDb.crm_Targets.create({
       data: { id: targetId, last_name: `ms-${tag}`, email, do_not_email: recipients[i].do_not_email ?? false },
     });
-    const send = await prismadb.crm_campaign_sends.create({
+    const send = await crmDb.crm_campaign_sends.create({
       data: {
         campaign_id: campaignId,
         step_id: stepId,
@@ -93,13 +93,13 @@ const runSendStepFailure = (campaignId: string, sendId: string, message: string)
   } as Parameters<Handler>[0]);
 
 const send = (id: string) =>
-  prismadb.crm_campaign_sends.findUniqueOrThrow({ where: { id }, select: { status: true, error_message: true } });
+  crmDb.crm_campaign_sends.findUniqueOrThrow({ where: { id }, select: { status: true, error_message: true } });
 
 const campaign = (id: string) =>
-  prismadb.crm_campaigns.findUniqueOrThrow({ where: { id }, select: { status: true, sent_at: true } });
+  crmDb.crm_campaigns.findUniqueOrThrow({ where: { id }, select: { status: true, sent_at: true } });
 
 beforeAll(async () => {
-  await prismadb.crm_campaign_templates.create({
+  await crmDb.crm_campaign_templates.create({
     data: { id: templateId, name: `ms-${tag}`, content_html: "<p>Hi</p>", content_json: {} },
   });
 });
@@ -110,12 +110,12 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await prismadb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
-  await prismadb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
-  await prismadb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
-  await prismadb.crm_Targets.deleteMany({ where: { id: { in: targetIds } } });
-  await prismadb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
-  await prismadb.$disconnect();
+  await crmDb.crm_campaign_sends.deleteMany({ where: { campaign_id: { in: campaignIds } } });
+  await crmDb.crm_campaigns.deleteMany({ where: { id: { in: campaignIds } } });
+  await crmDb.crm_TargetLists.deleteMany({ where: { id: { in: listIds } } });
+  await crmDb.crm_Targets.deleteMany({ where: { id: { in: targetIds } } });
+  await crmDb.crm_campaign_templates.deleteMany({ where: { id: templateId } });
+  await crmDb.$disconnect();
 });
 
 describe("send-step marks the campaign sent when step 0 is finished", () => {
@@ -163,7 +163,7 @@ describe("send-step marks the campaign sent when step 0 is finished", () => {
 
   it("leaves a paused campaign paused even when nothing is waiting", async () => {
     const { campaignId, sendIds } = await seed("paused", [{ unsubscribed: true }]);
-    await prismadb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sent" } });
+    await crmDb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sent" } });
 
     expect(await runSendStep(campaignId, sendIds[0])).toEqual({ skipped: true, reason: "paused" });
 
@@ -249,7 +249,7 @@ describe("follow-ups after the campaign is sent", () => {
     await runSendStep(campaignId, sendIds[0]);
     expect((await campaign(campaignId)).status).toBe("sent");
     const followUpId = randomUUID();
-    await prismadb.crm_campaign_steps.create({
+    await crmDb.crm_campaign_steps.create({
       data: { id: followUpId, campaign_id: campaignId, order: 1, template_id: templateId, subject: "Again", delay_days: 3 },
     });
     const step = fakeStep();
@@ -271,7 +271,7 @@ describe("resuming a paused campaign", () => {
   async function seedPaused(statuses: string[]) {
     const seeded = await seed("paused", statuses.map(() => ({})));
     for (let i = 0; i < statuses.length; i++) {
-      await prismadb.crm_campaign_sends.update({ where: { id: seeded.sendIds[i] }, data: { status: statuses[i] } });
+      await crmDb.crm_campaign_sends.update({ where: { id: seeded.sendIds[i] }, data: { status: statuses[i] } });
     }
     return seeded;
   }
@@ -279,7 +279,7 @@ describe("resuming a paused campaign", () => {
   // What campaigns_resume starts: the campaign back to sending, then send-now,
   // then one send-step per event send-now fans out.
   async function resume(campaignId: string) {
-    await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
+    await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "sending" } });
     const step = fakeStep();
     await (campaignSendNow as unknown as Handler)({ event: { data: { campaignId } }, step });
     const calls = step.sendEvent.mock.calls as unknown as Array<[string, Array<{ data: { sendId: string } }>]>;
@@ -323,7 +323,7 @@ describe("resuming a paused campaign", () => {
     await resume(campaignId);
 
     expect(mockResendSend).toHaveBeenCalledTimes(1);
-    const row = await prismadb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[0] } });
+    const row = await crmDb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[0] } });
     expect(row.status).toBe("sent");
     expect(row.resend_message_id).toMatch(/^resend-/);
     expect(row.sent_at).toBeInstanceOf(Date);
@@ -342,7 +342,7 @@ describe("resuming a paused campaign", () => {
 
   it("in a mixed campaign emails only the queued and failed recipients", async () => {
     const { campaignId, sendIds } = await seedPaused(["queued", "failed", "sent", "delivered", "bounced"]);
-    const rows = await prismadb.crm_campaign_sends.findMany({
+    const rows = await crmDb.crm_campaign_sends.findMany({
       where: { id: { in: sendIds.slice(0, 2) } },
       select: { email: true },
     });
@@ -360,14 +360,14 @@ describe("resuming a paused campaign", () => {
 describe("a follow-up step dispatched again by a resume", () => {
   it("emails only its queued and failed sends", async () => {
     const { campaignId, stepId, sendIds } = await seed("sending", [{}, {}, {}, {}]);
-    await prismadb.crm_campaign_sends.updateMany({ where: { step_id: stepId }, data: { status: "delivered" } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { step_id: stepId }, data: { status: "delivered" } });
     const followUpId = randomUUID();
-    await prismadb.crm_campaign_steps.create({
+    await crmDb.crm_campaign_steps.create({
       data: { id: followUpId, campaign_id: campaignId, order: 1, template_id: templateId, subject: "Again", delay_days: 3 },
     });
-    const step0 = await prismadb.crm_campaign_sends.findMany({ where: { id: { in: sendIds } } });
+    const step0 = await crmDb.crm_campaign_sends.findMany({ where: { id: { in: sendIds } } });
     const statuses = ["queued", "failed", "delivered", "bounced"];
-    await prismadb.crm_campaign_sends.createMany({
+    await crmDb.crm_campaign_sends.createMany({
       data: step0.map((s, i) => ({
         campaign_id: campaignId,
         step_id: followUpId,
@@ -408,11 +408,11 @@ describe("markCampaignSentIfStep0Done write", () => {
     ["deleted over MCP", { status: "sending", deletedAt: new Date() }],
   ])("never overwrites a campaign that was %s meanwhile", async (_label, data) => {
     const { campaignId } = await seed("sending", []);
-    await prismadb.crm_campaigns.update({ where: { id: campaignId }, data });
+    await crmDb.crm_campaigns.update({ where: { id: campaignId }, data });
 
     expect(await markCampaignSentIfStep0Done(campaignId)).toEqual({ marked: false });
 
-    const after = await prismadb.crm_campaigns.findUniqueOrThrow({ where: { id: campaignId } });
+    const after = await crmDb.crm_campaigns.findUniqueOrThrow({ where: { id: campaignId } });
     expect(after).toMatchObject({ status: data.status, sent_at: null });
   });
 });
@@ -457,7 +457,7 @@ describe("overlapping send-step runs on one send", () => {
 
   it("2 runs on a failed send being retried make one Resend call", async () => {
     const { campaignId, sendIds } = await seed("sending", [{}]);
-    await prismadb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "failed" } });
+    await crmDb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "failed" } });
 
     await runOverlapping(campaignId, sendIds[0], 2);
 
@@ -469,16 +469,16 @@ describe("overlapping send-step runs on one send", () => {
 describe("a send claimed by a run, with its mail in flight", () => {
   it("gets no follow-up yet: only a step-0 send that landed is eligible", async () => {
     const { campaignId, stepId, sendIds } = await seed("sending", [{}]);
-    await prismadb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sending" } });
+    await crmDb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sending" } });
 
     expect(await followUpRecipients(stepId, "all")).toEqual([]);
   });
 
   it("non_openers leaves out who opened the first email; unsubscribed and flagged recipients get none", async () => {
     const { stepId, sendIds } = await seed("sending", [{}, {}, { unsubscribed: true }, { do_not_email: true }]);
-    await prismadb.crm_campaign_sends.updateMany({ where: { step_id: stepId }, data: { status: "sent" } });
-    const opened = await prismadb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "delivered", opened_at: new Date() } });
-    const other = await prismadb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[1] } });
+    await crmDb.crm_campaign_sends.updateMany({ where: { step_id: stepId }, data: { status: "sent" } });
+    const opened = await crmDb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "delivered", opened_at: new Date() } });
+    const other = await crmDb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[1] } });
     const emails = async (sendTo: string) => (await followUpRecipients(stepId, sendTo)).map((r) => r.email).sort();
 
     expect(await emails("all")).toEqual([opened.email, other.email].sort());
@@ -568,7 +568,7 @@ describe("Resend idempotency key", () => {
 
     expect(mockResendSend).toHaveBeenCalledTimes(2);
     expect(resend.mails).toHaveLength(1);
-    const row = await prismadb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[0] } });
+    const row = await crmDb.crm_campaign_sends.findUniqueOrThrow({ where: { id: sendIds[0] } });
     expect(row.status).toBe("sent");
     expect(row.resend_message_id).toBe(resend.mails[0]);
   });
@@ -613,7 +613,7 @@ describe("Resend idempotency key", () => {
 describe("a send stuck in sending: its run died holding the claim (cancelled, no onFailure)", () => {
   const MANAGER = { id: "m1", role: "manager" };
   const pauseAndResume = async (campaignId: string) => {
-    await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
+    await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { status: "paused" } });
     const resume = campaignTools.find((t) => t.name === "campaigns_resume")!;
     await (resume.handler as unknown as (a: object, id: string, u: object) => Promise<unknown>)(
       { id: campaignId },
@@ -623,7 +623,7 @@ describe("a send stuck in sending: its run died holding the claim (cancelled, no
   };
   const seedStuck = async () => {
     const seeded = await seed("sending", [{}]);
-    await prismadb.crm_campaign_sends.update({ where: { id: seeded.sendIds[0] }, data: { status: "sending" } });
+    await crmDb.crm_campaign_sends.update({ where: { id: seeded.sendIds[0] }, data: { status: "sending" } });
     return seeded;
   };
 
@@ -678,14 +678,14 @@ describe("the schedule-send run of a campaign that was sent early", () => {
   async function linkList(campaignId: string, sendIds: string[]) {
     const listId = randomUUID();
     listIds.push(listId);
-    await prismadb.crm_TargetLists.create({ data: { id: listId, name: `ms-${tag}` } });
-    await prismadb.campaignToTargetLists.create({ data: { campaign_id: campaignId, target_list_id: listId } });
-    const sends = await prismadb.crm_campaign_sends.findMany({ where: { id: { in: sendIds } }, select: { target_id: true } });
+    await crmDb.crm_TargetLists.create({ data: { id: listId, name: `ms-${tag}` } });
+    await crmDb.campaignToTargetLists.create({ data: { campaign_id: campaignId, target_list_id: listId } });
+    const sends = await crmDb.crm_campaign_sends.findMany({ where: { id: { in: sendIds } }, select: { target_id: true } });
     const lateId = randomUUID();
     targetIds.push(lateId);
-    await prismadb.crm_Targets.create({ data: { id: lateId, last_name: `ms-${tag}`, email: `late-${lateId.slice(0, 6)}@ms-${tag}.test` } });
+    await crmDb.crm_Targets.create({ data: { id: lateId, last_name: `ms-${tag}`, email: `late-${lateId.slice(0, 6)}@ms-${tag}.test` } });
     for (const id of [...sends.map((s) => s.target_id), lateId]) {
-      await prismadb.targetsToTargetLists.create({ data: { target_id: id, target_list_id: listId } });
+      await crmDb.targetsToTargetLists.create({ data: { target_id: id, target_list_id: listId } });
     }
   }
 
@@ -699,16 +699,16 @@ describe("the schedule-send run of a campaign that was sent early", () => {
   // must see that the campaign is no longer scheduled.
   it.each(["sending", "sent"])("does nothing when the campaign is already %s", async (status) => {
     const { campaignId, sendIds } = await seed(status, [{}]);
-    await prismadb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sent" } });
+    await crmDb.crm_campaign_sends.update({ where: { id: sendIds[0] }, data: { status: "sent" } });
     const sentAt = new Date("2002-01-01T10:00:00Z");
-    await prismadb.crm_campaigns.update({ where: { id: campaignId }, data: { sent_at: status === "sent" ? sentAt : null } });
+    await crmDb.crm_campaigns.update({ where: { id: campaignId }, data: { sent_at: status === "sent" ? sentAt : null } });
     await linkList(campaignId, sendIds);
     const step = fakeStep();
 
     expect(await runScheduleSend(campaignId, step)).toEqual({ skipped: true, reason: status });
 
     expect(step.sendEvent).not.toHaveBeenCalled();
-    expect(await prismadb.crm_campaign_sends.count({ where: { campaign_id: campaignId } })).toBe(1);
+    expect(await crmDb.crm_campaign_sends.count({ where: { campaign_id: campaignId } })).toBe(1);
     expect(await campaign(campaignId)).toEqual({ status, sent_at: status === "sent" ? sentAt : null });
   });
 
@@ -734,7 +734,7 @@ describe("step 0 of a campaign that can still send (MCP step tools)", () => {
       MANAGER.id,
       MANAGER
     );
-  const stepExists = async (id: string) => (await prismadb.crm_campaign_steps.count({ where: { id } })) === 1;
+  const stepExists = async (id: string) => (await crmDb.crm_campaign_steps.count({ where: { id } })) === 1;
 
   it.each(["scheduled", "sending", "paused", "sent"])("refuses to delete step 0 of a %s campaign", async (status) => {
     const { stepId } = await seed(status, []);
@@ -745,18 +745,18 @@ describe("step 0 of a campaign that can still send (MCP step tools)", () => {
   it("refuses to move step 0 of a scheduled campaign to another order", async () => {
     const { stepId } = await seed("scheduled", []);
     await expect(callTool("campaigns_update_step", { id: stepId, order: 5 })).rejects.toThrow(/CONFLICT: Step 0 can only be deleted or moved/);
-    expect((await prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: stepId } })).order).toBe(0);
+    expect((await crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: stepId } })).order).toBe(0);
   });
 
   it("still edits step 0 of a scheduled campaign when the order stays", async () => {
     const { stepId } = await seed("scheduled", []);
     await callTool("campaigns_update_step", { id: stepId, subject: "New subject" });
-    expect((await prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: stepId } })).subject).toBe("New subject");
+    expect((await crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: stepId } })).subject).toBe("New subject");
   });
 
   it("still deletes a follow-up step of a scheduled campaign", async () => {
     const { campaignId } = await seed("scheduled", []);
-    const followUp = await prismadb.crm_campaign_steps.create({
+    const followUp = await crmDb.crm_campaign_steps.create({
       data: { campaign_id: campaignId, order: 1, template_id: templateId, subject: "Again", delay_days: 2 },
     });
     await callTool("campaigns_delete_step", { id: followUp.id });
@@ -766,7 +766,7 @@ describe("step 0 of a campaign that can still send (MCP step tools)", () => {
   it("still deletes and moves step 0 of a draft", async () => {
     const moved = await seed("draft", []);
     await callTool("campaigns_update_step", { id: moved.stepId, order: 5 });
-    expect((await prismadb.crm_campaign_steps.findUniqueOrThrow({ where: { id: moved.stepId } })).order).toBe(5);
+    expect((await crmDb.crm_campaign_steps.findUniqueOrThrow({ where: { id: moved.stepId } })).order).toBe(5);
     const deleted = await seed("draft", []);
     await callTool("campaigns_delete_step", { id: deleted.stepId });
     expect(await stepExists(deleted.stepId)).toBe(false);

@@ -5,10 +5,10 @@ jest.mock("react", () => ({
   cache: <T extends (...a: unknown[]) => unknown>(fn: T) => fn,
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const m = () => ({ findMany: jest.fn().mockResolvedValue([]) });
   return {
-    prismadb: {
+    crmDb: {
       users: { findUnique: jest.fn() },
       crm_Accounts: m(),
       crm_Opportunities: m(),
@@ -30,13 +30,13 @@ jest.mock("@/lib/prisma", () => {
   };
 });
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { getAllCrmData } from "@/actions/crm/get-crm-data";
 
 const mockUser = (role: "user" | "manager" | "admin" | "partner", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 const ENTITIES = [
@@ -48,7 +48,7 @@ const ENTITIES = [
 ] as const;
 
 const whereOf = (model: (typeof ENTITIES)[number]) =>
-  ((prismadb as any)[model].findMany as jest.Mock).mock.calls[0][0].where;
+  ((crmDb as any)[model].findMany as jest.Mock).mock.calls[0][0].where;
 
 describe("getAllCrmData scope", () => {
   beforeEach(() => jest.clearAllMocks());
@@ -57,7 +57,7 @@ describe("getAllCrmData scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     await expect(getAllCrmData()).rejects.toThrow();
     for (const model of ENTITIES) {
-      expect((prismadb as any)[model].findMany).not.toHaveBeenCalled();
+      expect((crmDb as any)[model].findMany).not.toHaveBeenCalled();
     }
   });
 
@@ -87,7 +87,7 @@ describe("getAllCrmData scope", () => {
     OR: [{ status: null }, { status: { not: "deleted" } }],
   };
   const campaignWhere = () =>
-    (prismadb.crm_campaigns.findMany as jest.Mock).mock.calls[0][0].where;
+    (crmDb.crm_campaigns.findMany as jest.Mock).mock.calls[0][0].where;
 
   it("user role: campaigns are limited to ones the caller created, deleted ones hidden", async () => {
     mockUser("user", "u1");

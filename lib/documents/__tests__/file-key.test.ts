@@ -1,9 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { SQL } from "@/lib/supabase/models";
 import { withDocumentFileRoutes } from "../file-key";
 
 const MINIO = "https://files.example/nextcrm/documents/a.pdf";
 
-describe("withDocumentFileRoutes (applied to every prismadb result)", () => {
+describe("withDocumentFileRoutes (applied to every crmDb result)", () => {
   it("replaces the stored URL with the route, at any depth", () => {
     const account = {
       id: "acc1",
@@ -29,7 +29,7 @@ describe("withDocumentFileRoutes (applied to every prismadb result)", () => {
 
   it("leaves other values alone (dates, decimals, null, counts)", () => {
     const date = new Date("2026-10-18T00:00:00Z");
-    const budget = new Prisma.Decimal("10.5");
+    const budget = new SQL.Decimal("10.5");
     const out = withDocumentFileRoutes({ id: "o1", close_date: date, budget, note: null }) as any;
     expect(out.close_date).toBe(date);
     expect(out.budget).toBe(budget);

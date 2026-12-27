@@ -15,7 +15,7 @@ jest.mock("@/lib/crm/calendar/outbound-emit", () => ({ emitCalendarOutbound: jes
 
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { createAccount } from "@/actions/crm/accounts/create-account";
 import { updateAccount } from "@/actions/crm/accounts/update-account";
@@ -59,7 +59,7 @@ const signInAs = (userId: string) =>
 const err = (r: unknown) => (r as { error?: string }).error;
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: [
       { id: U.A, email: `a-${tag}@partner.test`, role: "partner", userStatus: "ACTIVE" },
       { id: U.B, email: `b-${tag}@partner.test`, role: "partner", userStatus: "ACTIVE" },
@@ -68,21 +68,21 @@ beforeAll(async () => {
   });
   const partnerOf: Partial<Record<AccKey, string>> = { A: U.A, B: U.B };
   for (const k of ACC_KEYS) {
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: { id: ACC[k], v: 0, name: `${k}-${tag}`, assigned_to: U.rep, createdBy: U.rep, partnerUserId: partnerOf[k] ?? null },
     });
   }
-  await prismadb.users.update({ where: { id: U.A }, data: { partnerAccountId: ACC.aOwn } });
+  await crmDb.users.update({ where: { id: U.A }, data: { partnerAccountId: ACC.aOwn } });
   for (const k of ACC_KEYS) {
     const by = U.rep;
-    ids.contact[k] = (await prismadb.crm_Contacts.create({ data: { last_name: k, accountsIDs: ACC[k], assigned_to: by, createdBy: by } })).id;
-    ids.lead[k] = (await prismadb.crm_Leads.create({ data: { lastName: k, accountsIDs: ACC[k], assigned_to: by, createdBy: by } })).id;
-    ids.opportunity[k] = (await prismadb.crm_Opportunities.create({ data: { name: k, account: ACC[k], assigned_to: by, createdBy: by } })).id;
-    ids.task[k] = (await prismadb.crm_Accounts_Tasks.create({ data: { v: 0, title: k, priority: "low", account: ACC[k], createdBy: by, user: by } })).id;
-    ids.activity[k] = (await prismadb.crm_Activities.create({
+    ids.contact[k] = (await crmDb.crm_Contacts.create({ data: { last_name: k, accountsIDs: ACC[k], assigned_to: by, createdBy: by } })).id;
+    ids.lead[k] = (await crmDb.crm_Leads.create({ data: { lastName: k, accountsIDs: ACC[k], assigned_to: by, createdBy: by } })).id;
+    ids.opportunity[k] = (await crmDb.crm_Opportunities.create({ data: { name: k, account: ACC[k], assigned_to: by, createdBy: by } })).id;
+    ids.task[k] = (await crmDb.crm_Accounts_Tasks.create({ data: { v: 0, title: k, priority: "low", account: ACC[k], createdBy: by, user: by } })).id;
+    ids.activity[k] = (await crmDb.crm_Activities.create({
       data: { type: "note", title: k, date: new Date(), createdBy: by, links: { create: { entityType: "account", entityId: ACC[k] } } },
     })).id;
-    ids.document[k] = (await prismadb.documents.create({
+    ids.document[k] = (await crmDb.documents.create({
       data: {
         document_name: k, document_file_url: "x", document_file_mimeType: "application/pdf",
         created_by_user: by, accounts: { create: { account_id: ACC[k] } },
@@ -93,18 +93,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const all = (e: string) => [...Object.values(ids[e] ?? {}), ...(created[e] ?? [])];
-  await prismadb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: all("activity") } } });
-  await prismadb.crm_Activities.deleteMany({ where: { id: { in: all("activity") } } });
-  await prismadb.crm_Accounts_Tasks.deleteMany({ where: { id: { in: all("task") } } });
-  await prismadb.documents.deleteMany({ where: { id: { in: all("document") } } });
-  await prismadb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
-  await prismadb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
-  await prismadb.users.updateMany({ where: { id: { in: Object.values(U) } }, data: { partnerAccountId: null } });
-  await prismadb.crm_AuditLog.deleteMany({ where: { userId: { in: Object.values(U) } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { id: { in: [...Object.values(ACC), ...created.account] } } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_ActivityLinks.deleteMany({ where: { activityId: { in: all("activity") } } });
+  await crmDb.crm_Activities.deleteMany({ where: { id: { in: all("activity") } } });
+  await crmDb.crm_Accounts_Tasks.deleteMany({ where: { id: { in: all("task") } } });
+  await crmDb.documents.deleteMany({ where: { id: { in: all("document") } } });
+  await crmDb.crm_Opportunities.deleteMany({ where: { id: { in: all("opportunity") } } });
+  await crmDb.crm_Leads.deleteMany({ where: { id: { in: all("lead") } } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: { in: all("contact") } } });
+  await crmDb.users.updateMany({ where: { id: { in: Object.values(U) } }, data: { partnerAccountId: null } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { userId: { in: Object.values(U) } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { id: { in: [...Object.values(ACC), ...created.account] } } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 beforeEach(() => signInAs(U.A));
@@ -113,7 +113,7 @@ describe("partner A creates", () => {
   it("an account: he is its partner, it has no internal owner (unowned), assigned_to from the client is ignored", async () => {
     const r = await createAccount({ name: `new-${tag}`, assigned_to: U.rep });
     expect(err(r)).toBeUndefined();
-    const row = await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: (r as { data: { id: string } }).data.id } });
+    const row = await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: (r as { data: { id: string } }).data.id } });
     created.account.push(row.id);
     expect({ partnerUserId: row.partnerUserId, assigned_to: row.assigned_to }).toEqual({ partnerUserId: U.A, assigned_to: null });
   });
@@ -123,9 +123,9 @@ describe("partner A creates", () => {
     const l = await createLead({ last_name: `l-${tag}`, accountIDs: ACC.A, assigned_to: U.rep });
     const o = await createOpportunity({ name: `o-${tag}`, account: ACC.A, assigned_to: U.rep });
     for (const r of [c, l, o]) expect(err(r)).toBeUndefined();
-    const contact = await prismadb.crm_Contacts.findFirstOrThrow({ where: { last_name: `c-${tag}` } });
-    const lead = await prismadb.crm_Leads.findFirstOrThrow({ where: { lastName: `l-${tag}` } });
-    const opp = await prismadb.crm_Opportunities.findFirstOrThrow({ where: { name: `o-${tag}` } });
+    const contact = await crmDb.crm_Contacts.findFirstOrThrow({ where: { last_name: `c-${tag}` } });
+    const lead = await crmDb.crm_Leads.findFirstOrThrow({ where: { lastName: `l-${tag}` } });
+    const opp = await crmDb.crm_Opportunities.findFirstOrThrow({ where: { name: `o-${tag}` } });
     created.contact.push(contact.id); created.lead.push(lead.id); created.opportunity.push(opp.id);
     expect([
       [contact.accountsIDs, contact.assigned_to],
@@ -137,7 +137,7 @@ describe("partner A creates", () => {
   it("a CRM task and an activity on his account", async () => {
     const t = await createTask({ title: `t-${tag}`, user: U.rep, priority: "low", content: "x", account: ACC.A });
     expect(err(t)).toBeUndefined();
-    const task = await prismadb.crm_Accounts_Tasks.findFirstOrThrow({ where: { title: `t-${tag}` } });
+    const task = await crmDb.crm_Accounts_Tasks.findFirstOrThrow({ where: { title: `t-${tag}` } });
     created.task.push(task.id);
     expect(task.user).toBe(U.A);
     const a = await createActivity({
@@ -172,7 +172,7 @@ describe("partner A edits", () => {
   it("his account's ordinary fields; assigned_to and partnerUserId stay", async () => {
     const r = await updateAccount({ id: ACC.A, name: `A2-${tag}`, assigned_to: U.A });
     expect(err(r)).toBeUndefined();
-    const row = await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.A } });
+    const row = await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.A } });
     expect({ name: row.name, assigned_to: row.assigned_to, partnerUserId: row.partnerUserId })
       .toEqual({ name: `A2-${tag}`, assigned_to: U.rep, partnerUserId: U.A });
   });
@@ -188,9 +188,9 @@ describe("partner A edits", () => {
     expect(err(await updateLead({ id: ids.lead.A, lastName: "A2", assigned_to: U.A } as never))).toBeUndefined();
     expect(err(await updateOpportunity({ id: ids.opportunity.A, name: "A2", assigned_to: U.A } as never))).toBeUndefined();
     const rows = [
-      await prismadb.crm_Contacts.findUniqueOrThrow({ where: { id: ids.contact.A } }),
-      await prismadb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } }),
-      await prismadb.crm_Opportunities.findUniqueOrThrow({ where: { id: ids.opportunity.A } }),
+      await crmDb.crm_Contacts.findUniqueOrThrow({ where: { id: ids.contact.A } }),
+      await crmDb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } }),
+      await crmDb.crm_Opportunities.findUniqueOrThrow({ where: { id: ids.opportunity.A } }),
     ];
     expect(rows.map((r) => r.assigned_to)).toEqual([U.rep, U.rep, U.rep]);
   });
@@ -201,7 +201,7 @@ describe("partner A edits", () => {
       lead: err(await updateLead({ id: ids.lead.A, lastName: "x", accountIDs: ACC.internal } as never)),
       opportunity: err(await updateOpportunity({ id: ids.opportunity.A, name: "x", account: ACC.internal } as never)),
     }).toEqual({ contact: "Forbidden", lead: "Forbidden", opportunity: "Forbidden" });
-    const lead = await prismadb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } });
+    const lead = await crmDb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } });
     expect(lead.accountsIDs).toBe(ACC.A);
   });
 
@@ -232,12 +232,12 @@ describe("partner A never deletes", () => {
     };
     expect(Object.values(results).every(Boolean)).toBe(true);
     expect({
-      account: (await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.A } })).deletedAt,
-      contact: (await prismadb.crm_Contacts.findUniqueOrThrow({ where: { id: ids.contact.A } })).deletedAt,
-      lead: (await prismadb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } })).deletedAt,
-      opportunity: (await prismadb.crm_Opportunities.findUniqueOrThrow({ where: { id: ids.opportunity.A } })).deletedAt,
-      task: !!(await prismadb.crm_Accounts_Tasks.findUnique({ where: { id: ids.task.A } })),
-      activity: (await prismadb.crm_Activities.findUniqueOrThrow({ where: { id: ids.activity.A } })).deletedAt,
+      account: (await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.A } })).deletedAt,
+      contact: (await crmDb.crm_Contacts.findUniqueOrThrow({ where: { id: ids.contact.A } })).deletedAt,
+      lead: (await crmDb.crm_Leads.findUniqueOrThrow({ where: { id: ids.lead.A } })).deletedAt,
+      opportunity: (await crmDb.crm_Opportunities.findUniqueOrThrow({ where: { id: ids.opportunity.A } })).deletedAt,
+      task: !!(await crmDb.crm_Accounts_Tasks.findUnique({ where: { id: ids.task.A } })),
+      activity: (await crmDb.crm_Activities.findUniqueOrThrow({ where: { id: ids.activity.A } })).deletedAt,
     }).toEqual({ account: null, contact: null, lead: null, opportunity: null, task: true, activity: null });
   });
 });
@@ -250,7 +250,7 @@ describe("write paths that used read filters", () => {
       changeType: await refused(bulkChangeType([ids.document.A], "RECEIPT" as never)),
       link: await refused(bulkLinkToAccount([ids.document.A], ACC.A)),
     }).toEqual({ delete: "Unauthenticated", changeType: "Unauthenticated", link: "Unauthenticated" }); // refused centrally: no partner opt-in
-    const doc = await prismadb.documents.findUniqueOrThrow({ where: { id: ids.document.A } });
+    const doc = await crmDb.documents.findUniqueOrThrow({ where: { id: ids.document.A } });
     expect({ deletedAt: doc.deletedAt, type: doc.document_system_type }).toEqual({ deletedAt: null, type: "OTHER" });
   });
 

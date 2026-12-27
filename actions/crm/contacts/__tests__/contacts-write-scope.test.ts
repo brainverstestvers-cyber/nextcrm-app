@@ -26,8 +26,8 @@ jest.mock("@/lib/authz/scopes/crm", () => ({
 jest.mock("@/lib/auth-server", () => ({
   getSession: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contacts: {
       update: jest.fn().mockResolvedValue({ id: "c-1" }),
       findUnique: jest.fn().mockResolvedValue({ id: "c-1" }),
@@ -48,7 +48,7 @@ import {
   assertCanWriteOpportunity,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createContact } from "@/actions/crm/contacts/create-contact";
 import { updateContact } from "@/actions/crm/contacts/update-contact";
 import { deleteContact } from "@/actions/crm/contacts/delete-contact";
@@ -58,9 +58,9 @@ const authed = requireAuthenticated as jest.Mock;
 const assertContact = mockAssertContact;
 const assertAccount = mockAssertAccount;
 const assertOpp = assertCanWriteOpportunity as jest.Mock;
-const cUpdate = prismadb.crm_Contacts.update as jest.Mock;
-const cCreate = prismadb.crm_Contacts.create as jest.Mock;
-const linkDelete = prismadb.contactsToOpportunities.delete as jest.Mock;
+const cUpdate = crmDb.crm_Contacts.update as jest.Mock;
+const cCreate = crmDb.crm_Contacts.create as jest.Mock;
+const linkDelete = crmDb.contactsToOpportunities.delete as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 
@@ -90,7 +90,7 @@ describe("updateContact", () => {
     assertAccount.mockRejectedValue(new AuthorizationError());
     const res = await updateContact({ id: "c-1", assigned_account: "foreign-acc" } as any);
     expect(res).toEqual({ error: "Forbidden" });
-    expect(assertAccount).toHaveBeenCalledWith(OWNER, "foreign-acc", { partnerEdit: true }, prismadb);
+    expect(assertAccount).toHaveBeenCalledWith(OWNER, "foreign-acc", { partnerEdit: true }, crmDb);
     expect(cUpdate).not.toHaveBeenCalled();
   });
 });
@@ -138,7 +138,7 @@ describe("createContact", () => {
     assertAccount.mockRejectedValue(new AuthorizationError());
     const res = await createContact({ last_name: "X", assigned_account: "foreign-acc" } as any);
     expect(res).toEqual({ error: "Forbidden" });
-    expect(assertAccount).toHaveBeenCalledWith(OWNER, "foreign-acc", { partnerEdit: true }, prismadb);
+    expect(assertAccount).toHaveBeenCalledWith(OWNER, "foreign-acc", { partnerEdit: true }, crmDb);
     expect(cCreate).not.toHaveBeenCalled();
   });
 

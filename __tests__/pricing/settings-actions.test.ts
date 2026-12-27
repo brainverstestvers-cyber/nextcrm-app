@@ -3,8 +3,8 @@ jest.mock("@/lib/authz", () => ({
   AuthenticationError: class AuthenticationError extends Error {},
   AuthorizationError: class AuthorizationError extends Error {},
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_PriceLists: { findUnique: jest.fn() },
     crm_SystemSettings: { upsert: jest.fn(), deleteMany: jest.fn(), findUnique: jest.fn() },
     crm_ProductCategories: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn() },
@@ -14,11 +14,11 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 
 import { AuthorizationError, requireRole } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { setDefaultPriceList } from "@/app/[locale]/(routes)/admin/pricing/_actions/pricing";
 import { saveProductCategory } from "@/app/[locale]/(routes)/admin/crm-settings/_actions/product-categories";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 beforeEach(() => { jest.clearAllMocks(); (requireRole as jest.Mock).mockResolvedValue({ id: "a1", role: "admin" }); });
 
 it("sets the default list only for admins and only to an active list", async () => {

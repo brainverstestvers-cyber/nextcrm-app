@@ -1,16 +1,16 @@
 jest.mock("@/lib/auth", () => ({ auth: { api: { getSession: jest.fn() } } }));
 jest.mock("next/headers", () => ({ headers: jest.fn().mockResolvedValue(new Headers()) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { users: { findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { users: { findUnique: jest.fn() } },
 }));
 
 import { auth } from "@/lib/auth";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession, getSessionAnyStatus } from "@/lib/auth-server";
 import { requireAuthenticated, AuthenticationError } from "@/lib/authz";
 
 const apiGetSession = auth.api.getSession as unknown as jest.Mock;
-const findUnique = prismadb.users.findUnique as jest.Mock;
+const findUnique = crmDb.users.findUnique as jest.Mock;
 
 function sessionWith(userStatus: string) {
   return { session: { id: "s1" }, user: { id: "u1", role: "admin", userStatus } };

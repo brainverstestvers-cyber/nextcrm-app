@@ -1,12 +1,12 @@
 import type { NotifyInput } from "@nextcrm/plugin-sdk";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 import resendHelper from "@/lib/resend";
 import { deliver } from "@/lib/deliver";
 import { mapLegacyRole } from "@/lib/authz/roles";
 import { writePluginLog } from "./log";
 
 export async function sendPluginNotification(pluginId: string, input: NotifyInput): Promise<void> {
-  const users = await prismaBase.users.findMany({ where: { userStatus: "ACTIVE" }, select: { id: true, email: true, role: true } });
+  const users = await storeBase.users.findMany({ where: { userStatus: "ACTIVE" }, select: { id: true, email: true, role: true } });
   const roles = new Set<string>(input.roles ?? []);
   const ids = new Set(input.userIds ?? []);
   const to = users

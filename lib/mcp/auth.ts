@@ -1,6 +1,6 @@
 import { validateApiToken } from "@/lib/api-tokens";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { mapLegacyRole } from "@/lib/authz/roles";
 import type { AuthzUser } from "@/lib/authz";
 
@@ -35,7 +35,7 @@ export async function getMcpUser(): Promise<McpUser> {
   // Resolve the authorization role so handlers can enforce object-level access
   // (GHSA-c9vg-c532-ppqx): without the role, scope helpers cannot distinguish
   // owners from admins/managers.
-  const dbUser = await prismadb.users.findUnique({
+  const dbUser = await crmDb.users.findUnique({
     where: { id: userId },
     select: { id: true, role: true, userStatus: true },
   });

@@ -4,7 +4,7 @@ import { render } from "@react-email/render";
 import { SendMailToAll } from "./schema";
 import { InputType, ReturnType } from "./types";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getResendApiKey } from "@/lib/resend";
 import { deliver } from "@/lib/deliver";
 import { createSafeAction } from "@/lib/create-safe-action";
@@ -44,7 +44,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
     // otherwise SMTP.
     const useResend = !!(await getResendApiKey());
 
-    const users = await prismadb.users.findMany({
+    const users = await crmDb.users.findMany({
       where: { userStatus: "ACTIVE" },
     });
 

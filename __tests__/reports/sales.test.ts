@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Opportunities: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -11,7 +11,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getReportScope } from "@/lib/authz/scopes/report-scope";
 import {
   getRevenue,
@@ -37,12 +37,12 @@ const mockRates = [
 describe("sales report actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (prismadb.exchangeRate.findMany as jest.Mock).mockResolvedValue(mockRates);
+    (crmDb.exchangeRate.findMany as jest.Mock).mockResolvedValue(mockRates);
   });
 
   describe("getRevenue", () => {
     it("sums budget of won opportunities in date range", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
         { budget: 100000, currency: "EUR" },
         { budget: 50000, currency: "EUR" },
       ]);
@@ -51,7 +51,7 @@ describe("sales report actions", () => {
     });
 
     it("returns 0 when no won opportunities", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([]);
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([]);
       const result = await getRevenue(baseFilters, "EUR");
       expect(result).toBe(0);
     });
@@ -59,7 +59,7 @@ describe("sales report actions", () => {
 
   describe("getPipelineValue", () => {
     it("sums budget of active opportunities", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
         { budget: 300000, currency: "EUR" },
         { budget: 200000, currency: "EUR" },
       ]);
@@ -70,7 +70,7 @@ describe("sales report actions", () => {
 
   describe("getOppsByStage", () => {
     it("groups opportunities by sales stage name", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
         { assigned_sales_stage: { name: "Prospecting" } },
         { assigned_sales_stage: { name: "Prospecting" } },
         { assigned_sales_stage: { name: "Closed Won" } },
@@ -85,7 +85,7 @@ describe("sales report actions", () => {
 
   describe("getOppsByMonth", () => {
     it("groups opportunities by creation month", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
         { created_on: new Date("2025-01-15") },
         { created_on: new Date("2025-01-20") },
         { created_on: new Date("2025-02-10") },
@@ -100,7 +100,7 @@ describe("sales report actions", () => {
 
   describe("getWinLossRate", () => {
     it("calculates win/loss counts", async () => {
-      (prismadb.crm_Opportunities.count as jest.Mock)
+      (crmDb.crm_Opportunities.count as jest.Mock)
         .mockResolvedValueOnce(10)
         .mockResolvedValueOnce(5);
       const result = await getWinLossRate(baseFilters);
@@ -110,10 +110,10 @@ describe("sales report actions", () => {
 
   describe("scope application", () => {
     it("applies user scope to opportunities query", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([]);
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([]);
       const scope = getReportScope({ id: "u3", role: "user" });
       await getRevenue(baseFilters, "USD", scope);
-      const arg = (prismadb.crm_Opportunities.findMany as jest.Mock).mock.calls.at(-1)![0];
+      const arg = (crmDb.crm_Opportunities.findMany as jest.Mock).mock.calls.at(-1)![0];
       expect(arg.where.OR).toEqual(
         expect.arrayContaining([{ assigned_to: "u3" }, { createdBy: "u3" }]),
       );
@@ -122,7 +122,7 @@ describe("sales report actions", () => {
 
   describe("getAvgDealSize", () => {
     it("returns average budget of closed opportunities", async () => {
-      (prismadb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
+      (crmDb.crm_Opportunities.findMany as jest.Mock).mockResolvedValue([
         { budget: 50000, currency: "EUR" },
         { budget: 100000, currency: "EUR" },
       ]);

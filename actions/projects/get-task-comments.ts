@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   assertCanReadTask,
@@ -29,7 +29,7 @@ export const getTaskComments = async (taskId: string) => {
     throw e;
   }
 
-  const data = await prismadb.tasksComments.findMany({
+  const data = await crmDb.tasksComments.findMany({
     where: {
       task: taskId,
     },

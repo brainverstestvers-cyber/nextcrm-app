@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import sendEmail from "@/lib/sendmail";
 import { revalidatePath } from "next/cache";
 import {
@@ -20,7 +20,7 @@ export const activateUser = async (userId: string) => {
   if (!userId) return { error: "userId is required" };
 
   try {
-    const user = await prismadb.users.update({
+    const user = await crmDb.users.update({
       where: { id: userId },
       data: { userStatus: "ACTIVE" },
     });

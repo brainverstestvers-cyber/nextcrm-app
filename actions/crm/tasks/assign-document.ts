@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -33,13 +33,13 @@ export const assignDocumentToCrmTask = async (data: {
   }
 
   try {
-    const task = await prismadb.crm_Accounts_Tasks.findUnique({
+    const task = await crmDb.crm_Accounts_Tasks.findUnique({
       where: { id: taskId },
     });
 
     if (!task) return { error: "CRM task not found" };
 
-    await prismadb.documentsToCrmAccountsTasks.create({
+    await crmDb.documentsToCrmAccountsTasks.create({
       data: {
         document_id: documentId,
         crm_accounts_task_id: taskId,
@@ -78,13 +78,13 @@ export const disconnectDocumentFromCrmTask = async (data: {
   }
 
   try {
-    const task = await prismadb.crm_Accounts_Tasks.findUnique({
+    const task = await crmDb.crm_Accounts_Tasks.findUnique({
       where: { id: taskId },
     });
 
     if (!task) return { error: "CRM task not found" };
 
-    await prismadb.documentsToCrmAccountsTasks.delete({
+    await crmDb.documentsToCrmAccountsTasks.delete({
       where: {
         document_id_crm_accounts_task_id: {
           document_id: documentId,

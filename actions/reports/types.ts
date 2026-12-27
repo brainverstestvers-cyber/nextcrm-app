@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { SQL } from "@/lib/supabase/models";
 import { APP_TIME_ZONE } from "@/i18n/time-zone";
 
 export type { ReportScope } from "@/lib/authz/scopes/report-scope";
@@ -115,6 +115,6 @@ export { CAMPAIGN_NOT_DELETED } from "@/lib/authz/scopes/campaign-not-deleted";
 
 // Tasks on a soft-deleted board drop out of reports (they stay in the DB);
 // tasks without a section still count. Use inside AND, like CAMPAIGN_NOT_DELETED.
-export const TASK_NOT_ON_DELETED_BOARD: Prisma.TasksWhereInput = {
+export const TASK_NOT_ON_DELETED_BOARD: SQL.Filter = {
   OR: [{ section: null }, { assigned_section: { board_relation: { deletedAt: null } } }],
 };

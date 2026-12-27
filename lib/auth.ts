@@ -1,8 +1,8 @@
 import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
+import { pool } from "@/lib/supabase/base";
 import { emailOTP, testUtils } from "better-auth/plugins";
 import { admin as adminPlugin } from "better-auth/plugins";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { ac, admin, manager, user, partner } from "@/lib/auth-permissions";
 import { newUserNotify } from "@/lib/new-user-notify";
 import { deliver } from "@/lib/deliver";
@@ -11,12 +11,13 @@ import { isTestOtpEnabled } from "@/lib/test-otp";
 const isDemo = process.env.NEXT_PUBLIC_APP_URL === "https://demo.nextcrm.io";
 
 export const auth = betterAuth({
-  database: prismaAdapter(prismadb, { provider: "postgresql" }),
+  database: pool,
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   advanced: {
     database: {
-      generateId: "uuid",
+      // The imported auth tables have no database-side ID defaults.
+      generateId: () => crypto.randomUUID(),
     },
   },
 
@@ -100,15 +101,15 @@ export const auth = betterAuth({
   callbacks: {
     async onUserCreated(user: { id: string }) {
       // Check if this is the first user — make them admin
-      const count = await prismadb.users.count();
+      const count = await crmDb.users.count();
       if (count === 1) {
-        await prismadb.users.update({
+        await crmDb.users.update({
           where: { id: user.id },
           data: { role: "admin", userStatus: "ACTIVE" },
         });
       } else if (!isDemo) {
         // Notify admins about new pending user
-        const dbUser = await prismadb.users.findUnique({ where: { id: user.id } });
+        const dbUser = await crmDb.users.findUnique({ where: { id: user.id } });
         if (dbUser) {
           await newUserNotify(dbUser);
         }

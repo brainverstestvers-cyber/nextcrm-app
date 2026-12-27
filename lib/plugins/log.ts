@@ -1,10 +1,10 @@
 import type { PluginLogger, RecordData } from "@nextcrm/plugin-sdk";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export function writePluginLog(pluginId: string, level: LogLevel, message: string, context?: RecordData): void {
-  void prismaBase.pluginLog
+  void storeBase.pluginLog
     .create({ data: { pluginId, level, message: message.slice(0, 2000), context: (context ?? undefined) as never } })
     .catch((e: unknown) => console.error("[PLUGIN_LOG]", pluginId, e));
 }

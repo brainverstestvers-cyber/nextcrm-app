@@ -4,8 +4,8 @@
 
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn(), diffObjects: jest.fn(() => []) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -18,7 +18,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { crmAccountTools } from "@/lib/mcp/tools/crm-accounts";
 import { crmContactTools } from "@/lib/mcp/tools/crm-contacts";
 
@@ -38,8 +38,8 @@ const run = (name: string, args: any, user: { id: string; role: Role } = ADMIN) 
   return (t.handler as any)((t.schema as any).parse(args), user.id, user);
 };
 
-const accounts = prismadb.crm_Accounts as any;
-const contacts = prismadb.crm_Contacts as any;
+const accounts = crmDb.crm_Accounts as any;
+const contacts = crmDb.crm_Contacts as any;
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const ACC = "22222222-2222-4222-8222-222222222222";

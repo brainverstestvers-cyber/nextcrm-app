@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_PriceLists: { findMany: jest.fn(), count: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     crm_PriceListRules: { findMany: jest.fn(), create: jest.fn(), update: jest.fn(), findUnique: jest.fn(), delete: jest.fn() },
     crm_Accounts: { findFirst: jest.fn() },
@@ -11,12 +11,12 @@ jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 jest.mock("@/lib/pricing/get-price", () => ({ getPrice: jest.fn(), resolvePriceListId: jest.fn() }));
 
 import { Decimal } from "decimal.js";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getPrice, resolvePriceListId } from "@/lib/pricing/get-price";
 import { readFileSync } from "node:fs";
 import { crmPriceListTools } from "@/lib/mcp/tools/crm-price-lists";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const tool = (name: string) => crmPriceListTools.find((t) => t.name === name)!;
 const rep = { id: "u1", role: "user" as const };
 const manager = { id: "m1", role: "manager" as const };

@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { serializeDecimalsList } from "@/lib/serialize-decimals";
 import {
   requireRole,
@@ -30,7 +30,7 @@ export async function getPendingApprovals(): Promise<
     throw e;
   }
 
-  const rows = await prismadb.crm_Opportunities.findMany({
+  const rows = await crmDb.crm_Opportunities.findMany({
     where: { approval_status: "PENDING", deletedAt: null },
     include: {
       assigned_account: { select: { name: true } },

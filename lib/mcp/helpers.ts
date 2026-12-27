@@ -4,7 +4,7 @@ import { CampaignLockedError } from "@/lib/campaigns/approval-lock";
 // re-exports session helpers that pull in better-auth (ESM-only), which breaks
 // any jest suite transitively importing this file. errors.ts has no imports.
 import { AuthorizationError } from "@/lib/authz/errors";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 // ── Pagination ──────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { crmTransaction } from "@/lib/crm/transaction";
 import { createAccount } from "@/lib/crm/accounts/service";
@@ -32,7 +32,7 @@ export async function convertTarget(
     throw e;
   }
 
-  const target = await prismadb.crm_Targets.findFirst({ where: { id: targetId, deletedAt: null } });
+  const target = await crmDb.crm_Targets.findFirst({ where: { id: targetId, deletedAt: null } });
   if (!target) return { error: "Target not found" };
 
   // Guard: need at least a name for the Account and Contact

@@ -35,8 +35,7 @@ test.describe("Update Account", () => {
     page,
   }) => {
     await page.goto("/en/crm/accounts");
-    await page.waitForURL(/crm\/accounts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts/);
 
     // Confirm at least one account row is visible
     const firstRow = page

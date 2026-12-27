@@ -7,7 +7,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Verify we're on step 1
     await expect(page.getByLabel("Campaign Name *")).toBeVisible({
@@ -27,7 +26,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.getByLabel("Campaign Name *").fill("PW Test Campaign");
     await page.getByLabel("Description").fill("Playwright test description");
@@ -46,7 +44,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Advance past step 1
     await page.getByLabel("Campaign Name *").fill("PW Validation Test");
@@ -68,7 +65,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Fill step 1
     await page.getByLabel("Campaign Name *").fill("PW Back Test");
@@ -90,7 +86,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.getByLabel("Campaign Name *").fill("PW Template Test");
     await page.getByRole("button", { name: /Next →/ }).click();
@@ -110,7 +105,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Step 1
     await page.getByLabel("Campaign Name *").fill("PW Audience Test");
@@ -145,7 +139,6 @@ test.describe("Campaign Creation Wizard", () => {
     page,
   }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Step 1
     await page.getByLabel("Campaign Name *").fill("PW Schedule Test");

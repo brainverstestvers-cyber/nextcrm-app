@@ -1,5 +1,5 @@
 import { SDK_VERSION, satisfiesSdkRange } from "@nextcrm/plugin-sdk";
-import { prismaBase } from "@/lib/prisma-base";
+import { storeBase } from "@/lib/supabase/base";
 import { writeAuditLog } from "@/lib/audit-log";
 import { inngest } from "@/inngest/client";
 import { findPlugin } from "./registry";
@@ -22,7 +22,7 @@ export async function installPlugin(id: string, userId: string, input: Input): P
   if (!satisfiesSdkRange(definition.sdk)) throw new Error(`Incompatible SDK: requires ${definition.sdk}, running ${SDK_VERSION}`);
   const settings = definition.settings.parse(input.settings);
   const secrets = definition.secrets.parse(input.secrets);
-  await prismaBase.installedPlugin.create({
+  await storeBase.installedPlugin.create({
     data: { id, version: definition.version, status: "ENABLED", settings: settings as never, secrets: encryptSecrets(secrets), installedBy: userId },
   });
   invalidatePluginCache();
@@ -30,7 +30,7 @@ export async function installPlugin(id: string, userId: string, input: Input): P
     await inngest.send({ name: "plugin/installed", data: { pluginId: id } });
   } catch (e) {
     // Without the install event onInstall never runs; undo so the admin can retry.
-    await prismaBase.installedPlugin.delete({ where: { id } });
+    await storeBase.installedPlugin.delete({ where: { id } });
     invalidatePluginCache();
     writePluginLog(id, "error", `Install event could not be sent: ${String(e)}`);
     throw new Error("Plugin installation could not be started; please try again.");
@@ -39,7 +39,7 @@ export async function installPlugin(id: string, userId: string, input: Input): P
 }
 
 export async function setPluginEnabled(id: string, userId: string, enabled: boolean): Promise<void> {
-  await prismaBase.installedPlugin.update({ where: { id }, data: { status: enabled ? "ENABLED" : "DISABLED" } });
+  await storeBase.installedPlugin.update({ where: { id }, data: { status: enabled ? "ENABLED" : "DISABLED" } });
   invalidatePluginCache();
   await audit(id, userId, enabled ? "enabled" : "disabled");
 }
@@ -52,23 +52,23 @@ export async function savePluginSettings(id: string, userId: string, input: Inpu
   const existing = decryptSecrets(state.secrets);
   const submitted = Object.fromEntries(Object.entries(input.secrets).filter(([, v]) => v !== "" && v !== undefined));
   const secrets = plugin.definition.secrets.parse({ ...existing, ...submitted });
-  await prismaBase.installedPlugin.update({ where: { id }, data: { settings: settings as never, secrets: encryptSecrets(secrets) } });
+  await storeBase.installedPlugin.update({ where: { id }, data: { settings: settings as never, secrets: encryptSecrets(secrets) } });
   invalidatePluginCache();
   await audit(id, userId, "settings_changed");
 }
 
 export async function getUninstallSummary(id: string) {
   const [entries, groups, logLines] = await Promise.all([
-    prismaBase.pluginData.count({ where: { pluginId: id } }),
-    prismaBase.pluginData.groupBy({ by: ["entityType", "entityId"], where: { pluginId: id, NOT: { entityId: "" } } }),
-    prismaBase.pluginLog.count({ where: { pluginId: id } }),
+    storeBase.pluginData.count({ where: { pluginId: id } }),
+    storeBase.pluginData.groupBy({ by: ["entityType", "entityId"], where: { pluginId: id, NOT: { entityId: "" } } }),
+    storeBase.pluginLog.count({ where: { pluginId: id } }),
   ]);
   return { entries, records: groups.length, logLines };
 }
 
 export async function exportPluginData(id: string) {
   const state = await getPluginState(id);
-  const rows = await prismaBase.pluginData.findMany({ where: { pluginId: id }, orderBy: [{ entityType: "asc" }, { entityId: "asc" }, { key: "asc" }] });
+  const rows = await storeBase.pluginData.findMany({ where: { pluginId: id }, orderBy: [{ entityType: "asc" }, { entityId: "asc" }, { key: "asc" }] });
   return {
     pluginId: id,
     exportedAt: new Date().toISOString(),
@@ -88,9 +88,9 @@ export async function uninstallPlugin(id: string, userId: string): Promise<void>
       writePluginLog(id, "error", `onUninstall failed: ${String(e)}`);
     }
   }
-  await prismaBase.pluginData.deleteMany({ where: { pluginId: id } });
-  await prismaBase.pluginLog.deleteMany({ where: { pluginId: id } });
-  await prismaBase.installedPlugin.delete({ where: { id } });
+  await storeBase.pluginData.deleteMany({ where: { pluginId: id } });
+  await storeBase.pluginLog.deleteMany({ where: { pluginId: id } });
+  await storeBase.installedPlugin.delete({ where: { id } });
   invalidatePluginCache();
   await audit(id, userId, "uninstalled");
 }

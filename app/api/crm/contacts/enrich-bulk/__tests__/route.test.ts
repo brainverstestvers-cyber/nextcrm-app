@@ -1,6 +1,6 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_Contacts: { findMany: jest.fn() },
   },
@@ -14,16 +14,16 @@ jest.mock("@/inngest/client", () => ({
 
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { POST } from "../route";
 
 const mockedGetSession = getSession as jest.MockedFunction<typeof getSession>;
-const mockedUser = prismadb.users.findUnique as jest.MockedFunction<
-  typeof prismadb.users.findUnique
+const mockedUser = crmDb.users.findUnique as jest.MockedFunction<
+  typeof crmDb.users.findUnique
 >;
-const mockedFindMany = prismadb.crm_Contacts.findMany as jest.MockedFunction<
-  typeof prismadb.crm_Contacts.findMany
+const mockedFindMany = crmDb.crm_Contacts.findMany as jest.MockedFunction<
+  typeof crmDb.crm_Contacts.findMany
 >;
 const mockedSend = inngest.send as jest.MockedFunction<typeof inngest.send>;
 

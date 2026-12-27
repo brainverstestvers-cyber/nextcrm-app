@@ -10,9 +10,9 @@ jest.mock("@/components/ui/select", () => {
   return { Select: None, SelectContent: None, SelectItem: None, SelectTrigger: None, SelectValue: None };
 });
 jest.mock("@/lib/authz", () => ({ requireAuthenticated: async () => ({ id: "u1" }) }));
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const many = { findMany: async () => [] };
-  return { prismadb: { crm_Products: many, invoice_TaxRates: many, invoice_Series: many, currency: many, invoice_Settings: { findFirst: async () => null } } };
+  return { crmDb: { crm_Products: many, invoice_TaxRates: many, invoice_Series: many, currency: many, invoice_Settings: { findFirst: async () => null } } };
 });
 
 import React from "react";

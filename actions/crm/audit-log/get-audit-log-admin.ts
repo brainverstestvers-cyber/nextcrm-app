@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireRole,
   AuthenticationError,
@@ -41,7 +41,7 @@ export const getAuditLogAdmin = async (filters: AuditLogAdminFilters = {}) => {
   }
 
   const [entries, total] = await Promise.all([
-    (prismadb as any).crm_AuditLog.findMany({
+    (crmDb as any).crm_AuditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
       take,
@@ -50,13 +50,13 @@ export const getAuditLogAdmin = async (filters: AuditLogAdminFilters = {}) => {
         user: { select: { id: true, name: true, avatar: true } },
       },
     }),
-    (prismadb as any).crm_AuditLog.count({ where }),
+    (crmDb as any).crm_AuditLog.count({ where }),
   ]);
 
   // A `deleted` row whose record is back reads "Restored", not Restore (crm#629).
   const deleted = entries.filter((e: { action: string }) => e.action === "deleted");
   const restoredRows = deleted.length
-    ? await (prismadb as any).crm_AuditLog.findMany({
+    ? await (crmDb as any).crm_AuditLog.findMany({
         where: {
           action: "restored",
           entityType: { in: Array.from(new Set(deleted.map((e: { entityType: string }) => e.entityType))) },
@@ -76,7 +76,7 @@ export const getAuditLogAdmin = async (filters: AuditLogAdminFilters = {}) => {
       .filter((e: { entityType: string }) => e.entityType === entityType)
       .map((e: { entityId: string }) => e.entityId);
     if (!ids.length) continue;
-    const live = await (prismadb as any)[model].findMany({
+    const live = await (crmDb as any)[model].findMany({
       where: { id: { in: ids }, deletedAt: null },
       select: { id: true },
     });

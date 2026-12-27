@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, assertCanReadContract } from "@/lib/authz";
 
 // Read-scoped: the caller must be able to read the parent contract. Auth is
@@ -8,7 +8,7 @@ import { requireAuthenticated, assertCanReadContract } from "@/lib/authz";
 export const getContractLineItems = cache(async (contractId: string) => {
   const user = await requireAuthenticated();
   await assertCanReadContract(user, contractId);
-  return prismadb.crm_ContractLineItems.findMany({
+  return crmDb.crm_ContractLineItems.findMany({
     where: { contractId },
     include: {
       product: {

@@ -1,6 +1,6 @@
 // The server action and the MCP tool are two doors to the same target service,
 // so each operation must pass the same scope rule and leave the same side
-// effects: audit row and Inngest event. Prisma and Inngest are mocked; the authz
+// effects: audit row and Inngest event. SQL and Inngest are mocked; the authz
 // checks, the approval lock, the diff and the service run for real.
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
@@ -10,8 +10,8 @@ jest.mock("@/lib/audit-log", () => ({
   ...jest.requireActual("@/lib/audit-log"),
   writeAuditLog: jest.fn(async () => undefined),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     crm_campaigns: { count: jest.fn() },
     crm_Targets: {
@@ -22,7 +22,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { CAMPAIGN_LOCKED_MESSAGE } from "@/lib/campaigns/approval-lock";
@@ -31,7 +31,7 @@ import { updateTarget } from "@/actions/crm/targets/update-target";
 import { deleteTarget } from "@/actions/crm/targets/delete-target";
 import { crmTargetTools } from "@/lib/mcp/tools/crm-targets";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const OWNER = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
 const STRANGER = { id: "44444444-4444-4444-8444-444444444444", role: "user" as const };
 const BOSS = { id: "55555555-5555-4555-8555-555555555555", role: "manager" as const };

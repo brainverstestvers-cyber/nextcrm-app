@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { mapLegacyRole } from "@/lib/authz";
 import { canPauseReminders, type InvoiceStatus } from "@/lib/invoices/permissions";
@@ -9,7 +9,7 @@ import { canPauseReminders, type InvoiceStatus } from "@/lib/invoices/permission
 export async function setRemindersPaused(invoiceId: string, paused: boolean) {
   const user = await getUser();
 
-  const invoice = await prismadb.invoices.findUniqueOrThrow({
+  const invoice = await crmDb.invoices.findUniqueOrThrow({
     where: { id: invoiceId },
     select: { status: true, createdBy: true, remindersPaused: true },
   });
@@ -24,7 +24,7 @@ export async function setRemindersPaused(invoiceId: string, paused: boolean) {
   }
   if (invoice.remindersPaused === paused) return;
 
-  await prismadb.invoices.update({
+  await crmDb.invoices.update({
     where: { id: invoiceId },
     data: {
       remindersPaused: paused,

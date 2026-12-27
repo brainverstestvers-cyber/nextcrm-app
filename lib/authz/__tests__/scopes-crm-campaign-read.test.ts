@@ -1,13 +1,13 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_campaigns: { findFirst: jest.fn() },
     crm_campaign_templates: { findFirst: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   campaignReadScopeWhere,
   campaignTemplateReadScopeWhere,
@@ -18,12 +18,12 @@ import {
 } from "../scopes/crm";
 import { CAMPAIGN_NOT_DELETED } from "../scopes/campaign-not-deleted";
 
-const findCampaign = prismadb.crm_campaigns.findFirst as jest.MockedFunction<
-  typeof prismadb.crm_campaigns.findFirst
+const findCampaign = crmDb.crm_campaigns.findFirst as jest.MockedFunction<
+  typeof crmDb.crm_campaigns.findFirst
 >;
-const findTemplate = prismadb.crm_campaign_templates
+const findTemplate = crmDb.crm_campaign_templates
   .findFirst as jest.MockedFunction<
-  typeof prismadb.crm_campaign_templates.findFirst
+  typeof crmDb.crm_campaign_templates.findFirst
 >;
 
 beforeEach(() => jest.clearAllMocks());

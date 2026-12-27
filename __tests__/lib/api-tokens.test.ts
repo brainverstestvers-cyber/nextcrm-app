@@ -1,9 +1,9 @@
 import { generateApiToken, validateApiToken, revokeApiToken, listApiTokens } from "@/lib/api-tokens";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
-// Mock prisma
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+// Mock crmDb
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     apiToken: {
       count: jest.fn(),
       create: jest.fn(),
@@ -13,19 +13,19 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-const mockPrisma = prismadb as jest.Mocked<typeof prismadb>;
+const mockSQL = crmDb as jest.Mocked<typeof crmDb>;
 
 describe("generateApiToken", () => {
   it("returns a token starting with nxtc__", async () => {
-    (mockPrisma.apiToken.count as jest.Mock).mockResolvedValue(0);
-    (mockPrisma.apiToken.create as jest.Mock).mockResolvedValue({ id: "1" });
+    (mockSQL.apiToken.count as jest.Mock).mockResolvedValue(0);
+    (mockSQL.apiToken.create as jest.Mock).mockResolvedValue({ id: "1" });
 
     const result = await generateApiToken("user-id", "My Token");
     expect(result.rawToken).toMatch(/^nxtc__[a-f0-9]{48}$/);
   });
 
   it("throws if user has 10 active tokens", async () => {
-    (mockPrisma.apiToken.count as jest.Mock).mockResolvedValue(10);
+    (mockSQL.apiToken.count as jest.Mock).mockResolvedValue(10);
 
     await expect(generateApiToken("user-id", "My Token")).rejects.toThrow(
       "Maximum 10 active tokens allowed per user"
@@ -36,7 +36,7 @@ describe("generateApiToken", () => {
 describe("validateApiToken", () => {
   it("returns userId for valid token", async () => {
     const token = "nxtc__" + "a".repeat(48);
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue({
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue({
       id: "token-id",
       userId: "user-123",
       revokedAt: null,
@@ -45,13 +45,13 @@ describe("validateApiToken", () => {
 
     const result = await validateApiToken(token);
     expect(result).toBe("user-123");
-    expect(mockPrisma.apiToken.findUnique).toHaveBeenCalledWith({
+    expect(mockSQL.apiToken.findUnique).toHaveBeenCalledWith({
       where: expect.objectContaining({ tokenHash: expect.any(String) }),
     });
   });
 
   it("throws for revoked token", async () => {
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue({
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue({
       id: "token-id",
       userId: "user-123",
       revokedAt: new Date(),
@@ -64,7 +64,7 @@ describe("validateApiToken", () => {
   });
 
   it("throws for expired token", async () => {
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue({
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue({
       id: "token-id",
       userId: "user-123",
       revokedAt: null,
@@ -79,21 +79,21 @@ describe("validateApiToken", () => {
 
 describe("revokeApiToken", () => {
   it("revokes a token owned by the user", async () => {
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue({
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue({
       id: "token-id",
       userId: "user-123",
     });
-    (mockPrisma.apiToken.update as jest.Mock).mockResolvedValue({});
+    (mockSQL.apiToken.update as jest.Mock).mockResolvedValue({});
 
     await expect(revokeApiToken("token-id", "user-123")).resolves.toBeUndefined();
-    expect(mockPrisma.apiToken.update).toHaveBeenCalledWith({
+    expect(mockSQL.apiToken.update).toHaveBeenCalledWith({
       where: { id: "token-id" },
       data: expect.objectContaining({ revokedAt: expect.any(Date) }),
     });
   });
 
   it("throws if token belongs to a different user", async () => {
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue({
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue({
       id: "token-id",
       userId: "other-user",
     });
@@ -102,7 +102,7 @@ describe("revokeApiToken", () => {
   });
 
   it("throws if token does not exist", async () => {
-    (mockPrisma.apiToken.findUnique as jest.Mock).mockResolvedValue(null);
+    (mockSQL.apiToken.findUnique as jest.Mock).mockResolvedValue(null);
 
     await expect(revokeApiToken("token-id", "user-123")).rejects.toThrow("Not found");
   });
@@ -121,12 +121,12 @@ describe("listApiTokens", () => {
         lastUsedAt: null,
       },
     ];
-    // Mock findMany on prismadb.apiToken
-    (prismadb.apiToken.findMany as jest.Mock) = jest.fn().mockResolvedValue(mockTokens);
+    // Mock findMany on crmDb.apiToken
+    (crmDb.apiToken.findMany as jest.Mock) = jest.fn().mockResolvedValue(mockTokens);
 
     const result = await listApiTokens("user-123");
     expect(result).toEqual(mockTokens);
-    expect(prismadb.apiToken.findMany).toHaveBeenCalledWith(
+    expect(crmDb.apiToken.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "user-123" } })
     );
   });

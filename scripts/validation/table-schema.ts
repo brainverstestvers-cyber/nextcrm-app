@@ -104,7 +104,7 @@ export const TABLE_SCHEMAS: Record<string, TableSchema> = {
       { field: 'updatedBy', referencedTable: 'Users' },
     ],
     fieldDefinitions: [
-      // status is String? in Prisma (not enum) — skip enum validation
+      // status is String? in SQL (not enum) — skip enum validation
       { name: 'createdAt', type: 'DateTime' },
       { name: 'updatedAt', type: 'DateTime' },
     ],
@@ -120,9 +120,9 @@ export const TABLE_SCHEMAS: Record<string, TableSchema> = {
       { field: 'updatedBy', referencedTable: 'Users' },
     ],
     fieldDefinitions: [
-      // status is Boolean in Prisma (not enum string)
+      // status is Boolean in SQL (not enum string)
       { name: 'status', type: 'Boolean' },
-      // type is String? in Prisma (not enum)
+      // type is String? in SQL (not enum)
       { name: 'tags', type: 'Array' },
       { name: 'notes', type: 'Array' },
       { name: 'cratedAt', type: 'DateTime' },
@@ -139,7 +139,7 @@ export const TABLE_SCHEMAS: Record<string, TableSchema> = {
       { field: 'updatedBy', referencedTable: 'Users' },
     ],
     fieldDefinitions: [
-      // status and type are String? in Prisma (not strict enums)
+      // status and type are String? in SQL (not strict enums)
       { name: 'createdAt', type: 'DateTime' },
     ],
   },
@@ -267,7 +267,7 @@ export const TABLE_SCHEMAS: Record<string, TableSchema> = {
       { field: 'last_updated_by', referencedTable: 'Users' },
     ],
     fieldDefinitions: [
-      // status is String? in Prisma (not enum)
+      // status is String? in SQL (not enum)
       { name: 'favorite', type: 'Boolean' },
       { name: 'invoice_items', type: 'JSONB' },
       { name: 'date_created', type: 'DateTime' },

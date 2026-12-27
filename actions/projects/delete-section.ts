@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -19,7 +19,7 @@ export const deleteSection = async (sectionId: string) => {
 
   if (!sectionId) return { error: "Missing section ID" };
 
-  const existing = await prismadb.sections.findUnique({
+  const existing = await crmDb.sections.findUnique({
     where: { id: sectionId },
     select: { board: true },
   });
@@ -33,11 +33,11 @@ export const deleteSection = async (sectionId: string) => {
   }
 
   try {
-    await prismadb.tasks.deleteMany({
+    await crmDb.tasks.deleteMany({
       where: { section: sectionId },
     });
 
-    await prismadb.sections.delete({
+    await crmDb.sections.delete({
       where: { id: sectionId },
     });
 

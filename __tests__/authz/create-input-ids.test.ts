@@ -16,7 +16,7 @@ jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { createAccount } from "@/actions/crm/accounts/create-account";
 import { updateAccount } from "@/actions/crm/accounts/update-account";
@@ -33,27 +33,27 @@ const CONTRACT = { rep: randomUUID(), repGone: randomUUID() };
 const NOBODY = randomUUID();
 const ROLE = { rep: "user", other: "user", gone: "user", partner: "partner", boss: "manager" } as const;
 
-const accountsNamed = (name: string) => prismadb.crm_Accounts.count({ where: { name } });
-const contractsTitled = (title: string) => prismadb.crm_Contracts.count({ where: { title } });
+const accountsNamed = (name: string) => crmDb.crm_Accounts.count({ where: { name } });
+const contractsTitled = (title: string) => crmDb.crm_Contracts.count({ where: { title } });
 
 beforeAll(async () => {
-  await prismadb.users.createMany({
+  await crmDb.users.createMany({
     data: (["rep", "other", "gone", "partner", "boss"] as const).map((k) => ({
       id: U[k], email: `${k}-${tag}@input-ids.test`, name: `${k}-${tag}`, role: ROLE[k],
       userStatus: k === "gone" ? "INACTIVE" : "ACTIVE",
     })),
   });
   for (const k of ["rep", "other"] as const) {
-    await prismadb.crm_Accounts.create({
+    await crmDb.crm_Accounts.create({
       data: { id: ACC[k], v: 0, name: `${k}-${tag}`, assigned_to: U[k], createdBy: U[k] },
     });
   }
-  await prismadb.crm_Accounts.create({
+  await crmDb.crm_Accounts.create({
     data: { id: ACC.repGone, v: 0, name: `repGone-${tag}`, assigned_to: U.gone, createdBy: U.rep },
   });
-  await prismadb.crm_PriceLists.create({ data: { id: PRICELIST, name: `pl-${tag}`, currency: "EUR" } });
+  await crmDb.crm_PriceLists.create({ data: { id: PRICELIST, name: `pl-${tag}`, currency: "EUR" } });
   for (const [k, assignee] of [["rep", U.other], ["repGone", U.gone]] as const) {
-    await prismadb.crm_Contracts.create({
+    await crmDb.crm_Contracts.create({
       data: { id: CONTRACT[k], v: 0, title: `${k}-${tag}`, value: 1, account: ACC.rep, assigned_to: assignee, createdBy: U.rep },
     });
   }
@@ -64,11 +64,11 @@ beforeEach(() => as("rep"));
 
 afterAll(async () => {
   const names = [`rep-${tag}`, `other-${tag}`, `repGone-${tag}`].concat(["ok", "gone", "nobody", "member", "pricelist", "partner"].map((n) => `${n}-${tag}`));
-  await prismadb.crm_Contracts.deleteMany({ where: { createdBy: { in: [U.rep, U.partner] } } });
-  await prismadb.crm_Accounts.deleteMany({ where: { name: { in: names } } });
-  await prismadb.crm_PriceLists.deleteMany({ where: { id: PRICELIST } });
-  await prismadb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
-  await prismadb.$disconnect();
+  await crmDb.crm_Contracts.deleteMany({ where: { createdBy: { in: [U.rep, U.partner] } } });
+  await crmDb.crm_Accounts.deleteMany({ where: { name: { in: names } } });
+  await crmDb.crm_PriceLists.deleteMany({ where: { id: PRICELIST } });
+  await crmDb.users.deleteMany({ where: { id: { in: Object.values(U) } } });
+  await crmDb.$disconnect();
 });
 
 describe("createAccount", () => {
@@ -96,14 +96,14 @@ describe("createAccount", () => {
     as("boss");
     const r = await createAccount({ name: `ok-${tag}`, assigned_to: U.other, pricelist_id: PRICELIST });
     expect(r).toHaveProperty("data");
-    const row = await prismadb.crm_Accounts.findFirstOrThrow({ where: { name: `ok-${tag}` } });
+    const row = await crmDb.crm_Accounts.findFirstOrThrow({ where: { name: `ok-${tag}` } });
     expect({ assigned_to: row.assigned_to, pricelist_id: row.pricelist_id })
       .toEqual({ assigned_to: U.other, pricelist_id: PRICELIST });
   });
 });
 
 describe("updateAccount", () => {
-  const account = (id: string) => prismadb.crm_Accounts.findUniqueOrThrow({ where: { id } });
+  const account = (id: string) => crmDb.crm_Accounts.findUniqueOrThrow({ where: { id } });
 
   it("refuses reassigning to an inactive user and leaves the assignee", async () => {
     expect(await updateAccount({ id: ACC.rep, assigned_to: U.gone })).toEqual({ error: "Forbidden" });
@@ -151,7 +151,7 @@ describe("contracts assigned_to", () => {
   const update = (id: string, title: string, assigned_to: string) =>
     updateContract({ id, v: 0, status: "NOTSTARTED" as any, ...fields(title, assigned_to) });
   const assigneeOf = async (id: string) =>
-    (await prismadb.crm_Contracts.findUniqueOrThrow({ where: { id }, select: { assigned_to: true } })).assigned_to;
+    (await crmDb.crm_Contracts.findUniqueOrThrow({ where: { id }, select: { assigned_to: true } })).assigned_to;
 
   it("createNewContract refuses an inactive assignee and creates nothing", async () => {
     expect(await createNewContract(fields(`c-gone-${tag}`, U.gone))).toEqual({ error: "Forbidden" });
@@ -183,7 +183,7 @@ describe("partner", () => {
   it("createAccount ignores a partner's assigned_to and stores no internal owner", async () => {
     const r = await createAccount({ name: `partner-${tag}`, assigned_to: U.other });
     expect(r).toHaveProperty("data");
-    const row = await prismadb.crm_Accounts.findFirstOrThrow({ where: { name: `partner-${tag}` } });
+    const row = await crmDb.crm_Accounts.findFirstOrThrow({ where: { name: `partner-${tag}` } });
     expect(row.assigned_to).toBeNull();
   });
 
@@ -205,7 +205,7 @@ describe("MCP crm_update_account assigned_to", () => {
 
   it("refuses an inactive assignee as NOT_FOUND and leaves the owner", async () => {
     await expect(call(U.gone)).rejects.toThrow("NOT_FOUND");
-    expect((await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.rep } })).assigned_to).toBe(U.rep);
+    expect((await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: ACC.rep } })).assigned_to).toBe(U.rep);
   });
 
   it("accepts an active assignee", async () => {

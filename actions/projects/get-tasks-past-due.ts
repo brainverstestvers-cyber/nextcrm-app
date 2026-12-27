@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   AuthenticationError,
@@ -22,7 +22,7 @@ export const getTasksPastDue = async () => {
   const userScope =
     user.role === "user" ? [{ user: user.id }] : [];
 
-  const getTaskPastDue = await prismadb.tasks.findMany({
+  const getTaskPastDue = await crmDb.tasks.findMany({
     where: {
       AND: [
         ...userScope,
@@ -59,7 +59,7 @@ export const getTasksPastDue = async () => {
     },
   });
 
-  const getTaskPastDueInSevenDays = await prismadb.tasks.findMany({
+  const getTaskPastDueInSevenDays = await crmDb.tasks.findMany({
     where: {
       AND: [
         ...userScope,

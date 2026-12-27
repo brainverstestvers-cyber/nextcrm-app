@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertProductWritable } from "@/lib/authz/scopes/products";
@@ -26,7 +26,7 @@ function assertWritable(row: { source: string }) {
 
 // A missing or soft-deleted product is not found; an external one is refused.
 async function liveProduct(id: string) {
-  const row = await prismadb.crm_Products.findUnique({ where: { id } });
+  const row = await crmDb.crm_Products.findUnique({ where: { id } });
   if (!row || row.deletedAt) throw notFound();
   assertWritable(row);
   return row;
@@ -35,12 +35,12 @@ async function liveProduct(id: string) {
 const skuTaken = (sku: string) => new ProductError("sku_taken", `A product with SKU "${sku}" already exists`);
 
 async function assertSkuFree(sku: string) {
-  const taken = await prismadb.crm_Products.findUnique({ where: { sku } });
+  const taken = await crmDb.crm_Products.findUnique({ where: { sku } });
   if (taken) throw skuTaken(sku);
 }
 
 // The write repeats the checks in its where, so a row that changed after them (P2025)
-// gets the check's error, and a SKU taken in between (P2002) is sku_taken, not a raw Prisma error.
+// gets the check's error, and a SKU taken in between (P2002) is sku_taken, not a raw SQL error.
 // The only other unique key (source, externalRef) is not writable here.
 async function write<T>(run: () => Promise<T>, onChanged?: ProductError, sku?: string | null): Promise<T> {
   try {
@@ -73,7 +73,7 @@ export async function createProduct(user: AuthzUser, input: ProductCreateInput) 
   const { billing_period, ...data } = fields(input) as ProductCreateInput;
   if (data.is_recurring && !billing_period) throw new ProductError("billing_period_required", BILLING_PERIOD_REQUIRED);
   if (data.sku) await assertSkuFree(data.sku);
-  const product = await write(() => prismadb.crm_Products.create({
+  const product = await write(() => crmDb.crm_Products.create({
     data: {
       ...data,
       status: data.status ?? "DRAFT",
@@ -97,7 +97,7 @@ export async function updateProduct(user: AuthzUser, id: string, input: ProductI
   const recurring = data.is_recurring ?? before.is_recurring;
   const period = data.billing_period !== undefined ? data.billing_period : before.billing_period;
   if (recurring && !period) throw new ProductError("billing_period_required", BILLING_PERIOD_REQUIRED);
-  const product = await write(() => prismadb.crm_Products.update({
+  const product = await write(() => crmDb.crm_Products.update({
     where: { id, ...LIVE_CRM },
     data: {
       ...data,
@@ -117,7 +117,7 @@ export async function deleteProduct(user: AuthzUser, id: string) {
   assertCanManage(user);
   await liveProduct(id);
   const product = await write(
-    () => prismadb.crm_Products.update({ where: { id, ...LIVE_CRM }, data: { deletedAt: new Date(), deletedBy: user.id } }),
+    () => crmDb.crm_Products.update({ where: { id, ...LIVE_CRM }, data: { deletedAt: new Date(), deletedBy: user.id } }),
     notFound(),
   );
   await writeAuditLog({ entityType: "product", entityId: id, action: "deleted", changes: null, userId: user.id });
@@ -129,7 +129,7 @@ export async function deleteProduct(user: AuthzUser, id: string) {
 // product and restore it. Refused for a missing id, a live product and an external one too.
 async function assertCanRestoreProduct(user: AuthzUser, id: string) {
   assertCanManage(user);
-  const row = await prismadb.crm_Products.findUnique({ where: { id }, select: { deletedAt: true, source: true } });
+  const row = await crmDb.crm_Products.findUnique({ where: { id }, select: { deletedAt: true, source: true } });
   if (!row?.deletedAt) throw new ProductError("forbidden");
   assertWritable(row);
 }
@@ -152,7 +152,7 @@ export async function canRestoreProduct(user: AuthzUser, id: string): Promise<bo
 export async function restoreProduct(user: AuthzUser, id: string) {
   await assertCanRestoreProduct(user, id);
   const product = await write(
-    () => prismadb.crm_Products.update({ where: { id, source: "CRM", deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } }),
+    () => crmDb.crm_Products.update({ where: { id, source: "CRM", deletedAt: { not: null } }, data: { deletedAt: null, deletedBy: null } }),
     new ProductError("forbidden"),
   );
   await writeAuditLog({ entityType: "product", entityId: id, action: "restored", changes: null, userId: user.id });

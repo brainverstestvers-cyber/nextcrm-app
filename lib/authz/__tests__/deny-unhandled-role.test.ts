@@ -30,11 +30,11 @@ const ownedRow = {
   assigned_section: { board_relation: { id: "board-1" } },
 };
 
-// Like Prisma, a where whose top-level OR is NO_ROWS matches nothing (checked
+// Like SQL, a where whose top-level OR is NO_ROWS matches nothing (checked
 // against Postgres in the PR evidence); anything else finds the owned row.
 // Every where is recorded so partner reads can be inspected.
 const mockWheres: unknown[] = [];
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const { NO_ROWS } = jest.requireActual("../scopes/unhandled-role");
   const matchesNothing = (args?: { where?: { OR?: unknown[] } }) => {
     mockWheres.push(args?.where);
@@ -51,7 +51,7 @@ jest.mock("@/lib/prisma", () => {
     });
   const models: Record<string, unknown> = {};
   return {
-    prismadb: new Proxy(models, {
+    crmDb: new Proxy(models, {
       get: (target, name: string) => (target[name] ??= model()),
     }),
   };
@@ -143,7 +143,7 @@ function argsFor(name: string, user: AuthzUser): unknown[][] {
   return [[user, "row-1"]];
 }
 
-/** A Prisma where that matches nothing. */
+/** A SQL where that matches nothing. */
 function expectNoRowsWhere(where: unknown, label: string) {
   expect({ label, where }).toMatchObject({ label, where: NO_ROWS });
 }

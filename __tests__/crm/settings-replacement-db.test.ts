@@ -3,11 +3,11 @@ jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn(async () => ({ user:
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 import { randomUUID } from "node:crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { deleteConfigValue, getConfigValues, type CrmConfigType } from "@/app/[locale]/(routes)/admin/crm-settings/_actions/crm-settings";
 
 const NAME = `settings-${randomUUID()}`;
-const db = prismadb as any;
+const db = crmDb as any;
 
 // [type, table of the values, table of the records, column of the record]
 const TYPES: [CrmConfigType, string, string, string][] = [
@@ -28,7 +28,7 @@ const addRecord = async (table: string, column: string, valueId: string, data: o
 };
 
 beforeAll(() => {
-  jest.spyOn(prismadb.users, "findUnique").mockResolvedValue({ id: "admin", role: "admin" } as never);
+  jest.spyOn(crmDb.users, "findUnique").mockResolvedValue({ id: "admin", role: "admin" } as never);
 });
 
 afterAll(async () => {
@@ -37,7 +37,7 @@ afterAll(async () => {
   await db.crm_Leads.deleteMany({ where: { lastName: NAME } });
   await db.crm_Opportunities.deleteMany({ where: { name: NAME } });
   for (const [, values] of TYPES) await db[values].deleteMany({ where: { name: { startsWith: NAME } } });
-  await prismadb.$disconnect();
+  await crmDb.$disconnect();
 });
 
 describe.each(TYPES)("deleting a used value: %s", (type, values, records, column) => {
@@ -77,21 +77,21 @@ describe("deleting a value", () => {
     const value = await addValue("crm_Industry_Type");
     await addValue("crm_Industry_Type");
     expect(await deleteConfigValue("industry", value)).toEqual({});
-    expect(await prismadb.crm_Industry_Type.findUnique({ where: { id: value } })).toBeNull();
+    expect(await crmDb.crm_Industry_Type.findUnique({ where: { id: value } })).toBeNull();
   });
 
   it("never clears the value of a record that is saved with it at the same moment", async () => {
     const value = await addValue("crm_Industry_Type");
     await addValue("crm_Industry_Type");
     let deletion!: Promise<unknown>;
-    const account = await prismadb.$transaction(async (tx) => {
+    const account = await crmDb.$transaction(async (tx) => {
       const row = await tx.crm_Accounts.create({ data: { name: NAME, v: 0, industry: value } });
       deletion = deleteConfigValue("industry", value).catch((e) => e);
       await new Promise((resolve) => setTimeout(resolve, 500));   // the delete now waits for this transaction
       return row;
     });
     expect(await deletion).toBeInstanceOf(Error);
-    expect((await prismadb.crm_Accounts.findUniqueOrThrow({ where: { id: account.id } })).industry).toBe(value);
+    expect((await crmDb.crm_Accounts.findUniqueOrThrow({ where: { id: account.id } })).industry).toBe(value);
   });
 });
 
@@ -104,7 +104,7 @@ describe("replacing a sales stage", () => {
     const [old, replacement] = [await addValue(STAGES, { stage_kind: from }), await addValue(STAGES, { stage_kind: to })];
     const deal = await addRecord("crm_Opportunities", "sales_stage", old);
     expect(await deleteConfigValue("salesStage", old, replacement)).toEqual({ error: "replacementOtherTrigger" });
-    expect((await prismadb.crm_Opportunities.findUniqueOrThrow({ where: { id: deal } })).sales_stage).toBe(old);
+    expect((await crmDb.crm_Opportunities.findUniqueOrThrow({ where: { id: deal } })).sales_stage).toBe(old);
   });
 
   it.each([["qualified", "qualified"], ["care", "care"], ["purchase_order", "delivery"], ["pre_sale", null]])(
@@ -114,7 +114,7 @@ describe("replacing a sales stage", () => {
       const entered = new Date("2026-12-01T08:00:00Z");
       const deal = await addRecord("crm_Opportunities", "sales_stage", old, { stage_entered_at: entered });
       expect(await deleteConfigValue("salesStage", old, replacement)).toEqual({});
-      expect(await prismadb.crm_Opportunities.findUniqueOrThrow({ where: { id: deal } })).toMatchObject({ sales_stage: replacement, stage_entered_at: entered });
+      expect(await crmDb.crm_Opportunities.findUniqueOrThrow({ where: { id: deal } })).toMatchObject({ sales_stage: replacement, stage_entered_at: entered });
     },
   );
 });

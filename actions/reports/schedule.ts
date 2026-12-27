@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireAuthenticated, isManagerOrAdmin, AuthorizationError } from "@/lib/authz";
 import { assertIdString } from "@/lib/authz/ids";
 import { EXPORT_FORMATS, type ExportFormat } from "./types";
@@ -23,12 +23,12 @@ export async function createSchedule(input: { reportConfigId: string; cronExpres
   input = parsed.data;
   if ((await disallowedRecipients(user, input.recipients)).length > 0) throw new AuthorizationError();
   // Verify the user can read the referenced config (own OR shared OR manager/admin)
-  const cfg = await prismadb.crm_Report_Config.findUnique({ where: { id: input.reportConfigId } });
+  const cfg = await crmDb.crm_Report_Config.findUnique({ where: { id: input.reportConfigId } });
   if (!cfg) throw new Error("Not found");
   if (!isManagerOrAdmin(user) && cfg.createdBy !== user.id && !cfg.isShared) {
     throw new AuthorizationError();
   }
-  return prismadb.crm_Report_Schedule.create({
+  return crmDb.crm_Report_Schedule.create({
     data: {
       reportConfigId: input.reportConfigId,
       cronExpression: input.cronExpression,
@@ -42,7 +42,7 @@ export async function createSchedule(input: { reportConfigId: string; cronExpres
 export async function listSchedules() {
   const user = await requireAuthenticated();
   const where = isManagerOrAdmin(user) ? {} : { createdBy: user.id };
-  return prismadb.crm_Report_Schedule.findMany({
+  return crmDb.crm_Report_Schedule.findMany({
     where,
     include: { reportConfig: true },
     orderBy: { createdAt: "desc" },
@@ -50,7 +50,7 @@ export async function listSchedules() {
 }
 
 async function loadAndAuthorizeSchedule(scheduleId: string, user: { id: string; role: string }) {
-  const sched = await prismadb.crm_Report_Schedule.findUnique({ where: { id: scheduleId } });
+  const sched = await crmDb.crm_Report_Schedule.findUnique({ where: { id: scheduleId } });
   if (!sched) throw new Error("Not found");
   if (user.role !== "admin" && user.role !== "manager" && sched.createdBy !== user.id) {
     throw new AuthorizationError();
@@ -67,11 +67,11 @@ export async function updateSchedule(scheduleId: string, data: { cronExpression?
   if (parsed.data.recipients && (await disallowedRecipients(user, parsed.data.recipients)).length > 0) {
     throw new AuthorizationError();
   }
-  return prismadb.crm_Report_Schedule.update({ where: { id: scheduleId }, data: parsed.data });
+  return crmDb.crm_Report_Schedule.update({ where: { id: scheduleId }, data: parsed.data });
 }
 
 export async function deleteSchedule(scheduleId: string) {
   const user = await requireAuthenticated();
   await loadAndAuthorizeSchedule(scheduleId, user);
-  return prismadb.crm_Report_Schedule.delete({ where: { id: scheduleId } });
+  return crmDb.crm_Report_Schedule.delete({ where: { id: scheduleId } });
 }

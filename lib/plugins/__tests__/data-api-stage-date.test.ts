@@ -1,7 +1,7 @@
 // A plugin writes deals directly, not through the opportunity service. A move to another stage must record the day here too,
 // or the days in stage keep counting from the previous stage.
 const delegate = { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() };
-jest.mock("@/lib/prisma", () => ({ prismadb: { crm_Opportunities: delegate, crm_Accounts: delegate } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { crm_Opportunities: delegate, crm_Accounts: delegate } }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock("@/lib/audit-log", () => ({ ...jest.requireActual("@/lib/audit-log"), writeAuditLog: jest.fn() }));
 

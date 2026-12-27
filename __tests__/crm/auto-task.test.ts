@@ -1,21 +1,21 @@
 const mockSend = jest.fn();
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send: mockSend } })) }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts_Tasks: { findFirst: jest.fn(), create: jest.fn() },
     users: { findUnique: jest.fn() },
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { createAutoTask } from "@/lib/crm/auto-task";
 
 describe("createAutoTask", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (prismadb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Accounts_Tasks.create as jest.Mock).mockResolvedValue({ id: "t1" });
-    (prismadb.users.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Accounts_Tasks.create as jest.Mock).mockResolvedValue({ id: "t1" });
+    (crmDb.users.findUnique as jest.Mock).mockResolvedValue({
       id: "u1", email: "rep@x.cz", userLanguage: "en",
     });
     mockSend.mockResolvedValue({ data: { id: "r1" }, error: null });
@@ -31,7 +31,7 @@ describe("createAutoTask", () => {
       dueDateAt: new Date("2026-08-01"),
     });
     expect(res).toEqual({ id: "t1" });
-    const data = (prismadb.crm_Accounts_Tasks.create as jest.Mock).mock.calls[0][0].data;
+    const data = (crmDb.crm_Accounts_Tasks.create as jest.Mock).mock.calls[0][0].data;
     expect(data).toMatchObject({
       v: 0, priority: "high", taskStatus: "ACTIVE",
       account: "a1", opportunity_id: "o1",
@@ -44,7 +44,7 @@ describe("createAutoTask", () => {
     process.env.NEXT_PUBLIC_APP_URL = "https://crm.example.test";
     const due = new Date(2026, 7, 1, 12);
     const send = async (userLanguage: string | null) => {
-      (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", email: "rep@x.cz", userLanguage });
+      (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", email: "rep@x.cz", userLanguage });
       await createAutoTask({
         title: "Renewal", content: "Call the client.", accountId: "a1",
         assigneeId: "u1", dueDateAt: due,
@@ -68,14 +68,14 @@ describe("createAutoTask", () => {
   });
 
   it("skips when an open task with the same title exists for the deal", async () => {
-    (prismadb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue({ id: "existing" });
+    (crmDb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue({ id: "existing" });
     const res = await createAutoTask({
       title: "Cadence 1/5: Call — confirm quote receipt",
       content: "x", accountId: "a1", opportunityId: "o1",
       assigneeId: "u1", dueDateAt: new Date(),
     });
     expect(res).toBeNull();
-    expect(prismadb.crm_Accounts_Tasks.create).not.toHaveBeenCalled();
+    expect(crmDb.crm_Accounts_Tasks.create).not.toHaveBeenCalled();
   });
 
   it("skips when there is no assignee", async () => {
@@ -84,7 +84,7 @@ describe("createAutoTask", () => {
       assigneeId: null, dueDateAt: new Date(),
     });
     expect(res).toBeNull();
-    expect(prismadb.crm_Accounts_Tasks.create).not.toHaveBeenCalled();
+    expect(crmDb.crm_Accounts_Tasks.create).not.toHaveBeenCalled();
   });
 
   it("still creates the task when the notification email fails", async () => {
@@ -103,9 +103,9 @@ describe("createAutoTask", () => {
 describe("createAutoTask dedupAnyStatus", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (prismadb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue(null);
-    (prismadb.crm_Accounts_Tasks.create as jest.Mock).mockResolvedValue({ id: "t2" });
-    (prismadb.users.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Accounts_Tasks.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Accounts_Tasks.create as jest.Mock).mockResolvedValue({ id: "t2" });
+    (crmDb.users.findUnique as jest.Mock).mockResolvedValue({
       id: "u1", email: "rep@x.cz", userLanguage: "en",
     });
     mockSend.mockResolvedValue({ data: { id: "r1" }, error: null });
@@ -118,7 +118,7 @@ describe("createAutoTask dedupAnyStatus", () => {
       assigneeId: "u1", dueDateAt: new Date(),
       dedupAnyStatus: true,
     });
-    const where = (prismadb.crm_Accounts_Tasks.findFirst as jest.Mock).mock.calls[0][0].where;
+    const where = (crmDb.crm_Accounts_Tasks.findFirst as jest.Mock).mock.calls[0][0].where;
     expect(where.taskStatus).toBeUndefined();
     expect(where.account).toBe("a1");
   });
@@ -129,7 +129,7 @@ describe("createAutoTask dedupAnyStatus", () => {
       content: "x", accountId: "a1", opportunityId: "o1",
       assigneeId: "u1", dueDateAt: new Date(),
     });
-    const where = (prismadb.crm_Accounts_Tasks.findFirst as jest.Mock).mock.calls[0][0].where;
+    const where = (crmDb.crm_Accounts_Tasks.findFirst as jest.Mock).mock.calls[0][0].where;
     expect(where.taskStatus).toEqual({ in: ["ACTIVE", "PENDING"] });
   });
 });

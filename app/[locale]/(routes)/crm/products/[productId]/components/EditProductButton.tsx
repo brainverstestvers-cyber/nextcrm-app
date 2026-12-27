@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Pencil } from "lucide-react";
 import UpdateProductForm from "@/app/[locale]/(routes)/crm/products/_forms/update-product";
-import type { crm_ProductCategories } from "@prisma/client";
+import type { crm_ProductCategories } from "@/lib/supabase/models";
 
 interface EditProductButtonProps {
   product: {

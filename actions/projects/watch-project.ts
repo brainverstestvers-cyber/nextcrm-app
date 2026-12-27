@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers } from "@/lib/junction-helpers";
 import { revalidatePath } from "next/cache";
 import {
@@ -28,7 +28,7 @@ export const watchProject = async (projectId: string) => {
   }
 
   try {
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: projectId },
       data: {
         watchers: junctionTableHelpers.addWatcher(user.id),
@@ -62,7 +62,7 @@ export const unwatchProject = async (projectId: string) => {
   }
 
   try {
-    await prismadb.boards.update({
+    await crmDb.boards.update({
       where: { id: projectId },
       data: {
         watchers: junctionTableHelpers.removeBoardWatcher(

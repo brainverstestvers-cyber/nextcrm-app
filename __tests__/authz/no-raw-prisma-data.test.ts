@@ -1,8 +1,8 @@
 // A server action takes whatever the client posts: its TypeScript parameter
 // types do not exist at runtime. Passing a parameter (or a spread of one) as
-// the `data` of a Prisma write lets the client add any column or a nested
+// the `data` of a SQL write lets the client add any column or a nested
 // relation write. The scan below parses every "use server" file under
-// actions/ and app/ and fails on a Prisma write whose `data` (or upsert
+// actions/ and app/ and fails on a SQL write whose `data` (or upsert
 // `create`/`update`) is a parameter, a property of one, an alias of one, or an
 // object that spreads one. Parse the input with zod and pass the parsed data,
 // or pick the fields. A hit that is safe for another reason must be listed in
@@ -13,11 +13,11 @@
 //   assigned to a const are scanned; a function wrapped in any call
 //   (createSafeAction or another wrapper) is skipped, and so are nested helpers;
 // - only writes whose first argument is an object literal are checked
-//   (`prismadb.x.update(args)` is not);
+//   (`crmDb.x.update(args)` is not);
 // - taint follows parameters, `const a = <tainted>` aliases and rest
 //   destructuring only, not reassignment, function calls or other modules;
 // - values nested inside picked fields (`data: { name: input.name }` where
-//   name arrives as an object) are not checked; Prisma rejects objects on
+//   name arrives as an object) are not checked; SQL rejects objects on
 //   scalar columns, relation fields need an explicit pick.
 import fs from "fs";
 import path from "path";
@@ -158,33 +158,33 @@ describe("the scan", () => {
   const hit = (body: string) => scanSource("x.ts", `"use server";\n${body}`);
 
   it.each([
-    ["the parameter as data", `export async function f(id: string, data: object) { return prismadb.t.update({ where: { id }, data }); }`],
-    ["a spread of the parameter", `export const f = async (input: object) => prismadb.t.create({ data: { ...input, createdBy: "u" } });`],
-    ["a property of the parameter", `export async function f(args: { patch: object }) { await prismadb.t.update({ where: { id: "1" }, data: args.patch }); }`],
-    ["a rest spread from the parameter", `export async function f(input: { id: string }) { const { id, ...rest } = input; await prismadb.t.update({ where: { id }, data: rest }); }`],
+    ["the parameter as data", `export async function f(id: string, data: object) { return crmDb.t.update({ where: { id }, data }); }`],
+    ["a spread of the parameter", `export const f = async (input: object) => crmDb.t.create({ data: { ...input, createdBy: "u" } });`],
+    ["a property of the parameter", `export async function f(args: { patch: object }) { await crmDb.t.update({ where: { id: "1" }, data: args.patch }); }`],
+    ["a rest spread from the parameter", `export async function f(input: { id: string }) { const { id, ...rest } = input; await crmDb.t.update({ where: { id }, data: rest }); }`],
     ["an alias of the parameter", `export async function f(input: object) { const payload = input as never; await tx.t.createMany({ data: payload }); }`],
-    ["createManyAndReturn", `export async function f(rows: object[]) { await prismadb.t.createManyAndReturn({ data: rows }); }`],
-    ["the upsert create and update", `export async function f(input: object) { await prismadb.t.upsert({ where: { id: "1" }, create: { ...input }, update: {} }); }`],
+    ["createManyAndReturn", `export async function f(rows: object[]) { await crmDb.t.createManyAndReturn({ data: rows }); }`],
+    ["the upsert create and update", `export async function f(input: object) { await crmDb.t.upsert({ where: { id: "1" }, create: { ...input }, update: {} }); }`],
   ])("flags %s", (_label, body) => {
     expect(hit(body)).toEqual(["x.ts#f"]);
   });
 
   it.each([
-    ["parsed data", `export async function f(data: unknown) { const parsed = schema.safeParse(data); if (!parsed.success) return; await prismadb.t.update({ where: { id: "1" }, data: parsed.data }); }`],
-    ["picked fields", `export async function f(input: { name: string }) { await prismadb.t.create({ data: { name: input.name } }); }`],
-    ["server-built data", `export async function f(id: string) { await prismadb.t.update({ where: { id }, data: { deletedAt: new Date() } }); }`],
+    ["parsed data", `export async function f(data: unknown) { const parsed = schema.safeParse(data); if (!parsed.success) return; await crmDb.t.update({ where: { id: "1" }, data: parsed.data }); }`],
+    ["picked fields", `export async function f(input: { name: string }) { await crmDb.t.create({ data: { name: input.name } }); }`],
+    ["server-built data", `export async function f(id: string) { await crmDb.t.update({ where: { id }, data: { deletedAt: new Date() } }); }`],
   ])("passes %s", (_label, body) => {
     expect(hit(body)).toEqual([]);
   });
 
   it("ignores files that are not server actions", () => {
-    expect(scanSource("x.ts", `export async function f(data: object) { await prismadb.t.create({ data }); }`)).toEqual([]);
+    expect(scanSource("x.ts", `export async function f(data: object) { await crmDb.t.create({ data }); }`)).toEqual([]);
   });
 });
 
 const hits = scan();
 
-it("no server action passes raw client input as Prisma data, or it is reviewed", () => {
+it("no server action passes raw client input as SQL data, or it is reviewed", () => {
   expect(hits.filter((k) => !Object.hasOwn(REVIEWED, k))).toEqual([]);
 });
 

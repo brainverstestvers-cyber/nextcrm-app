@@ -1,5 +1,5 @@
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({ prismadb: { users: { findUnique: jest.fn() } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { users: { findUnique: jest.fn() } } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/orders/service", () => ({ createOrder: jest.fn(), updateDraft: jest.fn(), deleteDraft: jest.fn(), quoteLine: jest.fn() }));
 jest.mock("@/lib/orders/workflow", () => ({ submitOrder: jest.fn(), decideApproval: jest.fn(), changeStatus: jest.fn() }));
@@ -7,7 +7,7 @@ jest.mock("@/lib/plugins/action-errors", () => ({ pluginRuleErrorMessage: jest.f
 
 import { readFileSync } from "node:fs";
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import * as svc from "@/lib/orders/service";
 import * as wf from "@/lib/orders/workflow";
 import { OrderError, ORDER_ERROR_CODES } from "@/lib/orders/types";
@@ -15,7 +15,7 @@ import { createOrder, decideOrderApproval, submitOrder } from "../orders";
 
 const signIn = (role: string) => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
-  ((prismadb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
+  ((crmDb as any).users.findUnique as jest.Mock).mockResolvedValue({ id: "u1", role, userStatus: "ACTIVE" });
 };
 
 beforeEach(() => jest.clearAllMocks());

@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import {
   requireAuthenticated,
@@ -33,7 +33,7 @@ export const addComment = async (data: {
   }
 
   try {
-    const task = await prismadb.crm_Accounts_Tasks.findUnique({
+    const task = await crmDb.crm_Accounts_Tasks.findUnique({
       where: { id: taskId },
     });
 
@@ -42,7 +42,7 @@ export const addComment = async (data: {
     // CRM account task comments link via `assigned_crm_account_task` — the
     // Projects-facing `task` FK points at a different table (`Tasks`), so
     // writing taskId there would violate the FK constraint.
-    const newComment = await prismadb.tasksComments.create({
+    const newComment = await crmDb.tasksComments.create({
       data: {
         v: 0,
         comment,

@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import type { ReportFilters, ChartDataPoint } from "./types";
 import { groupedToChartData, reportMonth } from "./types";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
@@ -21,7 +21,7 @@ export async function getNewLeads(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const leads = await prismadb.crm_Leads.findMany({
+  const leads = await crmDb.crm_Leads.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.lead },
     select: { createdAt: true },
   });
@@ -32,7 +32,7 @@ export async function getLeadSources(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const leads = await prismadb.crm_Leads.findMany({
+  const leads = await crmDb.crm_Leads.findMany({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.lead },
     select: { lead_source: { select: { name: true } } },
   });
@@ -48,10 +48,10 @@ export async function getConversionRate(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<{ leads: number; converted: number; rate: number }> {
-  const leads = await prismadb.crm_Leads.count({
+  const leads = await crmDb.crm_Leads.count({
     where: { createdAt: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.lead },
   });
-  const converted = await prismadb.crm_Opportunities.count({
+  const converted = await crmDb.crm_Opportunities.count({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.opportunity },
   });
   return { leads, converted, rate: leads > 0 ? Math.round((converted / leads) * 100) : 0 };
@@ -61,7 +61,7 @@ export async function getNewContacts(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const contacts = await prismadb.crm_Contacts.findMany({
+  const contacts = await crmDb.crm_Contacts.findMany({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.contact },
     select: { created_on: true },
   });
@@ -72,7 +72,7 @@ export async function getContactsByAccount(
   filters: ReportFilters,
   scope: ReportScope = DEFAULT_SCOPE,
 ): Promise<ChartDataPoint[]> {
-  const contacts = await prismadb.crm_Contacts.findMany({
+  const contacts = await crmDb.crm_Contacts.findMany({
     where: { created_on: { gte: filters.dateFrom, lte: filters.dateTo }, deletedAt: null, ...scope.contact },
     select: { assigned_accounts: { select: { name: true } } },
   });

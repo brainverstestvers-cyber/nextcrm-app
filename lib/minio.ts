@@ -1,11 +1,6 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-if (!process.env.MINIO_ENDPOINT) throw new Error("MINIO_ENDPOINT is not defined");
-if (!process.env.MINIO_ACCESS_KEY) throw new Error("MINIO_ACCESS_KEY is not defined");
-if (!process.env.MINIO_SECRET_KEY) throw new Error("MINIO_SECRET_KEY is not defined");
-if (!process.env.MINIO_BUCKET) throw new Error("MINIO_BUCKET is not defined");
-
 /**
  * URL browsers use to reach the bucket. In Docker MINIO_ENDPOINT is an
  * internal hostname (http://minio:9000) that only the app can resolve, so
@@ -22,9 +17,13 @@ export function minioPublicEndpoint(env: NodeJS.ProcessEnv = process.env): strin
 }
 
 function createClient(endpoint: string) {
+  // Modules that only render a list do not need a storage connection.
+  if(!endpoint || !process.env.MINIO_BUCKET || !process.env.MINIO_ACCESS_KEY || !process.env.MINIO_SECRET_KEY){
+    return new Proxy({} as S3Client,{get(){throw new Error("Configure Supabase Storage S3 endpoint, bucket and access keys before using files.")}});
+  }
   return new S3Client({
     endpoint,
-    region: "us-east-1", // MinIO requires a region value; actual value doesn't matter
+    region: process.env.MINIO_REGION || "us-east-1", // MinIO requires a region value; actual value doesn't matter
     credentials: {
       accessKeyId: process.env.MINIO_ACCESS_KEY!,
       secretAccessKey: process.env.MINIO_SECRET_KEY!,
@@ -33,12 +32,12 @@ function createClient(endpoint: string) {
   });
 }
 
-export const MINIO_BUCKET = process.env.MINIO_BUCKET;
-export const MINIO_ENDPOINT = process.env.MINIO_ENDPOINT;
+export const MINIO_BUCKET = process.env.MINIO_BUCKET || "";
+export const MINIO_ENDPOINT = process.env.MINIO_ENDPOINT || "";
 export const MINIO_PUBLIC_URL = minioPublicEndpoint();
 
 /** For server-side reads and writes (internal endpoint). */
-export const minioClient = createClient(process.env.MINIO_ENDPOINT);
+export const minioClient = createClient(MINIO_ENDPOINT);
 
 /**
  * For presigned URLs handed to browsers. A SigV4 signature covers the host,

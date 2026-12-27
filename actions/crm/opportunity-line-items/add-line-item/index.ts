@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AddOpportunityLineItem } from "./schema";
 import { InputType, ReturnType } from "./types";
 import { createSafeAction } from "@/lib/create-safe-action";
@@ -36,7 +36,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
   const userId = user.id;
 
   try {
-    const opportunity = await prismadb.crm_Opportunities.findUnique({
+    const opportunity = await crmDb.crm_Opportunities.findUnique({
       where: { id: opportunityId },
     });
     if (!opportunity || opportunity.deletedAt) {
@@ -48,7 +48,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
     let snapshotPrice = parseFloat(unit_price);
 
     if (productId) {
-      const product = await prismadb.crm_Products.findUnique({
+      const product = await crmDb.crm_Products.findUnique({
         where: { id: productId },
       });
       if (product && !product.deletedAt && product.status === "ACTIVE") {
@@ -67,7 +67,7 @@ const handler = async (data: InputType): Promise<ReturnType> => {
 
     const lineTotal = calculateLineTotal(quantity, snapshotPrice, discount_type, discountVal);
 
-    const lineItem = await prismadb.crm_OpportunityLineItems.create({
+    const lineItem = await crmDb.crm_OpportunityLineItems.create({
       data: {
         opportunityId,
         productId: productId || undefined,
@@ -86,11 +86,11 @@ const handler = async (data: InputType): Promise<ReturnType> => {
       },
     });
 
-    const allLineItems = await prismadb.crm_OpportunityLineItems.findMany({
+    const allLineItems = await crmDb.crm_OpportunityLineItems.findMany({
       where: { opportunityId },
     });
     const newTotal = sumLineTotals(allLineItems);
-    await prismadb.crm_Opportunities.update({
+    await crmDb.crm_Opportunities.update({
       where: { id: opportunityId },
       data: { expected_revenue: newTotal },
     });

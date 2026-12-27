@@ -1,5 +1,5 @@
 /**
- * Convert Prisma Decimal fields to plain numbers for passing to Client Components.
+ * Convert SQL Decimal fields to plain numbers for passing to Client Components.
  * Decimal objects are not serializable across the server/client boundary.
  */
 export function serializeDecimals<T>(obj: T): T {

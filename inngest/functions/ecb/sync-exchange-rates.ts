@@ -1,6 +1,6 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
-import { ExchangeRateSource } from "@prisma/client";
+import { crmDb } from "@/lib/supabase/db";
+import { ExchangeRateSource } from "@/lib/supabase/models";
 
 export const syncExchangeRates = inngest.createFunction(
   {
@@ -10,7 +10,7 @@ export const syncExchangeRates = inngest.createFunction(
   },
   async ({ step }: { step: any }) => {
     const enabled = await step.run("check-ecb-enabled", async () => {
-      const setting = await prismadb.crm_SystemSettings.findUnique({
+      const setting = await crmDb.crm_SystemSettings.findUnique({
         where: { key: "ecb_auto_update" },
       });
       return setting?.value === "true";
@@ -32,7 +32,7 @@ export const syncExchangeRates = inngest.createFunction(
     });
 
     const updated = await step.run("update-rates", async () => {
-      const enabledCurrencies = await prismadb.currency.findMany({
+      const enabledCurrencies = await crmDb.currency.findMany({
         where: { isEnabled: true },
         select: { code: true },
       });
@@ -43,7 +43,7 @@ export const syncExchangeRates = inngest.createFunction(
         if (!enabledCodes.has(currency)) continue;
 
         // EUR → X
-        await prismadb.exchangeRate.upsert({
+        await crmDb.exchangeRate.upsert({
           where: {
             fromCurrency_toCurrency: { fromCurrency: "EUR", toCurrency: currency },
           },
@@ -59,7 +59,7 @@ export const syncExchangeRates = inngest.createFunction(
 
         // X → EUR (inverse)
         const inverse = parseFloat((1 / rate).toFixed(8));
-        await prismadb.exchangeRate.upsert({
+        await crmDb.exchangeRate.upsert({
           where: {
             fromCurrency_toCurrency: { fromCurrency: currency, toCurrency: "EUR" },
           },
@@ -84,13 +84,13 @@ export const syncExchangeRates = inngest.createFunction(
           const toRate = ecbRates[to];
           if (!fromRate || !toRate) continue;
 
-          const existing = await prismadb.exchangeRate.findUnique({
+          const existing = await crmDb.exchangeRate.findUnique({
             where: { fromCurrency_toCurrency: { fromCurrency: from, toCurrency: to } },
           });
           if (existing?.source === ExchangeRateSource.MANUAL) continue;
 
           const crossRate = parseFloat((toRate / fromRate).toFixed(8));
-          await prismadb.exchangeRate.upsert({
+          await crmDb.exchangeRate.upsert({
             where: { fromCurrency_toCurrency: { fromCurrency: from, toCurrency: to } },
             update: { rate: crossRate, source: ExchangeRateSource.ECB, effectiveDate: new Date() },
             create: {

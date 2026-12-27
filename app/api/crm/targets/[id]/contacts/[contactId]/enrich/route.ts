@@ -6,7 +6,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -31,7 +31,7 @@ export async function POST(
     throw e;
   }
 
-  const link = await prismadb.crm_Target_Contact.findFirst({
+  const link = await crmDb.crm_Target_Contact.findFirst({
     where: { id: contactId, targetId },
     select: { id: true },
   });

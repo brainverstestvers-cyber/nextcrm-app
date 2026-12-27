@@ -1,5 +1,5 @@
 "use server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   generateEmbedding,
   toVectorLiteral,
@@ -92,7 +92,7 @@ export async function unifiedSearch(
       semDocuments,
       semDocChunks,
     ] = await Promise.all([
-      prismadb.crm_Accounts.findMany({
+      crmDb.crm_Accounts.findMany({
         where: {
           deletedAt: null,
           AND: [
@@ -109,7 +109,7 @@ export async function unifiedSearch(
         take: 10,
         select: { id: true, name: true, email: true },
       }),
-      prismadb.crm_Contacts.findMany({
+      crmDb.crm_Contacts.findMany({
         where: {
           deletedAt: null,
           AND: [
@@ -126,7 +126,7 @@ export async function unifiedSearch(
         take: 10,
         select: { id: true, first_name: true, last_name: true, email: true },
       }),
-      prismadb.crm_Leads.findMany({
+      crmDb.crm_Leads.findMany({
         where: {
           deletedAt: null,
           AND: [
@@ -144,7 +144,7 @@ export async function unifiedSearch(
         take: 10,
         select: { id: true, firstName: true, lastName: true, company: true, email: true },
       }),
-      prismadb.crm_Opportunities.findMany({
+      crmDb.crm_Opportunities.findMany({
         where: {
           deletedAt: null,
           AND: [
@@ -160,7 +160,7 @@ export async function unifiedSearch(
         take: 10,
         select: { id: true, name: true, status: true },
       }),
-      prismadb.boards.findMany({
+      crmDb.boards.findMany({
         where: {
           AND: [
             boardReadScopeWhere(user),
@@ -175,7 +175,7 @@ export async function unifiedSearch(
         take: 10,
         select: { id: true, title: true, description: true },
       }),
-      prismadb.tasks.findMany({
+      crmDb.tasks.findMany({
         where: {
           AND: [
             scope.task,
@@ -191,7 +191,7 @@ export async function unifiedSearch(
         select: { id: true, title: true, taskStatus: true },
       }),
       scope.allowUserDirectory
-        ? prismadb.users.findMany({
+        ? crmDb.users.findMany({
             where: {
               OR: [
                 { name: { contains: query, mode: "insensitive" } },
@@ -203,7 +203,7 @@ export async function unifiedSearch(
             select: { id: true, name: true, email: true },
           })
         : Promise.resolve([] as { id: string; name: string | null; email: string | null }[]),
-      prismadb.documents.findMany({
+      crmDb.documents.findMany({
         where: {
           parent_document_id: null,
           AND: [
@@ -227,7 +227,7 @@ export async function unifiedSearch(
         },
       }),
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT a.id, 1 - (e.embedding <=> ${queryVec}::vector) AS similarity
             FROM "crm_Accounts" a
             LEFT JOIN "crm_Embeddings_Accounts" e ON e.account_id = a.id
@@ -236,7 +236,7 @@ export async function unifiedSearch(
             LIMIT 10`
         : noSemantic,
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT c.id, 1 - (e.embedding <=> ${queryVec}::vector) AS similarity
             FROM "crm_Contacts" c
             LEFT JOIN "crm_Embeddings_Contacts" e ON e.contact_id = c.id
@@ -245,7 +245,7 @@ export async function unifiedSearch(
             LIMIT 10`
         : noSemantic,
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT l.id, 1 - (e.embedding <=> ${queryVec}::vector) AS similarity
             FROM "crm_Leads" l
             LEFT JOIN "crm_Embeddings_Leads" e ON e.lead_id = l.id
@@ -254,7 +254,7 @@ export async function unifiedSearch(
             LIMIT 10`
         : noSemantic,
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT o.id, 1 - (e.embedding <=> ${queryVec}::vector) AS similarity
             FROM "crm_Opportunities" o
             LEFT JOIN "crm_Embeddings_Opportunities" e ON e.opportunity_id = o.id
@@ -263,7 +263,7 @@ export async function unifiedSearch(
             LIMIT 10`
         : noSemantic,
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT d.id, 1 - (e.embedding <=> ${queryVec}::vector) AS similarity
             FROM "Documents" d
             LEFT JOIN "crm_Embeddings_Documents" e ON e.document_id = d.id
@@ -272,7 +272,7 @@ export async function unifiedSearch(
             LIMIT 10`
         : noSemantic,
       queryVec
-        ? prismadb.$queryRaw<{ id: string; similarity: number }[]>`
+        ? crmDb.$queryRaw<{ id: string; similarity: number }[]>`
             SELECT DISTINCT c."document_id" AS id,
                    MAX(1 - (c.embedding <=> ${queryVec}::vector)) AS similarity
             FROM "crm_Document_Chunks" c
@@ -294,7 +294,7 @@ export async function unifiedSearch(
 
     const [extraAccounts, extraContacts, extraLeads, extraOpportunities] =
       await Promise.all([
-        prismadb.crm_Accounts.findMany({
+        crmDb.crm_Accounts.findMany({
           where: {
             deletedAt: null,
             id: { in: semAccounts.map((r) => r.id).filter((id) => !kwAccountIds.has(id)) },
@@ -302,7 +302,7 @@ export async function unifiedSearch(
           },
           select: { id: true, name: true, email: true },
         }),
-        prismadb.crm_Contacts.findMany({
+        crmDb.crm_Contacts.findMany({
           where: {
             deletedAt: null,
             id: { in: semContacts.map((r) => r.id).filter((id) => !kwContactIds.has(id)) },
@@ -310,7 +310,7 @@ export async function unifiedSearch(
           },
           select: { id: true, first_name: true, last_name: true, email: true },
         }),
-        prismadb.crm_Leads.findMany({
+        crmDb.crm_Leads.findMany({
           where: {
             deletedAt: null,
             id: { in: semLeads.map((r) => r.id).filter((id) => !kwLeadIds.has(id)) },
@@ -318,7 +318,7 @@ export async function unifiedSearch(
           },
           select: { id: true, firstName: true, lastName: true, company: true, email: true },
         }),
-        prismadb.crm_Opportunities.findMany({
+        crmDb.crm_Opportunities.findMany({
           where: {
             deletedAt: null,
             id: { in: semOpportunities.map((r) => r.id).filter((id) => !kwOpportunityIds.has(id)) },
@@ -416,7 +416,7 @@ export async function unifiedSearch(
     const kwDocumentIds = new Set(kwDocuments.map((r) => r.id));
 
     const extraDocuments = queryVec
-      ? await prismadb.documents.findMany({
+      ? await crmDb.documents.findMany({
           where: {
             parent_document_id: null,
             id: { in: allSemDocs.map((r) => r.id).filter((id) => !kwDocumentIds.has(id)) },

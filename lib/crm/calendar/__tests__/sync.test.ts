@@ -1,5 +1,5 @@
 // lib/crm/calendar/__tests__/sync.test.ts
-jest.mock("@/lib/prisma", () => {
+jest.mock("@/lib/supabase/db", () => {
   const mock: Record<string, unknown> = {
     crm_CalendarEvents: {
       findUnique: jest.fn(),
@@ -13,27 +13,27 @@ jest.mock("@/lib/prisma", () => {
     calendarConnection: { findUnique: jest.fn() },
   };
   mock.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(mock));
-  return { prismadb: mock };
+  return { crmDb: mock };
 });
 jest.mock("../match", () => ({ matchCounterparty: jest.fn() }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { matchCounterparty } from "../match";
 import { upsertCalendarEvent } from "../sync";
 import type { CalendarEventInput } from "../types";
 
-const mapping = prismadb.crm_CalendarEvents;
+const mapping = crmDb.crm_CalendarEvents;
 const findUnique = mapping.findUnique as jest.Mock;
 const findMany = mapping.findMany as jest.Mock;
 const createMapping = mapping.create as jest.Mock;
 const updateMapping = mapping.update as jest.Mock;
-const createActivity = prismadb.crm_Activities.create as jest.Mock;
-const updateActivity = prismadb.crm_Activities.update as jest.Mock;
-const createTarget = prismadb.crm_Targets.create as jest.Mock;
-const findUser = prismadb.users.findFirst as jest.Mock;
-const findConnection = prismadb.calendarConnection.findUnique as jest.Mock;
+const createActivity = crmDb.crm_Activities.create as jest.Mock;
+const updateActivity = crmDb.crm_Activities.update as jest.Mock;
+const createTarget = crmDb.crm_Targets.create as jest.Mock;
+const findUser = crmDb.users.findFirst as jest.Mock;
+const findConnection = crmDb.calendarConnection.findUnique as jest.Mock;
 const match = matchCounterparty as jest.Mock;
-const transaction = prismadb.$transaction as jest.Mock;
+const transaction = crmDb.$transaction as jest.Mock;
 
 function input(overrides: Partial<CalendarEventInput> = {}): CalendarEventInput {
   return {

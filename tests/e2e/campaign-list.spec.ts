@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { prismaBase as db } from "../../lib/prisma-base";
+import { storeBase as db } from "../../lib/supabase/base";
 
 async function assertSuccessToast(page: Page) {
   await expect(
@@ -19,7 +19,6 @@ test.describe.serial("Campaign List", () => {
 
   test("should create a target list for campaign tests", async ({ page }) => {
     await page.goto("/en/campaigns/target-lists");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Open create modal
     await page.getByRole("button", { name: /\+ New List/i }).click();
@@ -38,7 +37,6 @@ test.describe.serial("Campaign List", () => {
 
   test("should create a template for campaign tests", async ({ page }) => {
     await page.goto("/en/campaigns/templates/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.getByLabel("Template Name *").fill("PW-CL-Template");
     await page.getByLabel("Subject Line *").fill("PW List Test Subject");
@@ -51,13 +49,11 @@ test.describe.serial("Campaign List", () => {
 
     await page.getByRole("button", { name: /Save Template/i }).click();
     // Should redirect to templates list
-    await page.waitForURL(/\/campaigns\/templates$/, { timeout: 15000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/templates$/);
   });
 
   test("should create a campaign via the wizard", async ({ page }) => {
     await page.goto("/en/campaigns/new");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Step 1: Details
     await page.getByLabel("Campaign Name *").fill("PW-Campaign-List");
@@ -87,11 +83,7 @@ test.describe.serial("Campaign List", () => {
     await page.getByRole("button", { name: /Next →/ }).click();
 
     // Step 3: Audience — select the target list
-    await page.waitForTimeout(500);
-    const checkboxes = page.locator('input[type="checkbox"]');
-    const checkboxCount = await checkboxes.count();
-    expect(checkboxCount).toBeGreaterThan(0);
-    await checkboxes.first().check();
+    await page.locator('input[type="checkbox"]').first().check();
     await page.getByRole("button", { name: /Next →/ }).click();
 
     // Step 4: Schedule — choose "Send now" and submit
@@ -102,13 +94,11 @@ test.describe.serial("Campaign List", () => {
     await page.getByRole("button", { name: /Submit Campaign/i }).click();
 
     // Should redirect to campaign list
-    await page.waitForURL(/\/campaigns$/, { timeout: 15000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns$/);
   });
 
   test("should display campaigns list page with table", async ({ page }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(
       page.getByRole("heading", { name: /Campaigns/i })
@@ -125,7 +115,6 @@ test.describe.serial("Campaign List", () => {
 
   test("should filter campaigns by name", async ({ page }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const filterInput = page.getByPlaceholder("Filter by name ...");
     await expect(filterInput).toBeVisible({ timeout: 10000 });
@@ -142,7 +131,6 @@ test.describe.serial("Campaign List", () => {
 
   test("should filter campaigns by status dropdown", async ({ page }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Open the Shadcn Select trigger for status
     await page
@@ -172,7 +160,6 @@ test.describe.serial("Campaign List", () => {
 
   test("should reset filters", async ({ page }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const filterInput = page.getByPlaceholder("Filter by name ...");
     await filterInput.fill("zzz");
@@ -188,7 +175,6 @@ test.describe.serial("Campaign List", () => {
     page,
   }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const firstRow = page.locator("table tbody tr").first();
@@ -196,15 +182,13 @@ test.describe.serial("Campaign List", () => {
     await firstRow.locator("button:has(.sr-only)").first().click();
 
     await page.getByRole("menuitem", { name: "View" }).click();
-    await page.waitForURL(/\/campaigns\/[a-z0-9-]+$/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/\/campaigns\/[a-z0-9-]+$/);
   });
 
   test("should navigate to campaign detail via name link", async ({
     page,
   }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await waitForRows(page);
 
     const firstRow = page.locator("table tbody tr").first();
@@ -212,7 +196,7 @@ test.describe.serial("Campaign List", () => {
     await expect(nameLink).toBeVisible({ timeout: 5000 });
     await nameLink.click();
 
-    await page.waitForURL(/\/campaigns\/[a-z0-9-]+$/, { timeout: 10000 });
+    await page.waitForURL(/\/campaigns\/[a-z0-9-]+$/);
   });
 
   // Campaigns created with "Send now" earlier stay "sending" in CI (no Inngest),
@@ -220,7 +204,6 @@ test.describe.serial("Campaign List", () => {
   // campaign so the test doesn't depend on which row is last.
   async function deleteViaRowAction(page: Page, name: string) {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
     await page.getByPlaceholder("Filter by name ...").fill(name);
     const row = page.locator("table tbody tr", { hasText: name });
     await expect(row).toHaveCount(1, { timeout: 10000 });
@@ -266,10 +249,9 @@ test.describe.serial("Campaign List", () => {
 
   test("should navigate to new campaign page", async ({ page }) => {
     await page.goto("/en/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await page.getByRole("link", { name: /New Campaign/i }).click();
-    await page.waitForURL(/\/campaigns\/new/, { timeout: 10000 });
+    await page.waitForURL(/\/campaigns\/new/);
 
     await expect(
       page.getByRole("heading", { name: /New Campaign/i })

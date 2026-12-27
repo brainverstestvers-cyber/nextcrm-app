@@ -9,7 +9,7 @@ import { InvoicesTable } from "@/app/[locale]/(routes)/invoices/components/invoi
 
 const YESTERDAY = "2026-02-28T00:00:00.000Z";
 
-// As the page passes them: Prisma decimals arrive as strings.
+// As the page passes them: SQL decimals arrive as strings.
 const row = (fields: Record<string, unknown>) => ({
   id: "i1", number: "1", type: "INVOICE", status: "SENT", issueDate: "2026-02-01T00:00:00.000Z", dueDate: YESTERDAY,
   grandTotal: "100", balanceDue: "100", currency: "USD", account: null, series: null, ...fields,

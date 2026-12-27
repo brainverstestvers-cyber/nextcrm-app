@@ -9,7 +9,7 @@ const writes = {
 jest.mock("@/lib/catalog/plugin-writes", () => writes);
 const getPrice = jest.fn();
 jest.mock("@/lib/pricing/get-price", () => ({ getPrice: (...a: unknown[]) => getPrice(...a) }));
-jest.mock("@/lib/prisma", () => ({ prismadb: { crm_PriceListRules: { findUnique: jest.fn().mockResolvedValue({ base: "LIST_PRICE" }) } } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { crm_PriceListRules: { findUnique: jest.fn().mockResolvedValue({ base: "LIST_PRICE" }) } } }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock("@/lib/plugins/log", () => ({ writePluginLog: jest.fn() }));
 

@@ -9,7 +9,7 @@ const search = jest.fn();
 jest.mock("@/lib/enrichment/strategies/agent-enrichment-strategy", () => ({ AgentEnrichmentStrategy: class { enrichRow = search; } }));
 
 import { NextRequest } from "next/server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { DELETE, POST } from "@/app/api/crm/contacts/enrich/route";
 import { enrichContact, enrichContactCancelled } from "@/inngest/functions/enrich-contact";
 import { runEnrichmentAgent } from "@/inngest/functions/run-enrichment-agent";
@@ -29,8 +29,8 @@ type Job = { (ctx: unknown): Promise<unknown>; config: { onFailure: (ctx: unknow
 const job = enrichContact as unknown as Job;
 const cancelled = enrichContactCancelled as unknown as Job;
 
-const row = (over: object = {}) => prismadb.crm_Contact_Enrichment.create({ data: { contactId: ID, status: "PENDING", fields: ["position"], triggeredBy: USER, ...over } });
-const after = (id: string) => prismadb.crm_Contact_Enrichment.findUnique({ where: { id }, select: { status: true, error: true } });
+const row = (over: object = {}) => crmDb.crm_Contact_Enrichment.create({ data: { contactId: ID, status: "PENDING", fields: ["position"], triggeredBy: USER, ...over } });
+const after = (id: string) => crmDb.crm_Contact_Enrichment.findUnique({ where: { id }, select: { status: true, error: true } });
 /** Keeps what a step returned, so a second call of the job is Inngest trying again after a failed step. */
 const steps = () => {
   const done = new Map<string, unknown>();
@@ -51,21 +51,21 @@ const live = async (fields: object[] = [{ name: "position" }]) => {
   return { res, body: () => res.text() };
 };
 const clean = async () => {
-  await prismadb.crm_Contact_Enrichment.deleteMany({ where: { contactId: ID } });
-  await prismadb.crm_Contacts.deleteMany({ where: { id: ID } });
-  await prismadb.users.deleteMany({ where: { id: { in: [USER, OTHER] } } });
+  await crmDb.crm_Contact_Enrichment.deleteMany({ where: { contactId: ID } });
+  await crmDb.crm_Contacts.deleteMany({ where: { id: ID } });
+  await crmDb.users.deleteMany({ where: { id: { in: [USER, OTHER] } } });
 };
 
 beforeEach(async () => {
   jest.clearAllMocks();
   search.mockResolvedValue(FOUND);
   await clean();
-  for (const id of [USER, OTHER]) await prismadb.users.create({ data: { id, email: `${id}@example.com`, role: "admin", userStatus: "ACTIVE" } });
-  await prismadb.crm_Contacts.create({ data: { id: ID, last_name: "Example", email: "eva@acme.example" } });
+  for (const id of [USER, OTHER]) await crmDb.users.create({ data: { id, email: `${id}@example.com`, role: "admin", userStatus: "ACTIVE" } });
+  await crmDb.crm_Contacts.create({ data: { id: ID, last_name: "Example", email: "eva@acme.example" } });
 });
 afterAll(async () => {
   await clean();
-  await prismadb.$disconnect();
+  await crmDb.$disconnect();
 });
 
 describe("the queued job", () => {
@@ -79,12 +79,12 @@ describe("the queued job", () => {
 
   it("fills the contact", async () => {
     expect((await run())!.status).toBe("COMPLETED");
-    expect((await prismadb.crm_Contacts.findUnique({ where: { id: ID } }))!.position).toBe("CEO");
+    expect((await crmDb.crm_Contacts.findUnique({ where: { id: ID } }))!.position).toBe("CEO");
   });
 
   it.each([
-    ["its user was deactivated", () => prismadb.users.update({ where: { id: USER }, data: { userStatus: "INACTIVE" } }), "The user who started this is no longer active"],
-    ["the contact was archived", () => prismadb.crm_Contacts.update({ where: { id: ID }, data: { deletedAt: new Date() } }), "Contact was archived"],
+    ["its user was deactivated", () => crmDb.users.update({ where: { id: USER }, data: { userStatus: "INACTIVE" } }), "The user who started this is no longer active"],
+    ["the contact was archived", () => crmDb.crm_Contacts.update({ where: { id: ID }, data: { deletedAt: new Date() } }), "Contact was archived"],
   ])("searches for nothing when %s while it waited", async (_label, meanwhile, error) => {
     await meanwhile();
     expect(await run()).toEqual({ status: "SKIPPED", error });
@@ -116,30 +116,30 @@ describe("the queued job", () => {
     kept.enrichments.website.value = "acme.example";
     expect(await run(step, id)).toEqual({ status: "COMPLETED", error: null });
     expect(search).toHaveBeenCalledTimes(1);
-    expect(await prismadb.crm_Contacts.findUnique({ where: { id: ID } })).toMatchObject({ position: "CEO", website: "acme.example" });
+    expect(await crmDb.crm_Contacts.findUnique({ where: { id: ID } })).toMatchObject({ position: "CEO", website: "acme.example" });
   });
 
   it("keeps a value that somebody typed in during the search", async () => {
     search.mockImplementationOnce(async () => {
-      await prismadb.crm_Contacts.update({ where: { id: ID }, data: { position: "Owner" } });
+      await crmDb.crm_Contacts.update({ where: { id: ID }, data: { position: "Owner" } });
       return { status: "completed", enrichments: { position: { value: "CEO" }, website: { value: "acme.example" } } };
     });
     expect((await run())!.status).toBe("COMPLETED");
-    expect(await prismadb.crm_Contacts.findUnique({ where: { id: ID } })).toMatchObject({ position: "Owner", website: "acme.example" });
+    expect(await crmDb.crm_Contacts.findUnique({ where: { id: ID } })).toMatchObject({ position: "Owner", website: "acme.example" });
   });
 
   it("adds nothing to a contact archived during the search", async () => {
     search.mockImplementationOnce(async () => {
-      await prismadb.crm_Contacts.update({ where: { id: ID }, data: { deletedAt: new Date() } });
+      await crmDb.crm_Contacts.update({ where: { id: ID }, data: { deletedAt: new Date() } });
       return FOUND;
     });
     expect(await run()).toEqual({ status: "SKIPPED", error: "Contact was archived" });
-    expect((await prismadb.crm_Contacts.findUnique({ where: { id: ID } }))!.position).toBeNull();
+    expect((await crmDb.crm_Contacts.findUnique({ where: { id: ID } }))!.position).toBeNull();
   });
 
   it("drops the error when a cancelled run still saves its answer", async () => {
     search.mockImplementationOnce(async () => {
-      await prismadb.crm_Contact_Enrichment.updateMany({ where: { contactId: ID }, data: FAILED as { status: "FAILED" } });
+      await crmDb.crm_Contact_Enrichment.updateMany({ where: { contactId: ID }, data: FAILED as { status: "FAILED" } });
       return FOUND;
     });
     expect(await run()).toEqual({ status: "COMPLETED", error: null });
@@ -148,14 +148,14 @@ describe("the queued job", () => {
   it("waits as pending when it is started over MCP", async () => {
     const tool = crmEnrichmentTools.find((t) => t.name === "crm_enrich_contact")!;
     await (tool.handler as (...args: unknown[]) => Promise<unknown>)({ contactId: ID, fields: [{ name: "position" }] }, USER, { id: USER, role: "admin" });
-    expect(await prismadb.crm_Contact_Enrichment.findFirst({ where: { contactId: ID } })).toMatchObject({ status: "PENDING" });
+    expect(await crmDb.crm_Contact_Enrichment.findFirst({ where: { contactId: ID } })).toMatchObject({ status: "PENDING" });
   });
 });
 
 describe("the live search on the contact page", () => {
   const LIMIT = "Enrichment limit reached. Try again later.";
   const used = (count: number, over: object = {}) =>
-    prismadb.crm_Contact_Enrichment.createMany({ data: Array.from({ length: count }, () => ({ contactId: ID, status: "COMPLETED" as const, triggeredBy: USER, result: { live: true }, ...over })) });
+    crmDb.crm_Contact_Enrichment.createMany({ data: Array.from({ length: count }, () => ({ contactId: ID, status: "COMPLETED" as const, triggeredBy: USER, result: { live: true }, ...over })) });
 
   it("stops at 50 live searches of the user in an hour, failed ones included, and says so", async () => {
     await used(20);
@@ -167,7 +167,7 @@ describe("the live search on the contact page", () => {
     expect(res.status).toBe(429);
     expect(JSON.parse(await body())).toEqual({ error: LIMIT });
     expect(search).toHaveBeenCalledTimes(1);
-    expect(await prismadb.crm_Contact_Enrichment.count({ where: { contactId: ID } })).toBe(50);
+    expect(await crmDb.crm_Contact_Enrichment.count({ where: { contactId: ID } })).toBe(50);
     expect(listErrorText(((key: string) => key) as never, LIMIT)).toBe("errors.enrichmentLimit");
     expect(cz.DataTable.errors.enrichmentLimit).toBeTruthy();
   });
@@ -184,7 +184,7 @@ describe("the live search on the contact page", () => {
     await (await live()).body();
     search.mockResolvedValueOnce({ status: "error", error: "no credit", enrichments: {} });
     await (await live()).body();
-    expect(await prismadb.crm_Contact_Enrichment.count({ where: { contactId: ID, result: { path: ["live"], equals: true } } })).toBe(2);
+    expect(await crmDb.crm_Contact_Enrichment.count({ where: { contactId: ID, result: { path: ["live"], equals: true } } })).toBe(2);
   });
 
   it("runs 5 at once, also when one is cancelled but still searching", async () => {
@@ -218,7 +218,7 @@ describe("the live search on the contact page", () => {
     const reader = (await live()).res.body!.getReader();
     const { sessionId } = JSON.parse(new TextDecoder().decode((await reader.read()).value).slice(6));
     await DELETE(new NextRequest(`http://localhost/api/crm/contacts/enrich?sessionId=${sessionId}`, { method: "DELETE" }));
-    const rows = () => prismadb.crm_Contact_Enrichment.findMany({ where: { contactId: ID }, select: { status: true, error: true } });
+    const rows = () => crmDb.crm_Contact_Enrichment.findMany({ where: { contactId: ID }, select: { status: true, error: true } });
     expect(await rows()).toEqual([{ status: "FAILED", error: "Cancelled by user" }]);
     finish();
     while (!(await reader.read()).done);
@@ -228,7 +228,7 @@ describe("the live search on the contact page", () => {
   it("frees its place and shows failed when the search fails", async () => {
     search.mockResolvedValue({ status: "error", error: "no credit", enrichments: {} });
     for (let i = 0; i < 6; i++) expect(await (await live()).body()).toContain('"type":"error"');
-    expect((await prismadb.crm_Contact_Enrichment.findMany({ where: { contactId: ID } })).map((r) => r.status)).toEqual(Array(6).fill("FAILED"));
+    expect((await crmDb.crm_Contact_Enrichment.findMany({ where: { contactId: ID } })).map((r) => r.status)).toEqual(Array(6).fill("FAILED"));
   });
 });
 

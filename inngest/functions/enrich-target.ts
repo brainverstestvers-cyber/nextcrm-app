@@ -1,6 +1,6 @@
 import { inngest } from "@/inngest/client";
 import { runEnrichmentAgent } from "@/inngest/functions/run-enrichment-agent";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { isFieldEmpty } from "@/lib/enrichment/utils/field-utils";
 import { getApiKey } from "@/lib/api-keys";
 import { resolveCompanyDomain, filterByConfidence, buildContactUpsertKey, withoutDuplicateLink } from "@/lib/enrichment/e2b/apply-result";
@@ -19,7 +19,7 @@ export const enrichTarget = inngest.createFunction(
       // Only a job queued before its row was created by the caller has no id.
       if (!enrichmentId) return;
       await step.run("mark-failed", () =>
-        prismadb.crm_Target_Enrichment.updateMany({
+        crmDb.crm_Target_Enrichment.updateMany({
           where: { id: enrichmentId, status: { in: ["PENDING", "RUNNING"] } },
           data: { status: "FAILED", error: REASONS.searchFailed },
         })
@@ -38,7 +38,7 @@ export const enrichTarget = inngest.createFunction(
     // Create an enrichment log row if one wasn't pre-created by the caller.
     const enrichmentId = await step.run("ensure-enrichment-log", async () => {
       if (incomingEnrichmentId) return incomingEnrichmentId;
-      const row = await prismadb.crm_Target_Enrichment.create({
+      const row = await crmDb.crm_Target_Enrichment.create({
         data: { targetId, status: "PENDING", triggeredBy: triggeredBy ?? null },
         select: { id: true },
       });
@@ -52,7 +52,7 @@ export const enrichTarget = inngest.createFunction(
     );
 
     const stop = async ({ stopped, reason }: AgentStop) => {
-      await prismadb.crm_Target_Enrichment.update({ where: { id: enrichmentId }, data: { status: stopped, error: reason } });
+      await crmDb.crm_Target_Enrichment.update({ where: { id: enrichmentId }, data: { status: stopped, error: reason } });
       return { [stopped.toLowerCase()]: reason };
     };
 
@@ -60,7 +60,7 @@ export const enrichTarget = inngest.createFunction(
 
     // Asked again right before the agent starts. Here it keeps a run without work from taking a place in the limit.
     const run: TargetRun = { targetId, enrichmentId, fields: fields?.map((f) => f.name), force };
-    const plan = await step.run("plan-run", () => planTargetRun(prismadb, run));
+    const plan = await step.run("plan-run", () => planTargetRun(crmDb, run));
     if ("stopped" in plan) return stop(plan);
     // `target` holds the values the plan was made from; the writes below compare with them.
     const { target, wantedFields, wantsContacts } = plan;
@@ -91,7 +91,7 @@ export const enrichTarget = inngest.createFunction(
     if ("stopped" in agentOutput) return stop(agentOutput);
 
     const live = await step.run("check-archived", () =>
-      prismadb.crm_Targets.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } })
+      crmDb.crm_Targets.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } })
     );
     if (!live) return stop({ stopped: "SKIPPED", reason: REASONS.targetArchived });
 
@@ -103,7 +103,7 @@ export const enrichTarget = inngest.createFunction(
         const value = filtered[name];
         if (!value) continue;
         // Written only while the field still holds the empty value read at the start: somebody may have typed one in since.
-        const { count } = await prismadb.crm_Targets.updateMany({
+        const { count } = await crmDb.crm_Targets.updateMany({
           where: { id: targetId, deletedAt: null, [name]: current[name] },
           data: { [name]: value },
         });
@@ -120,8 +120,8 @@ export const enrichTarget = inngest.createFunction(
         const whereKey = buildContactUpsertKey(targetId, contact);
         const complete = Boolean(contact.title && contact.linkedinUrl);
         // An existing contact keeps its values; the agent only fills empty fields.
-        const row = await withoutDuplicateLink(contact.linkedinUrl, (linkedinUrl) => prismadb.crm_Target_Contact.upsert({
-          where: whereKey as Parameters<typeof prismadb.crm_Target_Contact.upsert>[0]["where"],
+        const row = await withoutDuplicateLink(contact.linkedinUrl, (linkedinUrl) => crmDb.crm_Target_Contact.upsert({
+          where: whereKey as Parameters<typeof crmDb.crm_Target_Contact.upsert>[0]["where"],
           create: {
             targetId,
             name: contact.name,
@@ -146,7 +146,7 @@ export const enrichTarget = inngest.createFunction(
         // A person whose own job is waiting stays with that job; a second one stops by itself.
         const status = merged.title && merged.linkedinUrl ? "COMPLETED" : row.enrichStatus === "RUNNING" ? "RUNNING" : "PENDING";
         if (Object.keys(fills).length > 0 || status !== row.enrichStatus) {
-          await withoutDuplicateLink(fills.linkedinUrl, (linkedinUrl) => prismadb.crm_Target_Contact.update({
+          await withoutDuplicateLink(fills.linkedinUrl, (linkedinUrl) => crmDb.crm_Target_Contact.update({
             where: { id: row.id },
             data: { ...fills, linkedinUrl, enrichStatus: status, enrichedAt: status === "COMPLETED" ? new Date() : null },
           }));
@@ -166,7 +166,7 @@ export const enrichTarget = inngest.createFunction(
       );
     }
 
-    await prismadb.crm_Target_Enrichment.update({
+    await crmDb.crm_Target_Enrichment.update({
       where: { id: enrichmentId },
       data: { status: "COMPLETED" },
     });

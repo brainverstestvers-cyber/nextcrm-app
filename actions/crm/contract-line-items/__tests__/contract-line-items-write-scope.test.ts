@@ -16,8 +16,8 @@ jest.mock("@/lib/auth-server", () => ({
 jest.mock("@/lib/create-safe-action", () => ({
   createSafeAction: (_schema: unknown, handler: any) => handler,
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Contracts: {
       findUnique: jest.fn().mockResolvedValue({ id: "ct-1", currency: "EUR", deletedAt: null }),
       update: jest.fn().mockResolvedValue({ id: "ct-1" }),
@@ -57,7 +57,7 @@ import {
   assertCanReadOpportunity,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { addContractLineItem } from "@/actions/crm/contract-line-items/add-line-item";
 import { copyLineItemsFromOpportunity } from "@/actions/crm/contract-line-items/copy-from-opportunity";
 import { updateContractLineItem } from "@/actions/crm/contract-line-items/update-line-item";
@@ -68,12 +68,12 @@ const authed = requireAuthenticated as jest.Mock;
 const assertContract = assertCanWriteContract as jest.Mock;
 const assertLI = assertCanWriteContractLineItem as jest.Mock;
 const assertReadOpp = assertCanReadOpportunity as jest.Mock;
-const cliCreate = prismadb.crm_ContractLineItems.create as jest.Mock;
-const cliUpdate = prismadb.crm_ContractLineItems.update as jest.Mock;
-const cliDelete = prismadb.crm_ContractLineItems.delete as jest.Mock;
-const cliCreateMany = prismadb.crm_ContractLineItems.createMany as jest.Mock;
-const cliFindMany = prismadb.crm_ContractLineItems.findMany as jest.Mock;
-const tx = prismadb.$transaction as jest.Mock;
+const cliCreate = crmDb.crm_ContractLineItems.create as jest.Mock;
+const cliUpdate = crmDb.crm_ContractLineItems.update as jest.Mock;
+const cliDelete = crmDb.crm_ContractLineItems.delete as jest.Mock;
+const cliCreateMany = crmDb.crm_ContractLineItems.createMany as jest.Mock;
+const cliFindMany = crmDb.crm_ContractLineItems.findMany as jest.Mock;
+const tx = crmDb.$transaction as jest.Mock;
 
 const OWNER = { id: "owner", role: "user" };
 const ADD_INPUT = {

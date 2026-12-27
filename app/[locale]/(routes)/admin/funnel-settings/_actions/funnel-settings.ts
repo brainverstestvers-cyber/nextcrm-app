@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { requireRole, AuthorizationError, AuthenticationError } from "@/lib/authz";
 import type { FunnelTimingSettings } from "@/lib/crm/funnel-timers";
 
@@ -55,11 +55,11 @@ export async function updateFunnelSettings(
     updatedBy: admin.id,
   };
 
-  const existing = await prismadb.crm_FunnelSettings.findFirst({ select: { id: true } });
+  const existing = await crmDb.crm_FunnelSettings.findFirst({ select: { id: true } });
   if (existing) {
-    await prismadb.crm_FunnelSettings.update({ where: { id: existing.id }, data });
+    await crmDb.crm_FunnelSettings.update({ where: { id: existing.id }, data });
   } else {
-    await prismadb.crm_FunnelSettings.create({ data });
+    await crmDb.crm_FunnelSettings.create({ data });
   }
   revalidatePath("/[locale]/(routes)/admin/funnel-settings", "page");
   return {};

@@ -6,7 +6,7 @@ const db = {
   $transaction: jest.fn(async (cb: (tx: TxClient) => Promise<unknown>): Promise<unknown> => cb(db)),
   installedPlugin: { findMany: jest.fn(), update: jest.fn() },
 };
-jest.mock("@/lib/prisma-base", () => ({ prismaBase: db }));
+jest.mock("@/lib/supabase/base", () => ({ storeBase: db }));
 jest.mock("@/lib/audit-log", () => ({ writeAuditLog: jest.fn() }));
 jest.mock("@/lib/plugins/context", () => ({ createPluginContext: jest.fn(async () => ({})) }));
 jest.mock("@/lib/plugins/state", () => ({ invalidatePluginCache: jest.fn() }));

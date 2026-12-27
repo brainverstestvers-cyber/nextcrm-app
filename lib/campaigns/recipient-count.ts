@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
-import { prismadb } from "@/lib/prisma";
+import { SQL } from "@/lib/supabase/models";
+import { crmDb } from "@/lib/supabase/db";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
 import type { ReportScope } from "@/lib/authz/scopes/report-scope";
 import type { AuthzUser } from "@/lib/authz/session";
@@ -12,17 +12,17 @@ import { hasUnsubscribed } from "@/lib/campaigns/suppressed-address";
 // numbers: otherwise he could tell that an address unsubscribed from another user's campaign.
 
 /** SELECT: the sends to show. Managers and admins get those that went out or still will. */
-const shownSends = (seesOptOuts: boolean, campaignIds: string[]) => Prisma.sql`
+const shownSends = (seesOptOuts: boolean, campaignIds: string[]) => SQL.sql`
   SELECT s."id", s."campaign_id", s."email", st."order" FROM ${SENDS}
   WHERE s."campaign_id" = ANY(${campaignIds}::uuid[])
-    ${seesOptOuts ? Prisma.sql`AND s."status" <> 'skipped' AND NOT (s."status" = 'queued' AND ${WITHHELD})` : Prisma.empty}`;
+    ${seesOptOuts ? SQL.sql`AND s."status" <> 'skipped' AND NOT (s."status" = 'queued' AND ${WITHHELD})` : SQL.empty}`;
 
 const mayBeMailed = (seesOptOuts: boolean) =>
-  seesOptOuts ? Prisma.sql`NOT ${hasUnsubscribed(Prisma.sql`t."email"`)}` : Prisma.sql`TRUE`;
+  seesOptOuts ? SQL.sql`NOT ${hasUnsubscribed(SQL.sql`t."email"`)}` : SQL.sql`TRUE`;
 
 /** How many addresses a send to these lists would mail now. */
 export async function countListRecipients(user: AuthzUser, listIds: string[]): Promise<number> {
-  const [{ recipients }] = await prismadb.$queryRaw<{ recipients: number }[]>(Prisma.sql`
+  const [{ recipients }] = await crmDb.$queryRaw<{ recipients: number }[]>(SQL.sql`
     SELECT count(DISTINCT t."email")::int AS recipients
     FROM ${LIST_TARGETS}
     WHERE l."id" = ANY(${listIds}::uuid[]) AND ${mayBeMailed(isManagerOrAdmin(user))}`);
@@ -34,7 +34,7 @@ export async function countListRecipients(user: AuthzUser, listIds: string[]): P
  * way, those it has no send for yet (see createSends). One query, however many campaigns.
  */
 async function countRecipients(seesOptOuts: boolean, campaignIds: string[]): Promise<Map<string, number>> {
-  const rows = await prismadb.$queryRaw<{ id: string; recipients: number }[]>(Prisma.sql`
+  const rows = await crmDb.$queryRaw<{ id: string; recipients: number }[]>(SQL.sql`
     WITH shown AS (${shownSends(seesOptOuts, campaignIds)}), sends AS (
       SELECT "campaign_id", count(DISTINCT "email") AS n FROM shown WHERE "order" = 0 GROUP BY "campaign_id"
     ), planned AS (
@@ -76,7 +76,7 @@ export async function campaignsSeenBy<C extends { id: string; status: string | n
 }
 
 /** Campaigns whose status, as the user sees it (campaignsSeenBy), is this one. */
-export function campaignStatusWhere(seesOptOuts: boolean, status: string): Prisma.crm_campaignsWhereInput {
+export function campaignStatusWhere(seesOptOuts: boolean, status: string): SQL.Filter {
   if (seesOptOuts) return { status };
   if (status === "sent") return { OR: [{ status }, { status: "no_recipients", sends: { some: {} } }] };
   if (status === "no_recipients") return { status, sends: { none: {} } };
@@ -86,14 +86,14 @@ export function campaignStatusWhere(seesOptOuts: boolean, status: string): Prism
 /** The sends of a campaign that the user may see, as he may see them. */
 export async function sendsSeenBy<S extends { id: string; status: string }>(user: AuthzUser, campaignId: string, sends: S[]): Promise<S[]> {
   if (!isManagerOrAdmin(user)) return sends.map((s) => (s.status === "skipped" ? { ...s, status: "failed" } : s));
-  const shown = await prismadb.$queryRaw<{ id: string }[]>(shownSends(true, [campaignId]));
+  const shown = await crmDb.$queryRaw<{ id: string }[]>(shownSends(true, [campaignId]));
   const ids = new Set(shown.map((s) => s.id));
   return sends.filter((s) => ids.has(s.id));
 }
 
 /** For reports: how many sends each campaign shows. */
 export async function countShownSends(scope: ReportScope, campaignIds: string[]): Promise<Map<string, number>> {
-  const rows = await prismadb.$queryRaw<{ id: string; sends: number }[]>(Prisma.sql`
+  const rows = await crmDb.$queryRaw<{ id: string; sends: number }[]>(SQL.sql`
     SELECT "campaign_id" AS id, count(*)::int AS sends
     FROM (${shownSends(scope.seesOptOuts, campaignIds)}) shown GROUP BY "campaign_id"`);
   return new Map(rows.map((r) => [r.id, r.sends]));

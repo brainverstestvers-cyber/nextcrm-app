@@ -4,7 +4,7 @@ import {
   AuthenticationError,
   AuthorizationError,
 } from "@/lib/authz";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 
 async function ensureAdmin(): Promise<NextResponse | null> {
   try {
@@ -23,7 +23,7 @@ export async function GET() {
   const denied = await ensureAdmin();
   if (denied) return denied;
 
-  const taxRates = await prismadb.invoice_TaxRates.findMany({
+  const taxRates = await crmDb.invoice_TaxRates.findMany({
     orderBy: { name: "asc" },
   });
 
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "name and rate are required" }, { status: 400 });
   }
 
-  const taxRate = await prismadb.invoice_TaxRates.create({
+  const taxRate = await crmDb.invoice_TaxRates.create({
     data: {
       name,
       rate,

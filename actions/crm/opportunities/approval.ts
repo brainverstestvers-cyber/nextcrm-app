@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { deliver } from "@/lib/deliver";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -39,7 +39,7 @@ export async function requestApproval(
     throw e;
   }
 
-  const deal = await prismadb.crm_Opportunities.findFirst({
+  const deal = await crmDb.crm_Opportunities.findFirst({
     where: { id: opportunityId, deletedAt: null },
   });
   if (!deal) return { error: "Opportunity not found" };
@@ -50,7 +50,7 @@ export async function requestApproval(
 
   try {
     // The status is in the where, so a deal won or lost in the meantime is refused too.
-    await prismadb.crm_Opportunities.update({
+    await crmDb.crm_Opportunities.update({
       where: { id: opportunityId, deletedAt: null, status: "ACTIVE" },
       data: {
         approval_status: "PENDING",
@@ -74,7 +74,7 @@ export async function requestApproval(
     userId: user.id,
   });
 
-  const approvers = await prismadb.users.findMany({
+  const approvers = await crmDb.users.findMany({
     where: { role: { in: ["manager", "admin"] }, userStatus: "ACTIVE" },
     select: { email: true },
   });
@@ -109,7 +109,7 @@ export async function decideApproval(
   if (decision !== "APPROVED" && decision !== "REJECTED")
     return { error: "Invalid decision" };
 
-  const deal = await prismadb.crm_Opportunities.findFirst({
+  const deal = await crmDb.crm_Opportunities.findFirst({
     where: { id: opportunityId, deletedAt: null },
   });
   if (!deal) return { error: "Opportunity not found" };
@@ -117,7 +117,7 @@ export async function decideApproval(
     return { error: "This deal has no pending approval request." };
 
   const trimmedNote = note?.trim().slice(0, 1000) || null;
-  await prismadb.crm_Opportunities.update({
+  await crmDb.crm_Opportunities.update({
     where: { id: opportunityId },
     data: {
       approval_status: decision,
@@ -141,7 +141,7 @@ export async function decideApproval(
   });
 
   if (deal.assigned_to) {
-    const rep = await prismadb.users.findUnique({ where: { id: deal.assigned_to } });
+    const rep = await crmDb.users.findUnique({ where: { id: deal.assigned_to } });
     if (rep?.email) {
       await notify(
         [rep.email],

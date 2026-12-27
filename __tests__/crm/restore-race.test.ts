@@ -7,7 +7,7 @@ jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn(async () => undefined) } }));
 
 import { randomUUID } from "crypto";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { restoreAccount } from "@/lib/crm/accounts/service";
 import { restoreContact } from "@/lib/crm/contacts/service";
@@ -23,7 +23,7 @@ const U = randomUUID();
 // The service checks the role it is given; the stored user stays a plain user.
 const ADMIN = { id: U, role: "admin" as const };
 const CURRENCY = `Q${String.fromCharCode(65 + Math.floor(Math.random() * 26))}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
-const db = prismadb as unknown as Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
+const db = crmDb as unknown as Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
 
 type Restore = (user: typeof ADMIN, id: string) => Promise<unknown>;
 const CASES: [string, string, Restore, Record<string, unknown>][] = [
@@ -39,17 +39,17 @@ const CASES: [string, string, Restore, Record<string, unknown>][] = [
 const created: [string, string][] = [];
 
 beforeAll(async () => {
-  await prismadb.users.create({
+  await crmDb.users.create({
     data: { id: U, email: `rr-${tag}@restore.test`, name: `rr-${tag}`, role: "user", userStatus: "ACTIVE" },
   });
-  await prismadb.currency.create({ data: { code: CURRENCY, name: `rr-${tag}`, symbol: "Q" } });
+  await crmDb.currency.create({ data: { code: CURRENCY, name: `rr-${tag}`, symbol: "Q" } });
 });
 
 afterAll(async () => {
   for (const [model, id] of created) await db[model].deleteMany({ where: { id } });
-  await prismadb.crm_AuditLog.deleteMany({ where: { userId: U } });
-  await prismadb.currency.deleteMany({ where: { code: CURRENCY } });
-  await prismadb.users.deleteMany({ where: { id: U } });
+  await crmDb.crm_AuditLog.deleteMany({ where: { userId: U } });
+  await crmDb.currency.deleteMany({ where: { code: CURRENCY } });
+  await crmDb.users.deleteMany({ where: { id: U } });
 });
 
 describe.each(CASES)("restore %s", (entityType, model, restore, data) => {
@@ -81,7 +81,7 @@ describe.each(CASES)("restore %s", (entityType, model, restore, data) => {
     expect((refused.reason as { code?: string }).code).toBe("forbidden");
     const row = (await delegate.findUnique({ where: { id }, select: { deletedAt: true } })) as { deletedAt: Date | null };
     expect(row.deletedAt).toBeNull();
-    expect(await prismadb.crm_AuditLog.count({ where: { entityType, entityId: id, action: "restored" } })).toBe(1);
+    expect(await crmDb.crm_AuditLog.count({ where: { entityType, entityId: id, action: "restored" } })).toBe(1);
     expect((inngest.send as jest.Mock).mock.calls.length).toBe(entityType === "product" ? 1 : 0);
   });
 });

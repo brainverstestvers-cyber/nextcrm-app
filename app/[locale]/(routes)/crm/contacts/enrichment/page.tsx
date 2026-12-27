@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   requireAuthenticated,
   contactReadScopeWhere,
@@ -50,7 +50,7 @@ export default async function EnrichmentJobsPage() {
   const tTable = await getTranslations("DataTable");
 
   // Jobs on the records the caller can read.
-  const records = await prismadb.crm_Contact_Enrichment.findMany({
+  const records = await crmDb.crm_Contact_Enrichment.findMany({
     where: { contact: contactReadScopeWhere(user) },
     orderBy: { createdAt: "desc" },
     take: 200,

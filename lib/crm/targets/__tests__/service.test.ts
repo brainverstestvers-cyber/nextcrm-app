@@ -9,11 +9,11 @@ jest.mock("@/lib/campaigns/approval-lock", () => {
   const actual = jest.requireActual("@/lib/campaigns/approval-lock");
   return { ...actual, assertTargetEditable: jest.fn(), assertTargetRestorable: jest.fn() };
 });
-jest.mock("@/lib/prisma", () => ({
-  prismadb: { crm_Targets: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: { crm_Targets: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import { assertCanWriteTarget } from "@/lib/authz/scopes/crm";
@@ -22,7 +22,7 @@ import { AuthorizationError } from "@/lib/authz/errors";
 import * as svc from "@/lib/crm/targets/service";
 import { TargetError } from "@/lib/crm/targets/types";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const USER = { id: "u1", role: "user" as const };
 const PARTNER = { id: "p1", role: "partner" as const };
 const ADMIN = { id: "a1", role: "admin" as const };

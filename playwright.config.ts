@@ -7,7 +7,6 @@ import path from "path";
  * https://github.com/motdotla/dotenv
  */
 dotenv.config({ path: path.resolve(__dirname, ".env") });
-dotenv.config({ path: path.resolve(__dirname, ".env.local"), override: true });
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -76,7 +75,9 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   webServer: {
-    command: "pnpm dev",
+    // Webpack repeatedly restarts the dev server mid-navigation on CI.
+    // Use the same bundler as the production build, keeping dev-only test auth.
+    command: process.env.CI ? "pnpm exec next dev --turbopack" : "pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     // Dev-only opt-in for OTP capture (tests/auth.setup.ts reads /api/auth/test-otp)

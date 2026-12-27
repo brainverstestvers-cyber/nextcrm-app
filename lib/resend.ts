@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { prismadb } from "./prisma";
+import { crmDb } from "./supabase/db";
 import { encrypt, decrypt } from "./email-crypto";
 import { envSecret } from "./env-secret";
 
@@ -16,7 +16,7 @@ function maskKey(key: string): string {
 }
 
 async function readDbKey(): Promise<{ id?: string; key: string | null }> {
-  const row = await prismadb.systemServices.findFirst({
+  const row = await crmDb.systemServices.findFirst({
     where: {
       name: "resend_smtp",
     },
@@ -31,7 +31,7 @@ async function readDbKey(): Promise<{ id?: string; key: string | null }> {
   // Legacy plain-text value: encrypt it in place. If EMAIL_ENCRYPTION_KEY is
   // not configured yet, keep working with the plain value until the next save.
   try {
-    await prismadb.systemServices.update({
+    await crmDb.systemServices.update({
       where: { id: row.id },
       data: { serviceKey: encryptResendKey(stored) },
     });

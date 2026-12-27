@@ -1,4 +1,4 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { junctionTableHelpers } from "@/lib/junction-helpers";
 import {
   requireAuthenticated,
@@ -23,7 +23,7 @@ export const getTask = async (taskId: string) => {
     throw e;
   }
 
-  const data = await prismadb.tasks.findFirst({
+  const data = await crmDb.tasks.findFirst({
     where: {
       id: taskId,
     },

@@ -1,6 +1,6 @@
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getExchangeRates, convertAmount } from "@/lib/currency";
-import { Decimal } from "@prisma/client/runtime/client";
+import { Decimal } from "decimal.js";
 import {
   requireAuthenticated,
   opportunityReadScopeWhere,
@@ -16,7 +16,7 @@ export const getExpectedRevenue = async (displayCurrency: string) => {
     if (e instanceof AuthenticationError) return 0;
     throw e;
   }
-  const activeOpportunities = await prismadb.crm_Opportunities.findMany({
+  const activeOpportunities = await crmDb.crm_Opportunities.findMany({
     where: {
       status: "ACTIVE",
       ...opportunityReadScopeWhere(user),

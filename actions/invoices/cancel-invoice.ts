@@ -1,6 +1,6 @@
 "use server";
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getUser } from "@/actions/get-user";
 import { canCancelInvoice } from "@/lib/invoices/permissions";
 import { notDraft } from "@/lib/invoices/not-draft";
@@ -10,7 +10,7 @@ import { serializeDecimals } from "@/lib/serialize-decimals";
 export async function cancelInvoice(invoiceId: string) {
   const user = await getUser();
 
-  const invoice = await prismadb.invoices.findUniqueOrThrow({
+  const invoice = await crmDb.invoices.findUniqueOrThrow({
     where: { id: invoiceId },
     select: { status: true, createdBy: true },
   });
@@ -25,7 +25,7 @@ export async function cancelInvoice(invoiceId: string) {
   }
   if (invoice.status !== "DRAFT") return { error: "NOT_DRAFT" as const };
 
-  const updated = await prismadb.invoices.update({
+  const updated = await crmDb.invoices.update({
     where: { id: invoiceId, status: "DRAFT" },
     data: {
       status: "CANCELLED",

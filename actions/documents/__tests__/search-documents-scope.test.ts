@@ -3,8 +3,8 @@ jest.mock("react", () => ({
   cache: <T extends (...a: unknown[]) => unknown>(fn: T) => fn,
 }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn() },
     documents: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
@@ -15,13 +15,13 @@ jest.mock("@/inngest/lib/embedding-utils", () => ({
   toVectorLiteral: jest.fn(() => "[0.1,0.2]"),
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getSession } from "@/lib/auth-server";
 import { searchDocuments } from "@/actions/documents/search-documents";
 
 const mockUser = (role: "user" | "manager" | "admin", id = "u1") => {
   (getSession as jest.Mock).mockResolvedValue({ user: { id } });
-  (prismadb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
+  (crmDb.users.findUnique as jest.Mock).mockResolvedValue({ id, role });
 };
 
 describe("searchDocuments scope", () => {
@@ -31,15 +31,15 @@ describe("searchDocuments scope", () => {
     (getSession as jest.Mock).mockResolvedValue(null);
     const res = await searchDocuments("foo");
     expect(res).toEqual([]);
-    expect(prismadb.documents.findMany).not.toHaveBeenCalled();
+    expect(crmDb.documents.findMany).not.toHaveBeenCalled();
   });
 
   it("user role: keyword findMany where includes parent_document_id:null + deletedAt:null + OR scope + search OR", async () => {
     mockUser("user", "u1");
-    (prismadb.documents.findMany as jest.Mock).mockResolvedValue([]);
-    (prismadb.$queryRaw as jest.Mock).mockResolvedValue([]);
+    (crmDb.documents.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.$queryRaw as jest.Mock).mockResolvedValue([]);
     await searchDocuments("invoice");
-    const call = (prismadb.documents.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.parent_document_id).toBeNull();
     expect(call.where.deletedAt).toBeNull();
     expect(Array.isArray(call.where.OR)).toBe(true);
@@ -54,10 +54,10 @@ describe("searchDocuments scope", () => {
 
   it("manager: keyword findMany where = parent_document_id:null + deletedAt:null + AND[search OR]", async () => {
     mockUser("manager", "m1");
-    (prismadb.documents.findMany as jest.Mock).mockResolvedValue([]);
-    (prismadb.$queryRaw as jest.Mock).mockResolvedValue([]);
+    (crmDb.documents.findMany as jest.Mock).mockResolvedValue([]);
+    (crmDb.$queryRaw as jest.Mock).mockResolvedValue([]);
     await searchDocuments("invoice");
-    const call = (prismadb.documents.findMany as jest.Mock).mock.calls[0][0];
+    const call = (crmDb.documents.findMany as jest.Mock).mock.calls[0][0];
     expect(call.where.parent_document_id).toBeNull();
     expect(call.where.deletedAt).toBeNull();
     expect(call.where.OR).toBeUndefined();
@@ -67,7 +67,7 @@ describe("searchDocuments scope", () => {
     mockUser("user", "u1");
     // Call order in searchDocuments: (1) keyword findMany, (2) findMany
     // inside filterAuthorizedDocumentIds, (3) extraDocs findMany by ids.
-    (prismadb.documents.findMany as jest.Mock)
+    (crmDb.documents.findMany as jest.Mock)
       .mockResolvedValueOnce([]) // 1: keyword — empty
       .mockResolvedValueOnce([{ id: "v1" }, { id: "v3" }]) // 2: authz filter
       .mockResolvedValueOnce([
@@ -75,7 +75,7 @@ describe("searchDocuments scope", () => {
         { id: "v3", document_name: "v3", summary: null, document_system_type: null, accounts: [] },
       ]); // 3: extraDocs
     // raw vector: 5 ids
-    (prismadb.$queryRaw as jest.Mock).mockResolvedValue([
+    (crmDb.$queryRaw as jest.Mock).mockResolvedValue([
       { id: "v1", similarity: 0.9 },
       { id: "v2", similarity: 0.85 },
       { id: "v3", similarity: 0.83 },
@@ -89,10 +89,10 @@ describe("searchDocuments scope", () => {
     expect(ids).not.toEqual(expect.arrayContaining(["v2", "v4", "v5"]));
 
     // The authz filter query receives all candidate ids…
-    const filterCall = (prismadb.documents.findMany as jest.Mock).mock.calls[1][0];
+    const filterCall = (crmDb.documents.findMany as jest.Mock).mock.calls[1][0];
     expect(filterCall.where.id.in).toEqual(["v1", "v2", "v3", "v4", "v5"]);
     // …and the extraDocs query must use only the authorized ids.
-    const extraCall = (prismadb.documents.findMany as jest.Mock).mock.calls[2][0];
+    const extraCall = (crmDb.documents.findMany as jest.Mock).mock.calls[2][0];
     expect(extraCall.where.id.in).toEqual(["v1", "v3"]);
   });
 });

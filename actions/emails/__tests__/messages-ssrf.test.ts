@@ -2,8 +2,8 @@
 const createTransport = jest.fn((_opts: any) => ({ sendMail: jest.fn().mockResolvedValue({ messageId: "m1" }) }));
 jest.mock("nodemailer", () => ({ __esModule: true, default: { createTransport } }));
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     emailAccount: { findFirst: jest.fn() },
     email: { create: jest.fn().mockResolvedValue({}) },
   },
@@ -15,13 +15,13 @@ jest.mock("@/lib/net/host-guard", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { assertPublicHost, HostNotAllowedError } from "@/lib/net/host-guard";
 import { sendEmail } from "@/actions/emails/messages";
 
 const getSess = getSession as jest.Mock;
 const guard = assertPublicHost as jest.Mock;
-const findAcc = prismadb.emailAccount.findFirst as jest.Mock;
+const findAcc = crmDb.emailAccount.findFirst as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();

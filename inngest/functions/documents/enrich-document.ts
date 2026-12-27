@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   generateEmbedding,
   toVectorLiteral,
@@ -84,7 +84,7 @@ export const enrichDocument = inngest.createFunction(
     const { documentId } = event.data as { documentId: string };
 
     const document = await step.run("load-document", async () => {
-      const doc = await prismadb.documents.findUnique({
+      const doc = await crmDb.documents.findUnique({
         where: { id: documentId },
         select: {
           id: true,
@@ -105,7 +105,7 @@ export const enrichDocument = inngest.createFunction(
       const buffer = await fetchFileBuffer(document.key);
       const text = await extractText(buffer, document.document_file_mimeType);
 
-      await prismadb.documents.update({
+      await crmDb.documents.update({
         where: { id: documentId },
         data: {
           content_text: text,
@@ -120,7 +120,7 @@ export const enrichDocument = inngest.createFunction(
       // Images and unsupported types — apply filename-based classification only
       await step.run("classify-by-filename", async () => {
         const systemType = classifyByFilename(document.document_name);
-        await prismadb.documents.update({
+        await crmDb.documents.update({
           where: { id: documentId },
           data: {
             document_system_type: systemType,
@@ -139,7 +139,7 @@ export const enrichDocument = inngest.createFunction(
         const vector = toVectorLiteral(embedding);
         const hash = computeContentHash(contentText);
 
-        await prismadb.$executeRaw`
+        await crmDb.$executeRaw`
           INSERT INTO "crm_Embeddings_Documents" ("id", "document_id", "embedding", "content_hash", "embedded_at")
           VALUES (gen_random_uuid(), ${documentId}::uuid, ${vector}::vector, ${hash}, NOW())
           ON CONFLICT ("document_id")
@@ -152,7 +152,7 @@ export const enrichDocument = inngest.createFunction(
         const chunks = chunkText(contentText);
 
         // Delete old chunks if re-processing
-        await prismadb.crm_Document_Chunks.deleteMany({
+        await crmDb.crm_Document_Chunks.deleteMany({
           where: { document_id: documentId },
         });
 
@@ -160,7 +160,7 @@ export const enrichDocument = inngest.createFunction(
           const embedding = await generateEmbedding(chunks[i]);
           const vector = toVectorLiteral(embedding);
 
-          await prismadb.$executeRaw`
+          await crmDb.$executeRaw`
             INSERT INTO "crm_Document_Chunks" ("id", "document_id", "chunk_index", "chunk_text", "embedding", "embedded_at")
             VALUES (gen_random_uuid(), ${documentId}::uuid, ${i}, ${chunks[i]}, ${vector}::vector, NOW())
           `;
@@ -184,7 +184,7 @@ export const enrichDocument = inngest.createFunction(
       });
 
       const summaryText = response.choices[0]?.message?.content ?? null;
-      await prismadb.documents.update({
+      await crmDb.documents.update({
         where: { id: documentId },
         data: { summary: summaryText },
       });
@@ -215,7 +215,7 @@ export const enrichDocument = inngest.createFunction(
         ? (raw as "RECEIPT" | "CONTRACT" | "OFFER" | "OTHER")
         : "OTHER";
 
-      await prismadb.documents.update({
+      await crmDb.documents.update({
         where: { id: documentId },
         data: {
           document_system_type: systemType,

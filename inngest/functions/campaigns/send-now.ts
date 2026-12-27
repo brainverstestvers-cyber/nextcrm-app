@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { markFollowUpsWaiting } from "@/lib/campaigns/follow-up-dates";
 import { createSends, listRecipients } from "@/lib/campaigns/recipients";
 import { campaignSkipReason } from "@/lib/authz/scopes/campaign-not-deleted";
@@ -16,7 +16,7 @@ export const campaignSendNow = inngest.createFunction(
     const { campaignId } = event.data as { campaignId: string };
 
     const campaign = await step.run("check-campaign-status", async () => {
-      return prismadb.crm_campaigns.findUnique({
+      return crmDb.crm_campaigns.findUnique({
         where: { id: campaignId },
         select: { status: true, deletedAt: true },
       });
@@ -25,7 +25,7 @@ export const campaignSendNow = inngest.createFunction(
     if (!campaign || skipReason) return { skipped: true, reason: skipReason ?? "campaign not found" };
 
     const step0 = await step.run("get-step-0", async () => {
-      return prismadb.crm_campaign_steps.findFirst({ where: { campaign_id: campaignId, order: 0 } });
+      return crmDb.crm_campaign_steps.findFirst({ where: { campaign_id: campaignId, order: 0 } });
     });
     if (!step0) return { skipped: true, reason: "no step 0" };
 

@@ -4,7 +4,7 @@ const delegate = {
   update: jest.fn(),
 };
 const writeAuditLog = jest.fn();
-jest.mock("@/lib/prisma", () => ({ prismadb: { crm_Accounts: delegate, crm_Contacts: delegate, crm_Leads: delegate, crm_Opportunities: delegate } }));
+jest.mock("@/lib/supabase/db", () => ({ crmDb: { crm_Accounts: delegate, crm_Contacts: delegate, crm_Leads: delegate, crm_Opportunities: delegate } }));
 jest.mock("@/inngest/client", () => ({ inngest: { send: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock("@/lib/audit-log", () => ({ ...jest.requireActual("@/lib/audit-log"), writeAuditLog: (...a: unknown[]) => writeAuditLog(...a) }));
 

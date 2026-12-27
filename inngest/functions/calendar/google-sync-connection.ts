@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { getCalendarClientForConnection } from "@/lib/crm/calendar/google";
 import { normalizeGoogleEvent } from "@/lib/crm/calendar/google-normalize";
 import { upsertCalendarEvent } from "@/lib/crm/calendar/sync";
@@ -85,7 +85,7 @@ export const googleCalendarSyncConnection = inngest.createFunction(
     const { connectionId } = event.data as { connectionId: string };
 
     const result = await step.run("sync", async () => {
-      const connection = await prismadb.calendarConnection.findUnique({
+      const connection = await crmDb.calendarConnection.findUnique({
         where: { id: connectionId },
       });
       if (!connection || !connection.isActive) return { skipped: true };
@@ -146,7 +146,7 @@ export const googleCalendarSyncConnection = inngest.createFunction(
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        await prismadb.calendarConnection.update({
+        await crmDb.calendarConnection.update({
           where: { id: connection.id },
           data: {
             lastSyncError: message.slice(0, 500),
@@ -156,7 +156,7 @@ export const googleCalendarSyncConnection = inngest.createFunction(
         throw error;
       }
 
-      await prismadb.calendarConnection.update({
+      await crmDb.calendarConnection.update({
         where: { id: connection.id },
         data: {
           syncToken: nextSyncToken ?? syncToken,

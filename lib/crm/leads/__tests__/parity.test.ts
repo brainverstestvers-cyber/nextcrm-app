@@ -1,6 +1,6 @@
 // The server action and the MCP tool are two doors to the same lead service, so
 // each operation must leave the same side effects: audit row, Inngest event and
-// assignee email. Prisma, the mailer and Inngest are mocked; the authz checks,
+// assignee email. SQL, the mailer and Inngest are mocked; the authz checks,
 // the diff and the service run for real.
 
 jest.mock("@/lib/auth-server", () => ({ getSession: jest.fn() }));
@@ -11,8 +11,8 @@ jest.mock("@/lib/audit-log", () => ({
   ...jest.requireActual("@/lib/audit-log"),
   writeAuditLog: jest.fn(async () => undefined),
 }));
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     users: { findUnique: jest.fn(), findFirst: jest.fn() },
     crm_Leads: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
     crm_Lead_Statuses: { findUnique: jest.fn() },
@@ -22,7 +22,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { getSession } from "@/lib/auth-server";
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { inngest } from "@/inngest/client";
 import sendEmail from "@/lib/sendmail";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -31,7 +31,7 @@ import { updateLead } from "@/actions/crm/leads/update-lead";
 import { deleteLead } from "@/actions/crm/leads/delete-lead";
 import { crmLeadTools } from "@/lib/mcp/tools/crm-leads";
 
-const db = prismadb as unknown as Record<string, Record<string, jest.Mock>>;
+const db = crmDb as unknown as Record<string, Record<string, jest.Mock>>;
 const OWNER = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
 const REP = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
@@ -42,7 +42,7 @@ const STORED = {
   updatedBy: OWNER.id, deletedAt: null, deletedBy: null,
 };
 
-// Prisma ignores undefined keys; the mocks do too, so the diff sees what the database would.
+// SQL ignores undefined keys; the mocks do too, so the diff sees what the database would.
 const defined = (data: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
 

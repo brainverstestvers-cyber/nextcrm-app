@@ -1,7 +1,7 @@
 const findMany = jest.fn();
 const send = jest.fn();
 const writePluginLog = jest.fn();
-jest.mock("@/lib/prisma-base", () => ({ prismaBase: { users: { findMany: (...a: unknown[]) => findMany(...a) } } }));
+jest.mock("@/lib/supabase/base", () => ({ storeBase: { users: { findMany: (...a: unknown[]) => findMany(...a) } } }));
 jest.mock("@/lib/resend", () => ({ __esModule: true, default: jest.fn(async () => ({ emails: { send } })) }));
 jest.mock("@/lib/plugins/log", () => ({ writePluginLog: (...a: unknown[]) => writePluginLog(...a) }));
 import resendHelper from "@/lib/resend";

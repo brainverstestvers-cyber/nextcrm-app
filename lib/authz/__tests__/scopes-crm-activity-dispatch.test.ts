@@ -1,5 +1,5 @@
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Accounts: { findFirst: jest.fn() },
     crm_Leads: { findFirst: jest.fn() },
     crm_Contacts: { findFirst: jest.fn() },
@@ -10,7 +10,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import { AuthorizationError } from "../errors";
 import { assertCanReadActivityForEntity } from "../scopes/crm";
 
@@ -42,18 +42,18 @@ describe("assertCanReadActivityForEntity", () => {
   it.each(cases)(
     "dispatches %s to %s.findFirst",
     async (entityType, model) => {
-      (prismadb[model].findFirst as jest.Mock).mockResolvedValue({ id: "x" });
+      (crmDb[model].findFirst as jest.Mock).mockResolvedValue({ id: "x" });
       await assertCanReadActivityForEntity(
         { id: "u", role: "admin" },
         entityType,
         "x",
       );
-      expect(prismadb[model].findFirst as jest.Mock).toHaveBeenCalled();
+      expect(crmDb[model].findFirst as jest.Mock).toHaveBeenCalled();
     },
   );
 
   it("dispatches case-insensitively (Account → account branch)", async () => {
-    (prismadb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({
+    (crmDb.crm_Accounts.findFirst as jest.Mock).mockResolvedValue({
       id: "x",
     });
     await assertCanReadActivityForEntity(
@@ -61,11 +61,11 @@ describe("assertCanReadActivityForEntity", () => {
       "Account",
       "x",
     );
-    expect(prismadb.crm_Accounts.findFirst as jest.Mock).toHaveBeenCalled();
+    expect(crmDb.crm_Accounts.findFirst as jest.Mock).toHaveBeenCalled();
   });
 
   it("propagates AuthorizationError when underlying assert rejects", async () => {
-    (prismadb.crm_Leads.findFirst as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_Leads.findFirst as jest.Mock).mockResolvedValue(null);
     await expect(
       assertCanReadActivityForEntity({ id: "u", role: "user" }, "lead", "x"),
     ).rejects.toBeInstanceOf(AuthorizationError);

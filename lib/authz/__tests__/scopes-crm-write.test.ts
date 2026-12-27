@@ -1,7 +1,7 @@
 import { AuthorizationError } from "../errors";
 
-jest.mock("@/lib/prisma", () => ({
-  prismadb: {
+jest.mock("@/lib/supabase/db", () => ({
+  crmDb: {
     crm_Leads: { findFirst: jest.fn() },
     crm_Opportunities: { findFirst: jest.fn() },
     crm_Contracts: { findFirst: jest.fn() },
@@ -12,7 +12,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { prismadb } from "@/lib/prisma";
+import { crmDb } from "@/lib/supabase/db";
 import {
   assertCanWriteLead,
   assertCanWriteOpportunity,
@@ -27,9 +27,9 @@ beforeEach(() => jest.clearAllMocks());
 
 describe("assertCanWriteLead / Opportunity / Contract (assigned_to+createdBy, deletedAt)", () => {
   const cases = [
-    ["Leads", assertCanWriteLead, prismadb.crm_Leads.findFirst as jest.Mock],
-    ["Opportunities", assertCanWriteOpportunity, prismadb.crm_Opportunities.findFirst as jest.Mock],
-    ["Contracts", assertCanWriteContract, prismadb.crm_Contracts.findFirst as jest.Mock],
+    ["Leads", assertCanWriteLead, crmDb.crm_Leads.findFirst as jest.Mock],
+    ["Opportunities", assertCanWriteOpportunity, crmDb.crm_Opportunities.findFirst as jest.Mock],
+    ["Contracts", assertCanWriteContract, crmDb.crm_Contracts.findFirst as jest.Mock],
   ] as const;
 
   for (const [label, assertFn, find] of cases) {
@@ -63,7 +63,7 @@ describe("assertCanWriteLead / Opportunity / Contract (assigned_to+createdBy, de
 });
 
 describe("assertCanWriteTargetList (created_by only, no assigned_to)", () => {
-  const find = prismadb.crm_TargetLists.findFirst as jest.Mock;
+  const find = crmDb.crm_TargetLists.findFirst as jest.Mock;
 
   it("admin: bare id+deletedAt", async () => {
     find.mockResolvedValue({ id: "l1" });
@@ -92,7 +92,7 @@ describe("assertCanWriteTargetList (created_by only, no assigned_to)", () => {
 });
 
 describe("assertCanWriteCrmTask (createdBy OR user assignee, no deletedAt)", () => {
-  const find = prismadb.crm_Accounts_Tasks.findFirst as jest.Mock;
+  const find = crmDb.crm_Accounts_Tasks.findFirst as jest.Mock;
 
   it("admin: bare id where (no deletedAt column on this model)", async () => {
     find.mockResolvedValue({ id: "t1" });
@@ -119,41 +119,41 @@ describe("assertCanWriteCrmTask (createdBy OR user assignee, no deletedAt)", () 
 
 describe("line-item wrappers delegate to the parent write assert", () => {
   it("opportunity line-item: resolves parent then asserts opportunity write", async () => {
-    (prismadb.crm_OpportunityLineItems.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_OpportunityLineItems.findUnique as jest.Mock).mockResolvedValue({
       opportunityId: "opp1",
     });
-    (prismadb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue({ id: "opp1" });
+    (crmDb.crm_Opportunities.findFirst as jest.Mock).mockResolvedValue({ id: "opp1" });
     await assertCanWriteOpportunityLineItem({ id: "u3", role: "user" }, "li1");
-    expect(prismadb.crm_OpportunityLineItems.findUnique).toHaveBeenCalledWith({
+    expect(crmDb.crm_OpportunityLineItems.findUnique).toHaveBeenCalledWith({
       where: { id: "li1" },
       select: { opportunityId: true },
     });
     // parent write assert ran against the resolved opportunityId
-    expect(prismadb.crm_Opportunities.findFirst).toHaveBeenCalled();
+    expect(crmDb.crm_Opportunities.findFirst).toHaveBeenCalled();
   });
 
   it("opportunity line-item: throws when the line item does not exist", async () => {
-    (prismadb.crm_OpportunityLineItems.findUnique as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_OpportunityLineItems.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(
       assertCanWriteOpportunityLineItem({ id: "u3", role: "user" }, "missing")
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
   it("contract line-item: resolves parent then asserts contract write", async () => {
-    (prismadb.crm_ContractLineItems.findUnique as jest.Mock).mockResolvedValue({
+    (crmDb.crm_ContractLineItems.findUnique as jest.Mock).mockResolvedValue({
       contractId: "ct1",
     });
-    (prismadb.crm_Contracts.findFirst as jest.Mock).mockResolvedValue({ id: "ct1" });
+    (crmDb.crm_Contracts.findFirst as jest.Mock).mockResolvedValue({ id: "ct1" });
     await assertCanWriteContractLineItem({ id: "u3", role: "user" }, "cli1");
-    expect(prismadb.crm_ContractLineItems.findUnique).toHaveBeenCalledWith({
+    expect(crmDb.crm_ContractLineItems.findUnique).toHaveBeenCalledWith({
       where: { id: "cli1" },
       select: { contractId: true },
     });
-    expect(prismadb.crm_Contracts.findFirst).toHaveBeenCalled();
+    expect(crmDb.crm_Contracts.findFirst).toHaveBeenCalled();
   });
 
   it("contract line-item: throws when the line item does not exist", async () => {
-    (prismadb.crm_ContractLineItems.findUnique as jest.Mock).mockResolvedValue(null);
+    (crmDb.crm_ContractLineItems.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(
       assertCanWriteContractLineItem({ id: "u3", role: "user" }, "missing")
     ).rejects.toBeInstanceOf(AuthorizationError);
