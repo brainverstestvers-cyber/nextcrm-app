@@ -189,9 +189,15 @@ jobs:
       - name: Production build (next build)
         run: pnpm run build
 
-  e2e:
-    name: E2E (Playwright)
+  e2e-shard:
+    name: Playwright shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: fast
+    # Each runner has its own database, auth state and Inngest server.
+    # Keep the single CI worker so serial suites can share their fixtures.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04  # Playwright has no chromium build for ubuntu-latest (26.04) yet
     timeout-minutes: 30
     services:
@@ -248,12 +254,19 @@ jobs:
         # NODE_ENV=production and needs the explicit opt-in below.
         env:
           NEXTCRM_E2E_TEST_OTP: "1"
-        run: pnpm exec playwright test --project=chromium
+          PLAYWRIGHT_HTML_OPEN: never
+        # Allow cold route compilation, and reserve time in the 30-minute
+        # job for setup and uploading diagnostics if Playwright times out.
+        run: >-
+          pnpm exec playwright test --project=chromium
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --timeout=60000 --global-timeout=1320000
+          --reporter=list,html
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
@@ -261,7 +274,17 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Preserve the existing required check name for branch protection.
+  e2e:
+    name: E2E (Playwright)
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every Playwright shard to pass
+        run: test "${{ needs.e2e-shard.result }}" = success
