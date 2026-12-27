@@ -2,6 +2,7 @@ import {Desk} from "./desk";
 import {Studio} from "./studio";
 import {previewActive} from "@/actions/astrotalk/demo";
 import {readWork} from "@/actions/astrotalk/desk";
+import {deskSettings} from "@/actions/astrotalk/preferences";
 import {loadConsultations} from "@/actions/astrotalk/consultations";
 import { DepartmentPicker } from "./department-picker";
 import { AdminPanel } from "./admin-panel";
@@ -48,8 +49,10 @@ export default async function AstrotalkOperations({ searchParams }: {
   else delete filters.department;
   if(filters.view==="studio"&&(admin||allowed.includes("astrologers"))&&process.env.DATABASE_URL)
     return <Studio admin={admin} section={admin?0:3} initial={await loadConsultations()}/>;
-  if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access","admin"].includes(filters.view))))
-    return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={department} id={department} actor={user.id} email={user.email} admin={admin} manager={user.role==="manager"} allowed={allowed} initial={await readWork(department)}/>;
+  if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access","admin"].includes(filters.view)))) {
+    const [initial,settings]=await Promise.all([readWork(department),deskSettings(department).catch(()=>null)]);
+    return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={user.id+department} id={department} actor={user.id} email={user.email} admin={admin} manager={user.role==="manager"} allowed={allowed} initial={initial} settings={settings}/>;
+  }
   if (filters.view === "access" && !admin) delete filters.view;
   const [queue, memberships] = await Promise.all([
     getOperationsQueue(filters,user.id),

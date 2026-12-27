@@ -46,6 +46,16 @@ The existing NextCRM is a broad B2B CRM with accounts, leads, opportunities, ord
 
 Staff can claim a case, set a follow-up in India time, and return a case to the team queue. Once claimed, only the owner or an administrator can edit it. A handoff requires a note, keeps the original workflow and deadline, and clears the individual assignment. Employees with access to both teams or administrators can perform a handoff. Removing membership releases active cases assigned in that department. The workload report links to the underlying queues. Shift routing, private evidence uploads, configurable targets and full history pagination remain rollout work.
 
+## Department tools and customization
+
+Open **Today & AI helper** in a department and select a workflow. The stage counts, missing checks and ranked queue use the current desk records. Select an urgency filter to narrow the review queue. The brief covers the selected workflow across all open records.
+
+Each department has a specialist review, a daily plan, handover notes, a bottleneck report and an editable message draft. The demo uses local calculations and templates. Staff can request an AI version in English, Hindi or Hinglish when an OpenAI key is configured. The server checks membership and rebuilds the summary from authorized records. It sends fixed instructions and aggregate counts only. Edited drafts stay in the browser. Review any output before copying it. No message, decision or change to a case happens automatically.
+
+**Customize** changes the opening view, initial filter, sort order, card details, due-soon window, new-record defaults and AI preferences. Personal settings override the full department preset. Managers with department access and administrators can change **Department defaults**. Choose **Use department defaults** to remove a personal override. Changes to shared defaults appear when members reopen the department. Preview settings last for the current browser tab.
+
+Apply the department preferences migration before rollout. Without it, desks remain usable with original defaults and show a storage warning in Customize. Use the existing server-side OpenAI key configuration and optional `CRM_ASSISTANT_MODEL` override for live generation. Run `node scripts/supabase/copilot-smoke.mjs` with a local preview and Playwright Chromium to check all 12 desks. The SQL permission test runs against the disposable CI database only.
+
 ## Supabase setup and migration
 
 The application uses Supabase Postgres for existing modules. The new operations workspace now uses Supabase Auth, typed SDK queries, RLS and atomic database functions. See [Supabase migration status](supabase-migration.md) for the connected project, admin activation, configuration and verification steps. The exact company department count remains unverified.

@@ -1,0 +1,31 @@
+.desk .advisor,.desk .customize{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);gap:18px;align-items:start}
+.desk .advisor article{height:100%;margin:0}
+.desk .advisor{margin-bottom:18px}
+.desk .advisor article:first-child{border-top:3px solid #7361b3}
+.desk .advisor h2,.desk .customize h3,.desk .actions,.desk .switches{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.desk .advisor h2 svg,.desk .customize h3 svg{color:#6750ae}
+.desk .assistant-controls{display:flex;flex-wrap:wrap;gap:12px}
+.desk .assistant-controls label{flex:1 1 155px;min-width:0}
+.desk .assistant-controls select{width:100%;margin-top:5px}
+.desk .advisor .brief{display:block;width:100%;background:#f7f6fc;border:1px solid #e9e7f5;border-radius:10px;padding:18px;line-height:1.75;margin:18px 0;resize:vertical}
+.desk .advisor .actions{margin-bottom:12px}
+.desk .advisor [role=status],.desk .customize [role=status]{color:#17674f;font-weight:600;margin:10px 0 0}
+.desk .switches{gap:5px}
+.desk .switches button{font-size:13px;background:#f4f3f9;padding:8px 11px}
+.desk .switches button[aria-pressed=true]{background:#383154;color:#fff}
+.desk .daily .switches{margin-bottom:16px}
+.desk .stage-meter div,.desk .pending-check{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.desk .stage-meter progress{height:9px;width:100%;margin:4px 0 9px}
+.desk .pending-check{padding:7px 0;border-top:1px solid #efedf5}
+.desk .advisor h3,.desk .customize h3{font-weight:650;font-size:15px;margin-top:6px}
+.desk .advisor h3{margin:14px 0 6px}
+.desk .customize h3{border-top:1px solid #efedf5;padding-top:16px}
+.desk .customize .actions{margin-top:12px}
+.desk .customize label{min-width:0}
+.desk .customize .preview{background:#eeedf6}
+.desk .preview h2{margin-top:6px}
+.desk .preview p{font-size:13px;color:#585772;margin:15px 0 24px}
+.desk .work-card.compact{gap:4px;padding:9px;margin:6px auto}
+.desk :is(.daily,.customize) button:disabled{cursor:default;opacity:.55}
+@media(max-width:1100px){.desk .advisor,.desk .customize{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.desk .daily .line span:not(.avatar){flex-basis:100%}.desk .advisor .brief{padding:12px}}

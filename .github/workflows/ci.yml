@@ -154,6 +154,8 @@ jobs:
           timeout 60 bash -c 'until pg_isready -h localhost -U postgres; do sleep 1; done'
       - name: Apply all migrations to a fresh database
         run: node scripts/supabase/migrate.mjs
+      - name: Verify department settings and role isolation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d nextcrm_ci -v ON_ERROR_STOP=1 < supabase/tests/department-preferences.sql
       - name: Database-backed test suites
         # 30 s per test and hook: on a cold runner a suite's first DB write can take
         # over 5 s while the parallel workers compile (seed beforeAll timed out twice).

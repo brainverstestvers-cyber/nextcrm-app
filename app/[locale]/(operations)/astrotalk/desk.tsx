@@ -9,6 +9,10 @@ import {Recruiting} from "./recruiting";
 import { Analytics } from "./analytics";
 import { commercial } from "@/lib/astrotalk/analytics";
 import {DailyPlan} from "./daily-plan";
+import {Customize} from "./customize";
+import {SlidersHorizontal,Sparkles} from "lucide-react";
+import {defaults,dueSoon,filters,orderWork,settingsSchema,type DeskSettings,type Preferences} from "@/lib/astrotalk/copilot";
+import {deskSettings} from "@/actions/astrotalk/preferences";
 import type {Candidate,Job} from "@/lib/astrotalk/recruitment";
 import {readWork,saveWork} from "@/actions/astrotalk/desk";
 import {signOutOperations} from "@/actions/astrotalk/auth";
@@ -16,6 +20,7 @@ import {leavePreview} from "./leave-preview";
 import {Brand} from "./brand";
 import "./studio.css";
 import "./desk.css";
+import "./copilot.css";
 
 type Team=keyof typeof desks;
 const ist=(s:string)=>new Date(s).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
@@ -50,12 +55,21 @@ function saveExample(rows:Work[],v:WorkInput,actor:string){
  return result;
 }
 
-export function Desk({id,actor,email,demo=false,admin=false,manager=false,linkedin=false,studio=false,initial,allowed}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;manager?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[]}){
+const opening={board:0,schedule:1,assistant:3,analytics:5};
+export function Desk({id,actor,email,demo=false,admin=false,manager=false,linkedin=false,studio=false,initial,allowed,settings=null}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;manager?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[];settings?:DeskSettings|null}){
   const hydrated = useHydrated();
  const d=desks[id],hr=id==="people",cfg=departmentById(id)!;
  const [rows,setRows]=useState(initial);
  const [now,setNow]=useState(0);
- const [view,show]=useState(0),[search,find]=useState(""),[filter,setFilter]=useState("all");
+ const [config,configure]=useState<DeskSettings|null>(demo?{personal:null,shared:null}:settings);
+ const prefs=config?.personal??config?.shared??defaults(id);
+ const previewKey="desk-settings:"+email+":"+id;
+ const [view,show]=useState<number>(opening[prefs.view]),[search,find]=useState(""),[filter,setFilter]=useState<string>(prefs.filter);
+ async function savePreferences(scope:keyof DeskSettings,value:Preferences|null){
+   const saved=demo?settingsSchema(id).parse({...config,[scope]:value}):await deskSettings(id,scope,value);
+   if(demo)sessionStorage.setItem(previewKey,JSON.stringify(saved));
+   configure(saved);setFilter((saved.personal??saved.shared??defaults(id)).filter);find("");
+ }
  const [error,setError]=useState(""),[busy,pending]=useState(false);
  const [item,edit]=useState<Work|undefined>(),[stage,move]=useState(0);
  const [revision,refreshForm]=useState(0);
@@ -68,11 +82,19 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
      if (demo) {
        const saved = sessionStorage.getItem("work-" + id);
        setRows(saved ? JSON.parse(saved) : samples(id, actor));
+       const stored=sessionStorage.getItem(previewKey);
+       if(stored){
+         try {
+           const next=settingsSchema(id).parse(JSON.parse(stored));
+           const active=next.personal??next.shared??defaults(id);
+           configure(next);show(opening[active.view]);setFilter(active.filter);
+         } catch {sessionStorage.removeItem(previewKey)}
+       }
      }
    });
    const timer = setInterval(clock, 60000);
    return () => { cancelAnimationFrame(frame); clearInterval(timer); };
- },[demo,id,actor]);
+ },[demo,id,actor,previewKey]);
  const stats=metrics(id,rows,now);
  const cards=[["Open",stats.open,"open"],["Overdue",stats.overdue,"late"],["Follow-ups due",stats.due,"due"],[d.metric,stats.value,"all"]];
  const matches=rows.filter(r=>{
@@ -82,10 +104,11 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
     case "unassigned":return !r.ownerId&&!r.resolvedAt;
     case "late":return !r.resolvedAt&&Date.parse(r.dueAt)<now;
     case "open":return !r.resolvedAt;
+    case "soon":return dueSoon(r,now,prefs.hours);
     case "due":return !r.resolvedAt&&r.followUpAt&&Date.parse(r.followUpAt)<=now;
     default:return filter==="all"||r.details.category===filter;
    }
- }).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt));
+ }).sort((a,b)=>orderWork(a,b,prefs.sort));
  const visits=matches.filter(r=>r.followUpAt&&!r.resolvedAt).sort((a,b)=>Date.parse(a.followUpAt!)-Date.parse(b.followUpAt!));
  const locked=item?.ownerId&&item.ownerId!==actor&&!admin;
  const [draft,setDraft]=useState<{title:string;ref:string;note:string}>();
@@ -122,10 +145,11 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
    else await signOutOperations();
    window.location.replace(window.location.pathname)
  }
- const tile=(r:Work)=><button className="work-card" key={r.id} onClick={()=>display(r)}>
+ const tile=(r:Work)=><button className={"work-card"+(prefs.compact?" compact":"")} key={r.id} onClick={()=>display(r)}>
    <span><small>{r.externalRef}</small><em className={r.priority}>{r.priority}</em></span>
    <b>{r.title}</b><small>{r.details.category} · {r.workflow}</small>
-   <span><small>{r.ownerId===actor?"You":r.owner||"Unassigned"}</small><small>{r.details.checks.filter(Boolean).length}/3 checks</small></span>
+   {prefs.showAmount&&<small>{d.amount} · {r.details.amount.toLocaleString("en-IN")}</small>}
+   {!prefs.compact&&<span><small>{r.ownerId===actor?"You":r.owner||"Unassigned"}</small><small>{r.details.checks.filter(Boolean).length}/3 checks</small></span>}
    {!r.resolvedAt&&<small className={Date.parse(r.dueAt)<now?"late":""}><Clock3/> {Date.parse(r.dueAt)<now?"Overdue":"Due"} · {ist(r.dueAt)}</small>}
    {r.followUpAt&&<small><CalendarDays/> {ist(r.followUpAt)}</small>}
  </button>;
@@ -133,10 +157,11 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
    <Brand/><small>{demo?"DEMO · ":""}{d.name}</small>
    <nav>{[d.title,hr?"Interview calendar":"Follow-up schedule","Performance"].map((t,i)=>{
     const Icon=[Kanban,CalendarDays,BarChart3][i];
-    return <button key={t} aria-current={view===i} onClick={()=>{show(i);setFilter("all");find("")}}><Icon/>{t}</button>})}
+    return <button key={t} aria-current={view===i} onClick={()=>{show(i);setFilter(prefs.filter);find("")}}><Icon/>{t}</button>})}
    <button aria-current={view===5} onClick={()=>show(5)}><BarChart3/>Business analytics</button>
    {studio&&id==="astrologers"&&<a href="?view=studio"><CalendarDays/>Assigned consultations</a>}
-   <button aria-current={view===3} onClick={()=>show(3)}><CheckCircle2/>Today & AI helper</button>
+   <button aria-current={view===3} onClick={()=>show(3)}><Sparkles/>Today & AI helper</button>
+   <button aria-current={view===6} onClick={()=>show(6)}><SlidersHorizontal/>Customize</button>
    {hr&&<button aria-current={view===4} onClick={()=>show(4)}><Inbox/>Recruitment</button>}
    {!demo&&<a href={"?view=active&department="+id}><Inbox/> Team cases</a>}
    <a href="?"><ChevronLeft/> Department selection</a>
@@ -147,17 +172,18 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
    <p>{email}</p><button disabled={!hydrated} onClick={exit}><LogOut/> Sign out</button>
   </aside>
   <main>
-   <header><div><small>{demo?"FICTIONAL DEMO DATA · ":""}{d.name.toUpperCase()} &nbsp; / &nbsp; IST</small><h1>{[d.title,hr?"Interview calendar":"Follow-up schedule","Team performance","Today & AI helper","Recruitment","Business analytics"][view]}</h1></div>
+   <header><div><small>{demo?"FICTIONAL DEMO DATA · ":""}{d.name.toUpperCase()} &nbsp; / &nbsp; IST</small><h1>{[d.title,hr?"Interview calendar":"Follow-up schedule","Team performance","Today & AI helper","Recruitment","Business analytics","Customize workspace"][view]}</h1></div>
     {view===2?<button className="primary" onClick={exportMetrics}><ArrowDownToLine/> Export report</button>:<button className="primary" onClick={()=>display()}><Plus/> {d.add}</button>}
    </header>
-   {view!==5&&<section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f))}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>}
+   {view!==5&&view!==6&&<section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f));find("")}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>}
+   {view===6&&<Customize id={id} settings={config} manage={demo||admin||manager} demo={demo} save={savePreferences}/>}
    {view===5&&<Analytics admin={admin} team={id} rows={rows} now={now} demo={demo} commercial={(demo||admin||manager)&&commercial.includes(id)} open={display} follow={v=>display(undefined,v)}/>}
    {view<2&&<div className="filters"><Search/><input aria-label="Search records" placeholder={"Search by name or "+d.ref} value={search} onChange={e=>find(e.target.value)}/>
     <select aria-label="Filter records" value={filter} onChange={e=>setFilter(e.target.value)}>
-     <option value="all">All records</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="open">Open only</option><option value="late">Overdue</option><option value="due">Follow-ups due</option>
+     {Object.entries(filters).map(([value,label])=><option value={value} key={value}>{label}{value==="soon"?" · "+prefs.hours+"h":""}</option>)}
      <optgroup label={d.category}>{d.options.map(o=><option key={o}>{o}</option>)}</optgroup></select>
    </div>}
-   {view===3&&<DailyPlan id={id} rows={rows} now={now} demo={demo} open={display}/>}
+   {view===3&&now>0&&<DailyPlan id={id} rows={rows} now={now} demo={demo} preferences={prefs} open={display}/>}
    {hr&&view===4&&<Recruiting demo={demo} configured={linkedin} rows={rows} open={display} refresh={async()=>setRows(await readWork(id))} previewImport={previewImport}/>}
    {view===0&&<>
     <div className="board">{d.stages.map((s,i)=>{
@@ -183,10 +209,10 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
      <label>{d.ref}<input name="externalRef" required minLength={2} maxLength={120} defaultValue={item?.externalRef??draft?.ref}/></label>
      <label>{d.category}<select name="category" defaultValue={item?.details.category}>{d.options.map(o=><option key={o}>{o}</option>)}</select></label>
      <label>{d.amount}<input required name="amount" type="number" min="0" step={d.amount.includes("₹")?".01":"1"} defaultValue={item?.details.amount??(hr?1:0)}/></label>
-     <label>Workflow<select name="workflow" defaultValue={item?.workflow}>{cfg.workflows.map(w=><option key={w}>{w}</option>)}</select></label>
+     <label>Workflow<select name="workflow" defaultValue={item?.workflow??prefs.workflow}>{cfg.workflows.map(w=><option key={w}>{w}</option>)}</select></label>
      <label>Stage<select aria-label="Stage" value={stage} onChange={e=>move(Number(e.target.value))}>{stages.map((s,i)=><option value={i} key={s}>{s}</option>)}</select></label>
      <label>Owner<select name="assignment" defaultValue={item?"keep":"claim"}>{item&&<option value="keep">{item.owner||"Unassigned"}</option>}<option value="claim">Assign to me</option><option value="release">Unassigned</option></select></label>
-     <label>Priority<select name="priority" defaultValue={item?.priority}>{priorities.map((p,i)=><option key={p} value={p}>{p} · {[72,24,4][i]} h</option>)}</select></label>
+     <label>Priority<select name="priority" defaultValue={item?.priority??prefs.priority}>{priorities.map((p,i)=><option key={p} value={p}>{p} · {[72,24,4][i]} h</option>)}</select></label>
      <label>{customFields[id][0]}<input name="contact" defaultValue={item?.details.contact} maxLength={120}/></label>
      <label>{hr&&stage===1?"Interview":"Next action"} · IST<input type="datetime-local" name="followUpAt" defaultValue={item?.followUpAt?localDate(item.followUpAt):""}/></label>
      <label className="wide">{customFields[id][1]}<input name="extra" maxLength={140} defaultValue={item?.details.extra}/></label>
