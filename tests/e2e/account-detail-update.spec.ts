@@ -34,8 +34,7 @@ test.describe("Update Account from detail page", () => {
   }) => {
     // Navigate to the accounts list and click through to the first account
     await page.goto("/en/crm/accounts");
-    await page.waitForURL(/crm\/accounts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts/);
 
     // Click the first account name link to navigate to the detail page
     await page
@@ -44,8 +43,7 @@ test.describe("Update Account from detail page", () => {
       .first()
       .click();
 
-    await page.waitForURL(/crm\/accounts\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts\/.+/);
 
     // The detail page should show the account card with the ⋯ actions button
     const actionsBtn = page.getByTestId("account-detail-actions-btn");

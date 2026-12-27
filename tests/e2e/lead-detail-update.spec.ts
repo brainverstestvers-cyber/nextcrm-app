@@ -19,8 +19,7 @@ test.describe("Update Lead from detail page", () => {
     page,
   }) => {
     await page.goto("/en/crm/leads");
-    await page.waitForURL(/crm\/leads/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/leads/);
 
     // Wait for table to fully render before clicking
     const leadsTable = page.getByTestId("leads-table");
@@ -29,8 +28,7 @@ test.describe("Update Lead from detail page", () => {
     // Navigate to the first lead's detail page
     await leadsTable.getByTestId("lead-row-name").first().click();
 
-    await page.waitForURL(/crm\/leads\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/leads\/.+/);
 
     // Open the ⋯ actions menu
     const actionsBtn = page.getByTestId("lead-detail-actions-btn");

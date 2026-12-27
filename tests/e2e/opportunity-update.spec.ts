@@ -19,8 +19,7 @@ test.describe("Update Opportunity", () => {
     page,
   }) => {
     await page.goto("/en/crm/opportunities");
-    await page.waitForURL(/crm\/opportunities/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/opportunities/);
 
     const firstRow = page
       .getByTestId("opportunities-table")
@@ -35,7 +34,6 @@ test.describe("Update Opportunity", () => {
 
     // Wait for Sheet AND for the SWR fetch inside the form to complete
     await waitForSheet(page);
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Update the opportunity name (required)
     const nameInput = page.getByLabel("Opportunity name", { exact: true });

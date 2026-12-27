@@ -5,7 +5,6 @@ test.use({ storageState: "playwright/.auth/user.json" });
 test.describe("Reports Module", () => {
   test("dashboard page loads", async ({ page }) => {
     await page.goto("/en/reports");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports/);
     await expect(
@@ -19,13 +18,11 @@ test.describe("Reports Module", () => {
 
   test("dashboard KPI cards are clickable", async ({ page }) => {
     await page.goto("/en/reports");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // KPI cards are wrapped in links
     const kpiLink = page.locator("a[href*='/reports/']").first();
     await expect(kpiLink).toBeVisible({ timeout: 10000 });
     await kpiLink.click();
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Should navigate to a sub-page (generous timeout: first dev-mode
     // compile of the report sub-route can exceed the 5s default in CI)
@@ -34,7 +31,6 @@ test.describe("Reports Module", () => {
 
   test("sales report page loads", async ({ page }) => {
     await page.goto("/en/reports/sales");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/sales/);
     await expect(
@@ -48,7 +44,6 @@ test.describe("Reports Module", () => {
 
   test("leads report page loads", async ({ page }) => {
     await page.goto("/en/reports/leads");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/leads/);
     await expect(
@@ -58,7 +53,6 @@ test.describe("Reports Module", () => {
 
   test("accounts report page loads", async ({ page }) => {
     await page.goto("/en/reports/accounts");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/accounts/);
     await expect(
@@ -68,7 +62,6 @@ test.describe("Reports Module", () => {
 
   test("activity report page loads", async ({ page }) => {
     await page.goto("/en/reports/activity");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/activity/);
     await expect(
@@ -78,7 +71,6 @@ test.describe("Reports Module", () => {
 
   test("campaigns report page loads", async ({ page }) => {
     await page.goto("/en/reports/campaigns");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/campaigns/);
     await expect(
@@ -88,7 +80,6 @@ test.describe("Reports Module", () => {
 
   test("users report page loads", async ({ page }) => {
     await page.goto("/en/reports/users");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     await expect(page).toHaveURL(/reports\/users/);
     await expect(
@@ -98,7 +89,6 @@ test.describe("Reports Module", () => {
 
   test("date range picker works", async ({ page }) => {
     await page.goto("/en/reports/sales");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Click the "Last 7 days" preset button
     const last7DaysButton = page.getByRole("button", {
@@ -114,7 +104,6 @@ test.describe("Reports Module", () => {
 
   test("export CSV button exists", async ({ page }) => {
     await page.goto("/en/reports/sales");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const exportButton = page.getByRole("button", { name: "Export CSV" });
     await expect(exportButton).toBeVisible({ timeout: 10000 });
@@ -122,7 +111,6 @@ test.describe("Reports Module", () => {
 
   test("navigation between reports", async ({ page }) => {
     await page.goto("/en/reports");
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Click a KPI card to navigate to a sub-page
     const kpiLink = page.locator("a[href*='/reports/']").first();
@@ -130,7 +118,6 @@ test.describe("Reports Module", () => {
 
     const href = await kpiLink.getAttribute("href");
     await kpiLink.click();
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     // Verify sub-page renders with a heading
     await expect(page).toHaveURL(/\/en\/reports\//);

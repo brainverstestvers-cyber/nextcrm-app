@@ -19,8 +19,7 @@ test.describe("Update Contact", () => {
     page,
   }) => {
     await page.goto("/en/crm/contacts");
-    await page.waitForURL(/crm\/contacts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/contacts/);
 
     const firstRow = page
       .getByTestId("contacts-table")

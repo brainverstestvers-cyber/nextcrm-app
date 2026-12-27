@@ -358,7 +358,7 @@ export async function BasicView({ data }: OppsViewProps) {
           </CardHeader>
           <CardContent>
             <div className="space-y-1">
-              {data.notes.map((note: string) => (
+              {data.notes?.map((note: string) => (
                 <p className="text-sm text-muted-foreground" key={note}>
                   {note}
                 </p>

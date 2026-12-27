@@ -248,15 +248,13 @@ jobs:
           cat inngest-dev.log >&2
           exit 1
       - name: Run Playwright (chromium; setup project runs as its dependency)
-        # Playwright's webServer starts `pnpm dev` — deliberately dev mode:
+        # Playwright's webServer deliberately uses dev mode:
         # the OTP-capture auth flow (tests/auth.setup.ts -> /api/auth/test-otp
         # + better-auth testUtils plugin) is disabled under
         # NODE_ENV=production and needs the explicit opt-in below.
         env:
           NEXTCRM_E2E_TEST_OTP: "1"
           PLAYWRIGHT_HTML_OPEN: never
-          # Next dev was restarting mid-suite as Webpack compiled more routes.
-          NODE_OPTIONS: --max-old-space-size=5120
         # Allow cold route compilation, and reserve time in the 30-minute
         # job for setup and uploading diagnostics if Playwright times out.
         run: >-

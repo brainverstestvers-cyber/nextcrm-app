@@ -19,8 +19,7 @@ test.describe("Update Opportunity from detail page", () => {
     page,
   }) => {
     await page.goto("/en/crm/opportunities");
-    await page.waitForURL(/crm\/opportunities/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/opportunities/);
 
     // Wait for table to fully render before clicking
     const oppTable = page.getByTestId("opportunities-table");
@@ -29,8 +28,7 @@ test.describe("Update Opportunity from detail page", () => {
     // Navigate to the first opportunity's detail page
     await oppTable.getByTestId("opportunity-row-name").first().click();
 
-    await page.waitForURL(/crm\/opportunities\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/opportunities\/.+/);
 
     // Open the ⋯ actions menu
     const actionsBtn = page.getByTestId("opportunity-detail-actions-btn");
@@ -41,7 +39,6 @@ test.describe("Update Opportunity from detail page", () => {
 
     // Wait for Sheet AND SWR data fetch inside UpdateOpportunityForm
     await waitForSheet(page);
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
 
     const nameInput = page.getByLabel("Opportunity name", { exact: true });
     await nameInput.clear();
