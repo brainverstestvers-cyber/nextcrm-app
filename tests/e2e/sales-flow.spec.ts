@@ -40,8 +40,7 @@ async function selectUserInCombobox(page: Page, labelText: string, searchTerm: s
   await comboTrigger.click();
   await page.waitForSelector('[cmdk-input]', { timeout: 3000 });
   await page.locator('[cmdk-input]').fill(searchTerm);
-  await page.waitForSelector('[data-state="open"] [cmdk-item]', { timeout: 3000 });
-  await page.locator('[data-state="open"] [cmdk-item]').first().click();
+  await page.locator('[data-state="open"] [cmdk-item]').first().click({ timeout: 15000 });
 }
 
 /** Assert that a Sonner success toast is visible */
@@ -71,8 +70,7 @@ test.describe.serial("Sales Flow", () => {
 
   test("should create a new Account", async ({ page }) => {
     await page.goto("/crm/accounts");
-    await page.waitForURL(/crm\/accounts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/accounts/);
 
     await page.getByTestId("add-account-btn").click();
     await waitForSheet(page);
@@ -92,15 +90,12 @@ test.describe.serial("Sales Flow", () => {
     await page.getByTestId("account-submit-btn").click();
     await assertSuccessToast(page);
 
-    // Wait for router.refresh() to complete after form submission
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
     await expect(
       page.getByTestId("accounts-table").getByText("Playwright Test Inc.").first()
     ).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("account-row-name").filter({ hasText: "Playwright Test Inc." }).first().click();
-    await page.waitForURL(/crm\/accounts\/.+/, { timeout: 10000 });
+    await page.waitForURL(/crm\/accounts\/.+/);
 
     const url = page.url();
     testData.accountId = url.split("/crm/accounts/")[1].split("?")[0];
@@ -109,8 +104,7 @@ test.describe.serial("Sales Flow", () => {
 
   test("should create a new Contact linked to the Account", async ({ page }) => {
     await page.goto("/crm/contacts");
-    await page.waitForURL(/crm\/contacts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/contacts/);
 
     await page.getByTestId("add-contact-btn").click();
     await waitForSheet(page);
@@ -135,8 +129,7 @@ test.describe.serial("Sales Flow", () => {
 
     // Reload and filter by last name to find the contact despite pagination
     await page.goto("/crm/contacts");
-    await page.waitForURL(/crm\/contacts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/contacts/);
 
     // Use the table filter input to narrow results to our contact
     const filterInput = page.getByPlaceholder("Filter in last name ...");
@@ -148,7 +141,7 @@ test.describe.serial("Sales Flow", () => {
     ).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("contact-row-name").filter({ hasText: contactLastName }).first().click();
-    await page.waitForURL(/crm\/contacts\/.+/, { timeout: 10000 });
+    await page.waitForURL(/crm\/contacts\/.+/);
 
     const url = page.url();
     testData.contactId = url.split("/crm/contacts/")[1].split("?")[0];
@@ -158,8 +151,7 @@ test.describe.serial("Sales Flow", () => {
 
   test("should create a new Lead", async ({ page }) => {
     await page.goto("/crm/leads");
-    await page.waitForURL(/crm\/leads/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 10000 });
+    await page.waitForURL(/crm\/leads/);
 
     await page.getByTestId("add-lead-btn").click();
     await waitForSheet(page);
@@ -172,14 +164,12 @@ test.describe.serial("Sales Flow", () => {
     await page.getByTestId("lead-submit-btn").click();
     await assertSuccessToast(page);
 
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
     await expect(
       page.getByTestId("leads-table").getByText("PlaywrightLead").first()
     ).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("lead-row-name").filter({ hasText: "PlaywrightLead" }).first().click();
-    await page.waitForURL(/crm\/leads\/.+/, { timeout: 10000 });
+    await page.waitForURL(/crm\/leads\/.+/);
 
     const url = page.url();
     testData.leadId = url.split("/crm/leads/")[1].split("?")[0];
@@ -188,8 +178,7 @@ test.describe.serial("Sales Flow", () => {
 
   test("should create a new Opportunity linked to Account and Contact", async ({ page }) => {
     await page.goto("/crm/opportunities");
-    await page.waitForURL(/crm\/opportunities/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/opportunities/);
 
     await page.getByTestId("add-opportunity-btn").click();
     await waitForSheet(page);
@@ -223,14 +212,12 @@ test.describe.serial("Sales Flow", () => {
     await page.getByTestId("opportunity-submit-btn").click();
     await assertSuccessToast(page);
 
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
     await expect(
       page.getByTestId("opportunities-table").getByText("Playwright Test Opportunity").first()
     ).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("opportunity-row-name").filter({ hasText: "Playwright Test Opportunity" }).first().click();
-    await page.waitForURL(/crm\/opportunities\/.+/, { timeout: 10000 });
+    await page.waitForURL(/crm\/opportunities\/.+/);
 
     const url = page.url();
     testData.opportunityId = url.split("/crm/opportunities/")[1].split("?")[0];

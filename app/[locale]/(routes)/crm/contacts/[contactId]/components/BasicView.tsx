@@ -194,7 +194,7 @@ export async function BasicView({ data }: OppsViewProps) {
             <div className="flex flex-col gap-2">
               <div>{t("tags")}</div>
               <div className="flex flex-wrap gap-2">
-                {data.tags.map((tag: string) => (
+                {data.tags?.map((tag: string) => (
                   <Badge key={tag} variant={"outline"}>
                     {tag}
                   </Badge>

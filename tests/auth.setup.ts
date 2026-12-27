@@ -19,6 +19,11 @@ setup("authenticate", async ({ page, context }) => {
       [`test-otp-${TEST_USER_EMAIL}`]
     );
 
+    // Compile the dev-only reader before generating the in-memory code.
+    // Compiling it on first read can reload the auth module and lose the code.
+    const otpUrl = `/api/auth/test-otp?email=${encodeURIComponent(TEST_USER_EMAIL)}`;
+    await api.get(otpUrl);
+
     // 2. Send OTP
     const sendRes = await api.post("/api/auth/email-otp/send-verification-otp", {
       data: { email: TEST_USER_EMAIL, type: "sign-in" },
@@ -28,7 +33,7 @@ setup("authenticate", async ({ page, context }) => {
     // 3. Retrieve captured OTP from testUtils plugin
     let otp: string | null = null;
     for (let attempt = 0; attempt < 10; attempt++) {
-      const otpRes = await api.get(`/api/auth/test-otp?email=${encodeURIComponent(TEST_USER_EMAIL)}`);
+      const otpRes = await api.get(otpUrl);
       if (otpRes.ok()) {
         const data = await otpRes.json();
         otp = data.otp;

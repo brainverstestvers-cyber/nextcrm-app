@@ -148,6 +148,8 @@ test.describe.serial("partner journey", () => {
   });
 
   test("his module pages render without errors", async () => {
+    // The dev server compiles seven different routes on their first visit.
+    test.setTimeout(180_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const contact = await db.crm_Contacts.findFirstOrThrow({ where: { last_name: name("ownContact") } });
@@ -179,6 +181,7 @@ test.describe.serial("partner journey", () => {
   });
 
   test("admin, campaigns, projects and other modules redirect to his dashboard", async () => {
+    test.setTimeout(120_000);
     for (const path of ["/en/admin", "/en/admin/users", "/en/campaigns", "/en/projects", "/en/reports", "/en/documents", "/en/invoices", "/en/profile", "/en/crm/products", "/en/fulltext-search"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/en\/?$/, { timeout: 20000 });

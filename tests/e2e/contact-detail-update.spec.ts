@@ -19,8 +19,7 @@ test.describe("Update Contact from detail page", () => {
     page,
   }) => {
     await page.goto("/en/crm/contacts");
-    await page.waitForURL(/crm\/contacts/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/contacts/);
 
     // Wait for table to fully render before clicking
     const contactsTable = page.getByTestId("contacts-table");
@@ -29,8 +28,7 @@ test.describe("Update Contact from detail page", () => {
     // Navigate to the first contact's detail page
     await contactsTable.getByTestId("contact-row-name").first().click();
 
-    await page.waitForURL(/crm\/contacts\/.+/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
+    await page.waitForURL(/crm\/contacts\/.+/);
 
     // Open the ⋯ actions menu
     const actionsBtn = page.getByTestId("contact-detail-actions-btn");
