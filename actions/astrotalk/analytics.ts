@@ -5,6 +5,7 @@ import { breakdownInput, buckets, upload, type Slice } from "@/lib/astrotalk/bre
 import { reportSchema } from "@/lib/astrotalk/analytics";
 
 export async function salesReport(team:string, iso:string, span:number, goal?:number) {
+  if(team!=="sales") throw Error("Sales access required");
   // Database grants check role, membership, supported currencies, period and goal.
   const db=await createClient();
   const {data,error}=await db.rpc("crm_sales_report",{team,iso,span,goal});
@@ -14,6 +15,7 @@ export async function salesReport(team:string, iso:string, span:number, goal?:nu
 
 export async function salesBreakdown(input:Slice) {
   const payload=breakdownInput.parse(input);
+  if(payload.team!=="sales") throw Error("Sales access required");
   const db=await createClient();
   const {data,error}=await db.rpc("crm_sales_breakdown",{payload});
   if(error)throw Error("Report unavailable");

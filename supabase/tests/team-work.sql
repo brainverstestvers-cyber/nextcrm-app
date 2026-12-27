@@ -15,6 +15,7 @@ INSERT INTO public."SupabaseIdentity"("authUserId","userId") VALUES
 INSERT INTO public."OperationsMembership"("userId",department) VALUES('b0000000-0000-4000-8000-000000000002','support');
 
 
+delete from public."OperationsMembership" where "userId"='b0000000-0000-4000-8000-000000000002' and department='support';
 insert into public."OperationsMembership"("userId",department) values ('b0000000-0000-4000-8000-000000000002','people');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"a0000000-0000-4000-8000-000000000002","role":"authenticated"}',true);

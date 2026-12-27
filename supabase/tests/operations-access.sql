@@ -64,12 +64,12 @@ END;
 $$;
 
 SELECT set_config('request.jwt.claims','{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+SELECT public.crm_set_membership('{"email":"support@crm-test.invalid","department":"support","mode":"revoke"}');
 SELECT public.crm_set_membership('{"email":"support@crm-test.invalid","department":"finance","mode":"grant"}');
 DO $$ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public."OperationsAccessEvent" WHERE department='finance' AND action='grant') THEN RAISE EXCEPTION 'Membership grant not audited'; END IF;
   perform public.crm_add_employee('{"email":"staff@crm-test.invalid","name":"Test employee","department":"support","role":"admin"}');
   if not exists(select from jsonb_array_elements(public.crm_list_memberships()) m where m->>'email'='staff@crm-test.invalid' and m->>'department'='support') then raise exception 'Provisioning failed'; end if;
-  perform public.crm_set_membership('{"email":"support@crm-test.invalid","department":"support","mode":"revoke"}');
   if not exists(select from public."OperationsCase" where id=current_setting('test.case_id')::uuid and "ownerId" is null and version=3) then raise exception 'Case stranded'; end if;
   perform public.crm_update_case(jsonb_build_object('id',current_setting('test.case_id'),'version',3,'department','finance','status','in_progress','resolution','Review transaction for double charge'));
   perform public.crm_update_case(jsonb_build_object('id',current_setting('test.case_id'),'version',4,'department','finance','status','resolved','resolution','Ledger verified and support informed'));

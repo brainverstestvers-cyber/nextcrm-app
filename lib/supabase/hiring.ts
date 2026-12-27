@@ -3,7 +3,7 @@ import {createClient as sessionClient} from "./server";
 import type {Json} from "./database.types";
 import { createClient } from "@supabase/supabase-js";
 import {randomUUID} from "node:crypto";
-import {getOperationsStaff} from "./operations";
+import {getOperationsStaff,staffDepartments} from "./operations";
 import type {Candidate} from "@/lib/astrotalk/recruitment";
 
 export function intakeClient(){
@@ -13,7 +13,7 @@ export function intakeClient(){
 }
 export async function hr(){
  const staff=await getOperationsStaff();
- if(!staff||!(staff.role==="admin"||staff.departments.includes("people")))throw Error("HR membership required");
+ if(!staff||!staffDepartments(staff).includes("people"))throw Error("HR membership required");
  return {db:await sessionClient(),actor:staff.id};
 }
 export async function staffAction<T>(op:string,payload:Json={}){

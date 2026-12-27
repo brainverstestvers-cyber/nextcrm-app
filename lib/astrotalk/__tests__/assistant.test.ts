@@ -2,7 +2,9 @@ import {teamBrief} from "@/actions/astrotalk/assistant";
 import {readWork} from "@/actions/astrotalk/desk";
 import {getOperationsStaff} from "@/lib/supabase/operations";
 import {openAiHelper} from "@/lib/openai";
-import type {Work} from "../desks";
+import {desks, pickTeam, teamIds, type Work} from "../desks";
+import {departmentById} from "../departments";
+import {departmentTools} from "../copilot";
 
 jest.mock("@/lib/openai",()=>({openAiHelper:jest.fn()}));
 jest.mock("@/lib/supabase/operations",()=>({getOperationsStaff:jest.fn()}));
@@ -20,6 +22,34 @@ beforeEach(()=>{
 afterEach(()=>{
   if(database===undefined)delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL=database;
+});
+
+test.each(teamIds)("only %s can use its own workflow assistant",async team=>{
+  const other=team==="support"?"finance":"support";
+  const user={id:"staff",role:"manager" as const,email:"private@example.org",departments:[team]};
+  expect(pickTeam([team],other,false)).toBe(team);
+  expect(pickTeam([team,other],team,false)).toBeUndefined();
+  expect(pickTeam([],team,false)).toBeUndefined();
+  expect(pickTeam(teamIds,team,true)).toBe(team);
+  jest.mocked(getOperationsStaff).mockResolvedValue(user);
+  jest.mocked(readWork).mockResolvedValue([]);
+  create.mockResolvedValue({choices:[{message:{content:"Review."}}]});
+  await expect(teamBrief(other,{...request,workflow:undefined})).rejects.toThrow("Department access required");
+  expect(readWork).not.toHaveBeenCalled();
+  const workflow=departmentById(team)!.workflows[0];
+  await teamBrief(team,{...request,workflow});
+  expect(create).toHaveBeenCalledTimes(1);
+  const prompt=create.mock.calls[0][0].messages[1].content;
+  expect(prompt).toContain(departmentTools[team].task);
+  expect(prompt).toContain(desks[team].name);
+  expect(prompt).toContain(workflow);
+  expect(prompt).not.toContain(departmentTools[other].task);
+});
+
+test("legacy multi-team accounts require a single assignment before requesting AI",async()=>{
+  jest.mocked(getOperationsStaff).mockResolvedValue({id:"staff",role:"user",email:"a@example.org",departments:["engineering","finance"]});
+  await expect(teamBrief("engineering",request)).rejects.toThrow("Department access required");
+  expect(readWork).not.toHaveBeenCalled();
 });
 
 test("only sends trusted instructions and aggregate counts to the configured model",async()=>{

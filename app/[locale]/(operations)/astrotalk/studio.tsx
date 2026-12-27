@@ -69,7 +69,7 @@ export function Studio({initial,admin=true,section=0}:{initial?:Book;admin?:bool
  return <div className="studio">
   <aside><Brand/><small>{demo?"Demo workspace":"Consultation desk"}</small>
    <nav>{nav.map((label,i)=>{const Icon=icons[i];return (!admin&&![2,3].includes(i))?null:<button key={label} aria-current={tab===i} onClick={()=>go(i)}><Icon/>{label}</button>})}</nav>
-   <a href="?">← Department selection</a>
+   <a href="?">← {admin?"Department selection":"My workspace"}</a>
    {demo?<><p>Fictional records only. Changes last until you sign out.</p><button disabled={!hydrated} onClick={async()=>{await leavePreview();location.replace(location.pathname)}}><LogOut/>Sign out</button></>:<a href="?view=active">← Department queue</a>}
   </aside>
   <main><header><div><small>ASTROTALK &nbsp; / &nbsp; {demo?"DEMO":"OPERATIONS"}</small><h1>{tab===0?"Workspace overview":nav[tab]}</h1></div>

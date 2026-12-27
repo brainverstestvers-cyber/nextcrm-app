@@ -21,7 +21,7 @@ try {
     await expect(page.getByLabel("Analysis period")).toBeVisible();
   }
   await expect(page.locator("[data-team]")).toHaveCount(12);
-  await analyze("store");
+  await analyze("sales");
   await expect(page.getByText("Citrine pendant",{exact:true}).first()).toBeVisible();
   const grouping=page.getByLabel("Group by",{exact:true});
   await button("12 weeks").click();
@@ -65,12 +65,14 @@ try {
   await button("Save changes").click();
   await expect(page.getByText("Review Citrine pendant",{exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:850});
-  await analyze("product");
+  await analyze("sales");
   await expect(page.getByText("Product performance",{exact:true})).toBeVisible();
+  await analyze("product");
+  await expect(page.getByText("Product performance",{exact:true})).toHaveCount(0);
   await analyze("people");
   await expect(page.getByText("Product performance",{exact:true})).toHaveCount(0);
   await page.locator(".biz-table tbody button").first().click();
   await expect(page.locator(".biz-list")).toBeVisible();
   await button("Sign out").click();
-  console.log("Passed store goals, period changes, product CSV, action creation, mobile product analysis and HR isolation.");
+  console.log("Passed sales goals, period changes, product CSV, action creation, mobile analysis and department isolation.");
 } finally {await browser.close()}

@@ -53,8 +53,8 @@ export function DepartmentPicker({ allowed, email, admin, demo, studio }: Props)
     <section>
       {error && <p role="alert">Sign out failed. Please try again.</p>}
       <small>{demo ? "Demo workspace" : admin ? "Administrator" : "Employee workspace"}</small>
-      <h1>Choose your department</h1>
-      <p>{teams.length ? "Select a team to open its workspace." : "Ask your administrator to assign you to a department."}</p>
+      <h1>{teams.length ? "Choose your department" : "Department assignment needed"}</h1>
+      <p>{teams.length ? "Select a team to open its workspace." : "Ask your administrator to assign exactly one department to your account."}</p>
       <nav aria-label="Your departments">
         {teams.map(id => {
           const Icon = icons[id];

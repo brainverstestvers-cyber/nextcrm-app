@@ -1,4 +1,5 @@
 import "server-only";
+import { employeeTeams } from "@/lib/astrotalk/desks";
 import { z } from "zod";
 import { createClient } from "./server";
 import { departments } from "@/lib/astrotalk/departments";
@@ -64,7 +65,7 @@ export type Queue = Awaited<ReturnType<typeof getOperationsQueue>>;
 export type CaseRecord = Queue["cases"][number];
 
 export function staffDepartments(staff: z.infer<typeof staffSchema>) {
-  return staff.role === "admin" ? departments.map((item) => item.id) : staff.departments;
+  return staff.role === "admin" ? departments.map((item) => item.id) : employeeTeams(staff.departments);
 }
 
 export async function getOperationsMemberships() {

@@ -29,3 +29,10 @@
 .desk :is(.daily,.customize) button:disabled{cursor:default;opacity:.55}
 @media(max-width:1100px){.desk .advisor,.desk .customize{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.desk .daily .line span:not(.avatar){flex-basis:100%}.desk .advisor .brief{padding:12px}}
+.desk .workflow-assistant{background:#f6f4fc;border:1px solid #e1dcf2;border-radius:12px;padding:12px 14px}
+.desk .workflow-assistant summary{font-weight:650;color:#504090;cursor:pointer}
+.desk .workflow-assistant summary svg{margin-inline:4px;vertical-align:middle}
+.desk .workflow-assistant[open] summary,.desk .workflow-assistant .actions{margin-bottom:10px}
+.desk .workflow-assistant .switches{margin:12px 0}
+.desk .workflow-assistant p{white-space:pre-line;margin-top:4px}
+.desk .workflow-assistant [role=status]{color:#19684f;font-size:13px}

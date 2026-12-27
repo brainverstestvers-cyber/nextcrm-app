@@ -4,11 +4,11 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import {useState,useEffect,useRef,type FormEvent} from "react";
 import {CalendarDays,BarChart3,Kanban,LogOut,Plus,Clock3,CheckCircle2,ChevronRight,Search,X,Inbox,ChevronLeft,ArrowDownToLine} from "lucide-react";
 import {desks,customFields,metrics,type Work,type WorkInput,workSchema} from "@/lib/astrotalk/desks";
-import {departments,priorities,departmentById} from "@/lib/astrotalk/departments";
+import {priorities,departmentById} from "@/lib/astrotalk/departments";
 import {Recruiting} from "./recruiting";
 import { Analytics } from "./analytics";
-import { commercial } from "@/lib/astrotalk/analytics";
 import {DailyPlan} from "./daily-plan";
+import {WorkflowAssistant} from "./workflow-assistant";
 import {Customize} from "./customize";
 import {SlidersHorizontal,Sparkles} from "lucide-react";
 import {defaults,dueSoon,filters,orderWork,settingsSchema,type DeskSettings,type Preferences} from "@/lib/astrotalk/copilot";
@@ -56,7 +56,7 @@ function saveExample(rows:Work[],v:WorkInput,actor:string){
 }
 
 const opening={board:0,schedule:1,assistant:3,analytics:5};
-export function Desk({id,actor,email,demo=false,admin=false,manager=false,linkedin=false,studio=false,initial,allowed,settings=null}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;manager?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];allowed:string[];settings?:DeskSettings|null}){
+export function Desk({id,actor,email,demo=false,admin=false,manager=false,linkedin=false,studio=false,initial,settings=null}:{id:Team;actor:string;email:string;demo?:boolean;admin?:boolean;manager?:boolean;linkedin?:boolean;studio?:boolean;initial:Work[];settings?:DeskSettings|null}){
   const hydrated = useHydrated();
  const d=desks[id],hr=id==="people",cfg=departmentById(id)!;
  const [rows,setRows]=useState(initial);
@@ -112,7 +112,20 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
  const visits=matches.filter(r=>r.followUpAt&&!r.resolvedAt).sort((a,b)=>Date.parse(a.followUpAt!)-Date.parse(b.followUpAt!));
  const locked=item?.ownerId&&item.ownerId!==actor&&!admin;
  const [draft,setDraft]=useState<{title:string;ref:string;note:string}>();
+ const [workflow,setWorkflow]=useState<string>(prefs.workflow);
+ const note=useRef<HTMLTextAreaElement>(null);
+ function appendSuggestion(text:string) {
+   const field=note.current;
+   if(!field||field.value.includes(text))return false;
+   const next=[field.value,text].filter(Boolean).join("\n\n");
+   if(next.length>field.maxLength)return false;
+   field.value=next;
+   field.focus();
+   field.setSelectionRange(next.length,next.length);
+   return true;
+ }
  function display(row?:Work, suggestion?:typeof draft){
+   setWorkflow(row?.workflow??prefs.workflow);
    setDraft(suggestion);
    refreshForm(n=>n+1);setError("");edit(row);move(row?.details.stage||0);
    modal.current?.showModal();
@@ -164,10 +177,9 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
    <button aria-current={view===6} onClick={()=>show(6)}><SlidersHorizontal/>Customize</button>
    {hr&&<button aria-current={view===4} onClick={()=>show(4)}><Inbox/>Recruitment</button>}
    {!demo&&<a href={"?view=active&department="+id}><Inbox/> Team cases</a>}
-   <a href="?"><ChevronLeft/> Department selection</a>
-   {(admin||(demo&&email==="demo@astrotalk.test"))&&<a href="?view=admin"><CheckCircle2/> Admin panel</a>}
-   {admin&&<a href="?view=active"><Inbox/> All cases</a>}
-   {allowed.length>1&&!admin&&!demo&&departments.filter(t=>allowed.includes(t.id)).map(t=><a key={t.id} href={"?department="+t.id}>{desks[t.id].name}</a>)}
+   {admin&&<a href="?"><ChevronLeft/> Department selection</a>}
+   {admin&&<a href="?view=admin"><CheckCircle2/> Admin panel</a>}
+   {admin&&!demo&&<a href="?view=active"><Inbox/> All cases</a>}
    </nav>
    <p>{email}</p><button disabled={!hydrated} onClick={exit}><LogOut/> Sign out</button>
   </aside>
@@ -176,8 +188,8 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
     {view===2?<button className="primary" onClick={exportMetrics}><ArrowDownToLine/> Export report</button>:<button className="primary" onClick={()=>display()}><Plus/> {d.add}</button>}
    </header>
    {view!==5&&view!==6&&<section className="metrics">{cards.map(([title,n,f])=><article key={title}><button onClick={()=>{show(0);setFilter(String(f));find("")}}><small>{title}</small><strong>{n}</strong></button></article>)}</section>}
-   {view===6&&<Customize id={id} settings={config} manage={demo||admin||manager} demo={demo} save={savePreferences}/>}
-   {view===5&&<Analytics admin={admin} team={id} rows={rows} now={now} demo={demo} commercial={(demo||admin||manager)&&commercial.includes(id)} open={display} follow={v=>display(undefined,v)}/>}
+   {view===6&&<Customize id={id} settings={config} manage={admin||manager} demo={demo} save={savePreferences}/>}
+   {view===5&&<Analytics admin={admin&&!demo} team={id} rows={rows} now={now} demo={demo} commercial={id==="sales"&&(demo||admin||manager)} open={display} follow={v=>display(undefined,v)}/>}
    {view<2&&<div className="filters"><Search/><input aria-label="Search records" placeholder={"Search by name or "+d.ref} value={search} onChange={e=>find(e.target.value)}/>
     <select aria-label="Filter records" value={filter} onChange={e=>setFilter(e.target.value)}>
      {Object.entries(filters).map(([value,label])=><option value={value} key={value}>{label}{value==="soon"?" · "+prefs.hours+"h":""}</option>)}
@@ -209,14 +221,15 @@ export function Desk({id,actor,email,demo=false,admin=false,manager=false,linked
      <label>{d.ref}<input name="externalRef" required minLength={2} maxLength={120} defaultValue={item?.externalRef??draft?.ref}/></label>
      <label>{d.category}<select name="category" defaultValue={item?.details.category}>{d.options.map(o=><option key={o}>{o}</option>)}</select></label>
      <label>{d.amount}<input required name="amount" type="number" min="0" step={d.amount.includes("₹")?".01":"1"} defaultValue={item?.details.amount??(hr?1:0)}/></label>
-     <label>Workflow<select name="workflow" defaultValue={item?.workflow??prefs.workflow}>{cfg.workflows.map(w=><option key={w}>{w}</option>)}</select></label>
+     <label>Workflow<select name="workflow" value={workflow} onChange={e=>setWorkflow(e.target.value)}>{cfg.workflows.map(w=><option key={w}>{w}</option>)}</select></label>
      <label>Stage<select aria-label="Stage" value={stage} onChange={e=>move(Number(e.target.value))}>{stages.map((s,i)=><option value={i} key={s}>{s}</option>)}</select></label>
      <label>Owner<select name="assignment" defaultValue={item?"keep":"claim"}>{item&&<option value="keep">{item.owner||"Unassigned"}</option>}<option value="claim">Assign to me</option><option value="release">Unassigned</option></select></label>
      <label>Priority<select name="priority" defaultValue={item?.priority??prefs.priority}>{priorities.map((p,i)=><option key={p} value={p}>{p} · {[72,24,4][i]} h</option>)}</select></label>
      <label>{customFields[id][0]}<input name="contact" defaultValue={item?.details.contact} maxLength={120}/></label>
      <label>{hr&&stage===1?"Interview":"Next action"} · IST<input type="datetime-local" name="followUpAt" defaultValue={item?.followUpAt?localDate(item.followUpAt):""}/></label>
      <label className="wide">{customFields[id][1]}<input name="extra" maxLength={140} defaultValue={item?.details.extra}/></label>
-     <label className="wide">Next step or outcome<textarea name="description" required minLength={10} maxLength={2000} defaultValue={item?.description??draft?.note} rows={3}/></label>
+     {!locked&&stage<3&&<WorkflowAssistant key={workflow+stage} team={id} workflow={workflow} stage={stage} demo={demo} preferences={prefs} append={appendSuggestion}/>}
+     <label className="wide">Next step or outcome<textarea ref={note} name="description" required minLength={10} maxLength={2000} defaultValue={item?.description??draft?.note} rows={3}/></label>
      <div className="wide checks"><b>Completion checks</b>
       {d.checks.map((s,i)=><label key={s}><input type="checkbox" name={"check"+i} defaultChecked={item?.details.checks[i]}/>{s}</label>)}</div>
      {error&&<p className="wide" role="alert">{error}</p>}

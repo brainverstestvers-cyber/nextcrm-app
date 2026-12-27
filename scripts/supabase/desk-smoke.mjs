@@ -17,10 +17,14 @@ try{
    await page.getByLabel("Work email").fill(name+"@astrotalk.test");
    await page.getByLabel("Password",{exact:true}).fill(password);
    await page.getByRole("button",{name:"Sign in",exact:true}).click();
-   await expect(page.getByRole("heading",{name:"Choose your department"})).toBeVisible();
-   await expect(page.locator("[data-team]")).toHaveCount(name==="demo"?12:1);
-   if(name==="demo")await page.getByRole("link",{name:"Consultation desk"}).click();
-   else await page.locator("[data-team="+(name==="hr"?"people":name)+"]").click();
+   if(name==="demo"){
+     await expect(page.locator("[data-team]")).toHaveCount(12);
+     await page.getByRole("link",{name:"Consultation desk"}).click();
+   }else{
+     await expect(page.getByRole("button",{name:"Today & AI helper"})).toBeVisible();
+     await expect(page.locator("[data-team]")).toHaveCount(0);
+     await expect(page.getByRole("link",{name:"Department selection"})).toHaveCount(0);
+   }
  }
  async function logout(){
    await page.getByRole("button",{name:"Sign out"}).click();

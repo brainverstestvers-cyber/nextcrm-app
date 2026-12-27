@@ -2,13 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { getOperationsStaff } from "@/lib/supabase/operations";
+import { getOperationsStaff,staffDepartments } from "@/lib/supabase/operations";
 import { pool } from "@/lib/supabase/base";
 import { commands, validateChange, type Book } from "@/lib/astrotalk/consultations";
 
 async function access(){
   const user=await getOperationsStaff();
-  if(!user||(user.role!=="admin"&&!user.departments.includes("astrologers"))||!process.env.DATABASE_URL)throw Error("Employee access required");
+  if(!user||!staffDepartments(user).includes("astrologers")||!process.env.DATABASE_URL)throw Error("Employee access required");
   return {id:user.id,admin:user.role==="admin"};
 }
 async function read(db:PoolClient,user:Awaited<ReturnType<typeof access>>):Promise<Book>{

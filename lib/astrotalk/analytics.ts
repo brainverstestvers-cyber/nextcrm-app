@@ -2,7 +2,6 @@ import { z } from "zod";
 import { desks, type Work } from "./desks";
 
 export type Team = keyof typeof desks;
-export const commercial = ["store","product","sales","finance","leadership","data"];
 export const day = 86400000;
 export const dateAt = (today:string, offset:number) =>
   new Date(Date.parse(today)+offset*day).toISOString().slice(0,10);

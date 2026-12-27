@@ -68,7 +68,7 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
         {!demo && <button className="at-primary" disabled={busy} onClick={() => open("")}><UserPlus />Add employee</button>}
       </div>
       <p>{demo ? "Changes apply to sample logins in this browser for one hour. Sign out and use the employee’s demo email to check their access." :
-        "Manage department access for employees and managers. Administrators have access to every department."}</p>
+        "Assign one department per employee or manager. Administrators can access all departments."}</p>
       <div className="access-layout">
         <article>
           <h2>Employees ({visible.length})</h2>
@@ -81,7 +81,7 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
             {!visible.length && <p>No employees found.</p>}
             {visible.map(e => <button key={e.id} disabled={busy} aria-pressed={selected === e.id} onClick={() => open(e.id)}>
               <strong>{e.name}</strong><small>{e.email}</small>
-              <small>{e.departments.length} {e.departments.length === 1 ? "department" : "departments"}{!e.active && " · Awaiting activation"}</small>
+              <small>{e.departments.length > 1 ? "Access paused · select one department" : e.departments.length ? desks[e.departments[0]].name : "No department"}{!e.active && " · Awaiting activation"}</small>
             </button>)}
           </div>
         </article>
@@ -93,17 +93,18 @@ export function AdminPanel({ initial, demo = false }: { initial: Directory; demo
               <label>Work email<input disabled={busy} name="email" type="email" required maxLength={254} /></label>
             </>}
             <fieldset disabled={busy}>
-              <legend>Department access · {teams.length} of {teamIds.length}</legend>
+              <legend>Assigned department</legend>
+              {teams.length>1&&<p role="alert">Access is paused. Choose one of the existing teams or assign a new department.</p>}
               {teamIds.map(id => <label key={id}>
-                <input type="checkbox" checked={teams.includes(id)}
-                  onChange={e => setTeams(e.target.checked ? [...teams, id] : teams.filter(t => t !== id))} />
-                {desks[id].name}
+                <input type="radio" name="department" value={id} checked={teams.length===1&&teams[0]===id}
+                  onChange={() => setTeams([id])} />
+                {desks[id].name}{previous.length>1&&previous.includes(id)?" (previous)":""}
               </label>)}
             </fieldset>
             {removed.length > 0 && <p>Revoking access returns active assignments to the team queue.</p>}
-            {!teams.length && <p>{employee ? "This employee will have no department access." : "Choose at least one department."}</p>}
+            {!teams.length && <p>{employee ? "This employee will have no department access." : "Choose a department."}</p>}
             <div className="access-buttons">
-              <button className="at-primary" disabled={busy || (!added.length && !removed.length)}>
+              <button className="at-primary" disabled={busy || teams.length>1 || (!added.length && !removed.length)}>
                 <Check />{saving ? "Saving…" : employee ? "Save access" : "Create employee"}
               </button>
               <button type="button" disabled={busy} onClick={() => open(selected)}>Reset changes</button>

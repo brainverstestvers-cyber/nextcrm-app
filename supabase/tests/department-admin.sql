@@ -20,8 +20,12 @@ select set_config('request.jwt.claims','{"sub":"a0000000-0000-4000-8000-00000000
 do $$
 declare employee jsonb;
 begin
- select e into employee from jsonb_array_elements(public.crm_department_admin('{"op":"create","name":"Sample","email":"panel@crm-test.invalid","departments":["people","support"]}')->'employees') e where e->>'email'='panel@crm-test.invalid';
- if employee is null or employee->'departments'<>'["people","support"]'::jsonb then raise exception 'Expected both teams'; end if;
+ begin
+  perform public.crm_department_admin('{"op":"create","name":"Sample","email":"panel@crm-test.invalid","departments":["people","support"]}');
+  raise exception 'Multiple teams accepted';
+ exception when check_violation then null; end;
+ select e into employee from jsonb_array_elements(public.crm_department_admin('{"op":"create","name":"Sample","email":"panel@crm-test.invalid","departments":["people"]}')->'employees') e where e->>'email'='panel@crm-test.invalid';
+ if employee is null or employee->'departments'<>'["people"]'::jsonb then raise exception 'Expected one team'; end if;
  perform public.crm_department_admin(jsonb_build_object('op','save','id',employee->>'id','expected',employee->'departments','departments','[]'::jsonb));
  if exists(select from jsonb_array_elements(public.crm_department_admin('{"op":"list"}')->'employees') e where e->>'email'='panel@crm-test.invalid' and e->'departments'<>'[]'::jsonb) then raise exception 'Failed to revoke'; end if;
  begin

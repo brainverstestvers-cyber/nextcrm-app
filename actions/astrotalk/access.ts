@@ -4,15 +4,15 @@ import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { desks, teamId, teamIds } from "@/lib/astrotalk/desks";
+import { desks, employeeTeams, teamId, teamIds } from "@/lib/astrotalk/desks";
 import { previewActive } from "./demo";
 
 const selection = z.array(z.string().refine(teamId)).max(teamIds.length);
 const change = z.discriminatedUnion("op", [
   z.object({ op: z.literal("list") }),
   z.object({ op: z.literal("create"), name: z.string().trim().min(2).max(80),
-    email: z.string().trim().email().max(254), departments: selection.min(1) }),
-  z.object({ op: z.literal("save"), id: z.string(), departments: selection, expected: selection }),
+    email: z.string().trim().email().max(254), departments: selection.length(1) }),
+  z.object({ op: z.literal("save"), id: z.string(), departments: selection.max(1), expected: selection }),
 ]);
 const directory = z.object({
   employees: z.array(z.object({ id: z.string(), name: z.string(), email: z.string(),
@@ -39,7 +39,7 @@ async function demoDirectory() {
 export async function previewAssignments() {
   const current = await previewActive();
   if (!current) return [];
-  return current === "demo" ? teamIds : (await demoDirectory()).find(e => e.id === current)?.departments ?? [];
+  return current === "demo" ? teamIds : employeeTeams((await demoDirectory()).find(e => e.id === current)?.departments ?? []);
 }
 
 export async function manageAccess(input: Change): Promise<Directory> {

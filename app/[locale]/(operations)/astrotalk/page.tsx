@@ -34,15 +34,15 @@ export default async function AstrotalkOperations({ searchParams }: {
     const email = (preview === "people" ? "hr" : preview) + "@astrotalk.test";
     if (overview && filters.view === "studio") return <Studio/>;
     const id = pickTeam(allowed, filters.department, overview);
-    if (landing || !id) return <DepartmentPicker email={email} allowed={allowed} demo studio={overview}/>;
-    return <Desk key={id} id={id} actor="demo" email={email} demo allowed={allowed} initial={[]}/>;
+    if (!id) return <DepartmentPicker email={email} allowed={allowed} demo studio={overview}/>;
+    return <Desk key={email+id} id={id} actor="demo" email={email} demo admin={overview} initial={[]}/>;
   }
   const user = await getOperationsStaff();
   if (!user) return <OperationsSignIn verificationError={params.authError === "1"} />;
   const allowed = staffDepartments(user);
   const admin = user.role === "admin";
   if (admin && filters.view === "admin") return <AdminPanel initial={await manageAccess({op:"list"})}/>;
-  if (landing || !allowed.length) return <DepartmentPicker email={user.email} allowed={allowed} admin={admin}
+  if ((admin && landing) || !allowed.length) return <DepartmentPicker email={user.email} allowed={allowed} admin={admin}
     studio={!!process.env.DATABASE_URL && (admin || allowed.includes("astrologers"))}/>;
   const department=pickTeam(allowed,filters.department,admin);
   if(department)filters.department=department;
@@ -51,7 +51,7 @@ export default async function AstrotalkOperations({ searchParams }: {
     return <Studio admin={admin} section={admin?0:3} initial={await loadConsultations()}/>;
   if(department&&(!filters.view||filters.view==="desk"||(!admin&&["studio","access","admin"].includes(filters.view)))) {
     const [initial,settings]=await Promise.all([readWork(department),deskSettings(department).catch(()=>null)]);
-    return <Desk studio={!!process.env.DATABASE_URL} linkedin={!!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={user.id+department} id={department} actor={user.id} email={user.email} admin={admin} manager={user.role==="manager"} allowed={allowed} initial={initial} settings={settings}/>;
+    return <Desk studio={!!process.env.DATABASE_URL && department==="astrologers"} linkedin={department==="people" && !!(process.env.LINKEDIN_APPLICATION_ID&&process.env.LINKEDIN_CLIENT_SECRET)} key={user.id+department} id={department} actor={user.id} email={user.email} admin={admin} manager={user.role==="manager"} initial={initial} settings={settings}/>;
   }
   if (filters.view === "access" && !admin) delete filters.view;
   const [queue, memberships] = await Promise.all([

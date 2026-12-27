@@ -44,9 +44,11 @@ The existing NextCRM is a broad B2B CRM with accounts, leads, opportunities, ord
 - Case updates record the actor, time, transition and note. The case drawer shows the latest 25 events. Database administrators can still alter records.
 - Search by title, case number or reference and filter by department, workflow, priority and queue. Each page contains up to 20 cases.
 
-Staff can claim a case, set a follow-up in India time, and return a case to the team queue. Once claimed, only the owner or an administrator can edit it. A handoff requires a note, keeps the original workflow and deadline, and clears the individual assignment. Employees with access to both teams or administrators can perform a handoff. Removing membership releases active cases assigned in that department. The workload report links to the underlying queues. Shift routing, private evidence uploads, configurable targets and full history pagination remain rollout work.
+Staff can claim a case, set a follow-up in India time, and return a case to the team queue. Once claimed, only the owner or an administrator can edit it. A handoff requires a note, keeps the original workflow and deadline, and clears the individual assignment. Only an administrator can hand off a case across departments. Removing membership releases active cases assigned in that department. The workload report links to the underlying queues. Shift routing, private evidence uploads, configurable targets and full history pagination remain rollout work.
 
 ## Department tools and customization
+
+Open **AI assistant** on an active record to review next steps or a message draft for its workflow. **Add to note** appends the suggestion to the editable form. Review it before saving.
 
 Open **Today & AI helper** in a department and select a workflow. The stage counts, missing checks and ranked queue use the current desk records. Select an urgency filter to narrow the review queue. The brief covers the selected workflow across all open records.
 

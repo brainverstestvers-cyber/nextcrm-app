@@ -24,7 +24,8 @@
   border-radius:10px;cursor:pointer;padding:14px;
 }
 .at-admin fieldset label:has(:checked) {background:#fff9e7;border-color:#f0cb52}
-.at-admin input[type=checkbox] {width:17px;height:17px;accent-color:#25253b;flex:none}
+.at-admin input[type=radio] {width:17px;height:17px;accent-color:#25253b;flex:none}
+.at-admin fieldset [role=alert] {grid-column:1/-1}
 .access-buttons {gap:18px;margin-top:22px}
 .access-buttons button:last-child {color:#a43829}
 .at-admin p[role=status] {background:#f0f2f7;padding:12px;border-radius:10px;color:#22283a}

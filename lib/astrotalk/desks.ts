@@ -451,9 +451,13 @@ export function previewTeam(email:string) {
   if(!match||!previewNames.includes(match[1]))return null;
   return match[1]==="hr"?"people":match[1];
 }
+export function employeeTeams(assigned:string[]):TeamId[] {
+  // An administrator must resolve old multi-team assignments explicitly.
+  return assigned.length===1 && teamId(assigned[0]) ? [assigned[0]] : [];
+}
 export function pickTeam(allowed:string[],requested:unknown,admin:boolean){
-  const own=allowed.filter(teamId);
-  return typeof requested==="string"&&teamId(requested)&&own.includes(requested)?requested:admin?undefined:own[0];
+  if(!admin) return employeeTeams(allowed)[0];
+  return typeof requested==="string"&&teamId(requested)&&allowed.includes(requested)?requested:undefined;
 }
 export const workSchema=z.object({
   id:z.string().uuid().optional(),version:z.number().int().nonnegative().optional(),

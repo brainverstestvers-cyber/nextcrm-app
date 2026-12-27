@@ -55,4 +55,51 @@ begin
   result:=public.crm_desk_preferences('support','personal',null);
   if result is distinct from jsonb_build_object('personal',null,'shared',prefs) then raise exception 'Reset failed'; end if;
 end $$;
+
+-- Reuse the disposable manager and employee identities to exercise department
+-- assignment and the sales-only functions with the authenticated role.
+reset role;
+insert into auth.users(id,email) values ('a0000000-0000-4000-8000-000000000003','admin@prefs.invalid');
+insert into public."Users"(id,email,role,"userStatus") values
+ ('b0000000-0000-4000-8000-000000000003','admin@prefs.invalid','admin','ACTIVE');
+insert into public."SupabaseIdentity"("authUserId","userId") values
+ ('a0000000-0000-4000-8000-000000000003','b0000000-0000-4000-8000-000000000003');
+set local role authenticated;
+do $$
+declare
+  mgr text:='a0000000-0000-4000-8000-000000000001';
+  administrator text:='a0000000-0000-4000-8000-000000000003';
+  change jsonb:='{"op":"save","id":"b0000000-0000-4000-8000-000000000001","expected":["support"],"departments":["finance"]}';
+begin
+  perform set_config('request.jwt.claim.sub',administrator,true);
+  begin
+    perform public.crm_set_membership('{"email":"manager@prefs.invalid","department":"finance","mode":"grant"}');
+    raise exception 'Second department accepted';
+  exception when check_violation then null; end;
+  begin
+    perform public.crm_department_admin(change || '{"departments":["support","finance"]}');
+    raise exception 'Multiple departments accepted';
+  exception when check_violation then null; end;
+  perform public.crm_department_admin(change);
+  perform set_config('request.jwt.claim.sub',mgr,true);
+  if app_private.can_access('support') or not app_private.can_access('finance') then
+    raise exception 'Transfer did not replace prior access'; end if;
+  begin
+    perform public.crm_sales_report('finance','INR',7);
+    raise exception 'Finance manager accessed sales';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.crm_sales_breakdown('{"team":"finance"}');
+    raise exception 'Finance manager accessed sales breakdowns';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.crm_sales_report('sales','INR',7);
+    raise exception 'Manager accessed a foreign department';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',administrator,true);
+  perform public.crm_department_admin(change || '{"expected":["finance"],"departments":["sales"]}');
+  perform set_config('request.jwt.claim.sub',mgr,true);
+  perform public.crm_sales_report('sales','INR',7);
+  if app_private.can_access('finance') then raise exception 'Finance access retained'; end if;
+end $$;
 rollback;

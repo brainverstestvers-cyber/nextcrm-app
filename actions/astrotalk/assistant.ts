@@ -1,7 +1,7 @@
 "use server";
 
 import {readWork} from "./desk";
-import {teamId,desks} from "@/lib/astrotalk/desks";
+import {teamId,desks,employeeTeams} from "@/lib/astrotalk/desks";
 import {playbooks} from "@/lib/astrotalk/briefing";
 import {briefingData,instruction,requestSchema} from "@/lib/astrotalk/copilot";
 import {getOperationsStaff} from "@/lib/supabase/operations";
@@ -11,6 +11,7 @@ export async function teamBrief(team:string,input:unknown){
  const {mode,hours,workflow,language}=requestSchema(team).parse(input);
  const staff=await getOperationsStaff();
  if(!staff)throw Error("Sign in first");
+ if(staff.role!=="admin"&&!employeeTeams(staff.departments).includes(team))throw Error("Department access required");
  const rows=await readWork(team);
  if(!process.env.OPENAI_API_KEY&&!process.env.DATABASE_URL)return null;
  // Never send résumés, names, case notes, contacts, or identifiers to a model.

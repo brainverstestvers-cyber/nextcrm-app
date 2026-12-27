@@ -25,9 +25,11 @@ Performance reflects current records. On-time completion includes only successfu
 
 ## Department access
 
-From the department picker, choose **Admin panel**. Search by name or email, select an employee and tick the departments they need. Save the selection. Clear all and save to remove access to every team. Revocation returns active cases to their team queue. The last 25 grants and revocations identify the administrator who made each change. The panel manages operations memberships only. Separate legacy permissions are unchanged.
+Employees and managers open their assigned workspace directly. Apply the single_department migration before rollout. Existing accounts with multiple memberships retain their assignments but cannot use a department until an administrator selects one. Review these accounts in the admin panel. Unassigned accounts also have no access. Administrators keep the department picker.
 
-Live administrators can also add an employee with a work email and at least one department. This creates an ordinary employee profile. Staff activate their account from the sign-in page. Administrators always have full access and cannot be promoted or demoted here.
+From the department picker, choose **Admin panel**. Search by name or email, select an employee and choose one department. Saving a replacement revokes the previous assignment and grants the new one together. Clear all and save to remove access to every team. Revocation returns active cases to their team queue. The last 25 grants and revocations identify the administrator who made each change. The panel manages operations memberships only. Separate legacy permissions are unchanged.
+
+Live administrators can also add an employee with a work email and exactly one department. This creates an ordinary employee profile. Staff activate their account from the sign-in page. Administrators always have full access and cannot be promoted or demoted here.
 
 For a local test, use demo@astrotalk.test. Change access for hr@astrotalk.test, return to department selection, sign out, then sign in as HR in the same browser. Demo permissions expire after one hour. Demo accounts are fixed and use fictional data. Run `node scripts/supabase/admin-smoke.mjs` to verify a grant, a revocation and refusal of unauthorized admin access.
 
@@ -35,7 +37,7 @@ For a local test, use demo@astrotalk.test. Change access for hr@astrotalk.test, 
 
 Each team can compare work opened in the last 7, 30 or 90 calendar days in India with the immediately preceding period. Select a category to open its records. The older backlog is separate from the current cohort.
 
-Store, Product, Sales, Finance, Data and Leadership managers and administrators also get aggregate order and product reports. Each manager must be assigned to the department. Saving a rolling target updates that department, currency and period only. Assigning department access by itself does not promote an employee to manager. Manager roles come from the existing user directory. Demo logins in those six departments use sample manager views.
+Sales managers and administrators get aggregate order and product reports in the Sales workspace. Saving a rolling target updates that department, currency and period only. Assigning department access by itself does not promote an employee to manager. Manager roles come from the existing user directory. Demo logins in those six departments use sample manager views.
 
 Paid sales use the current PAID status and order date, with VAT excluded. This view cannot reconcile refunds, payment timing, inventory or acquisition costs. Estimated margin applies today's unit cost when the product currency matches. A missing cost stays blank. The 30-day pace extrapolates the observed daily average. Compare like currencies and remember that today is incomplete. Use Create action to review a suggested follow-up, set an owner and save it to the department board.
 
